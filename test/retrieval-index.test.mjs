@@ -209,6 +209,24 @@ test("the injected line names the catalog, stays inside the budget, and disappea
 	assert.equal(retrievalLineSync(root, "zh"), "", "a stale catalog degrades the prompt instead of lying");
 });
 
+test("the catalog line names both readers, not only the user's command", async () => {
+	// The line is prompt context, so the model is a reader too: naming only `/memory find` — a command
+	// only the user can type — advertises a lever the reader cannot pull.
+	const root = await project(renderMemoryDocument(stamped(), CAP).text);
+	await rebuildCatalog(root);
+
+	const zh = retrievalLineSync(root, "zh");
+	const en = retrievalLineSync(root, "en");
+	assert.ok(zh.includes("/memory find"), "the user's command stays named");
+	assert.ok(zh.includes("模型可直接读取"), zh);
+	assert.ok(zh.includes("MEMORY.md"), "the model is pointed at the bodies as well");
+	assert.ok(en.includes("/memory find"), en);
+	assert.ok(en.includes("the model reads this file"), en);
+	assert.ok(en.includes("MEMORY.md"), en);
+	assert.ok([...zh].length <= RETRIEVAL_LINE_MAX_CHARS, `zh line stays inside the budget: ${[...zh].length}`);
+	assert.ok([...en].length <= RETRIEVAL_LINE_MAX_CHARS, `en line stays inside the budget: ${[...en].length}`);
+});
+
 test("search ranks a title match above a body-only match and prints at most five rows", async () => {
 	// Seven entries carry the term, one of them in its leading clause; the total must stay honest
 	// while the printed rows are capped.

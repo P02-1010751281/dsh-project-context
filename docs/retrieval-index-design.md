@@ -61,7 +61,7 @@
 **A 条目目录（已落地）**：从渲染文档解析条目（`sectionsFromMarkdown`
 （src/project-memory/sections.ts:459） 已经是唯一语法所有者），写出
 `.agents/memory/index.json`：每条 `{id, section, title(≤80 字), chars}`。注入侧在目录新鲜时多出一行
-「目录 N 条，见 `.agents/memory/index.json`」；另给 `/memory find <关键词>` 打印命中条目
+（条目数加两类读者各自的入口）；另给 `/memory find <关键词>` 打印命中条目
 （段 + id + 摘要）。无模型调用、无分词、字节可重建。
 
 **B 关键词倒排（已落地，不落盘）**：在 A 之上按查询现算 token 命中（中文没有分词器，只能 CJK
@@ -76,7 +76,8 @@ bigram + ASCII token），标题命中权重 2、正文 1，同分保持文档�
 - **派生**：索引从受跟踪文档重建，绝不作为权威；删掉它只会让功能退化为现状。
 - **时机**：整理 pass 成功写之后重建一次；读路径只在索引 mtime 早于文档 mtime 时把索引标为
   stale 并当作不存在（不阻塞提示组装，不加锁）。
-- **预算**：注入行有硬上限（200 字符；长格式实测 87，超限退短格式），只印条目数与命令提示，不印条目本身。
+- **预算**：注入行有硬上限（200 字符；长格式实测中文 90 / 英文 166，超限退短格式），只印条目数与
+  两类读者各自的入口（用户的 `/memory find` 与模型自己的文件读取），不印条目本身。
 - **身份**：条目 id 沿用正文 sha256 派生的三位 hex（Z8f），索引不引入第二套 id。
 - **语言**：索引与回执随会话语言，走既有的 `receiptLanguage` 入口。
 - **只对可解析的文档建目录**：目录从 `sectionsFromMarkdown` 的条目派生，解析失败时视为没有目录（退化为现状、
@@ -94,7 +95,7 @@ bigram + ASCII token），标题命中权重 2、正文 1，同分保持文档�
 ```
 ## Project Memory
 ……（保留段落内联）
-其余 187 条在 `.agents/memory/MEMORY.md`（目录：`.agents/memory/index.md`，可用 `/memory find` 查）。
+其余 187 条在 `.agents/memory/MEMORY.md`（目录：`.agents/memory/index.json`，234 条；用户可 `/memory find <关键词>`，模型可直接读取本文件与 `MEMORY.md` 原文）。
 ```
 
 ## 7 需裁定
@@ -125,7 +126,8 @@ bigram + ASCII token），标题命中权重 2、正文 1，同分保持文档�
 - 索引文件：`.agents/memory/index.json`，`{version, entries:[{id, section, title, chars}]}`，无时间戳
   （同一文档同一字节）；已加进 `MEMORY_GITIGNORE_LINES`（派生物，不提交）。
 - 注入行：**只要目录新鲜就出现**（原草案是「超限时才出现」）。理由：`Project` 与 `Index` 在任何容量下
-  都只以指针行出现，目录对它们同样有用；成本 87 字符，硬上限 200。目录缺失/过期/文档不可解析时整行
+  都只以指针行出现，目录对它们同样有用；成本中文 90 / 英文 166 字符，硬上限 200。行内点名两类读者
+  （用户的 `/memory find` 与模型自己的文件读取），只点命令会让模型读到一个自己敲不了的杠杆。目录缺失/过期/文档不可解析时整行
   消失，提示与落地前逐字节一致。
 - 状态：`missing`（没有文档或没有目录）/ `stale`（目录 mtime 早于文档，或目录损坏）/ `unparseable`
   （文档不在四段语法内——406-12 今天即此）/ `ok`。四种状态在回执里各有一句，`/memory find` 不把
@@ -134,21 +136,23 @@ bigram + ASCII token），标题命中权重 2、正文 1，同分保持文档�
   冒号不再结句。此前按 `.` / `：` 切，本仓 239 条里 63 条标题短于 12 码点（`` `cordis.patch.yml `` 被切成
   `` `cordis ``、`安装面：…` 只剩 `安装面`），`/memory find` 的命中行与任何未来的目录注入都读不出条目是什么；
   修好后同一份文档的目录行 8,318 → 18,886 字符、`index.json` 26,504 → 43,657 字节，短标题 63 → 1。
-- 验收（`test/retrieval-index.test.mjs`，14 例）：`the catalog derives one row per entry, keeping the
+- 验收（`test/retrieval-index.test.mjs`，15 例）：`the catalog derives one row per entry, keeping the
   document's ids and section order`、`a dot inside a token never ends a title`、`a code span is one token, never a clause end`、`a colon
   introduces a clause instead of ending one`、`the same document serializes to the same bytes, and the stored
   catalog parses back`、`a catalog older than the document is stale; a rebuild makes it fresh again`、
   `a corrupt catalog is treated as stale rather than trusted`、`a document outside the four-section
   grammar has no catalog at all`、`the injected line names the catalog, stays inside the budget, and
-  disappears without one`、`search ranks a title match above a body-only match and prints at most five
+  disappears without one`、`the catalog line names both readers, not only the user's command`、`search ranks a title match above a body-only match and prints at most five
   rows`、`a query is text, never a pattern, and an unmatched query is a measured zero`、`the three zero
   states are different facts, in both languages`、`the real command registration reaches the catalog, and
   resolves the language at the handler`、`a landed consolidation rebuilds the catalog from the bytes it
   wrote`。
-- 变异（9 个；每个都先编译、进 `lib/`、打红具名用例，再从哈希校验的 `/tmp` 副本还原）：删 stale 判定、
+- 变异（10 个；每个都先编译、进 `lib/`、打红具名用例，再从哈希校验的 `/tmp` 副本还原）：删 stale 判定、
   删 80 字标题上限、删 5 行上限、把条目 id 清空、删注入行的新鲜门、把 pass 的重建去掉、删掉「ASCII 点需
   后跟空白」条件（只打红 `a dot inside a token never ends a title`）、删掉行内代码跳读（只打红 `a code span is
-  one token, never a clause end`）、把冒号加回边界（只打红 `a colon introduces a clause instead of ending one`）。
+  one token, never a clause end`）、把冒号加回边界（只打红 `a colon introduces a clause instead of ending one`）、
+  删掉注入行里「模型可直接读取本文件与 `MEMORY.md` 原文」这一句（只打红 `the catalog line names both readers,
+  not only the user's command`）。
 - 残余：目录从 `MEMORY.md` 派生，而注入读 journal 折叠——journal 比渲染新的崩溃窗口里，注入行的条数
   可能落后一次写入，直到下一次写或宿主启动；`/memory find` 与目录始终读同一份文档，所以该窗口只影响
   提示行的计数。`CONTEXT.md` 不建目录（`## 历史轮次摘要` 这类段靠指针行读取），这是非目标。

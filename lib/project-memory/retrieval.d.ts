@@ -115,9 +115,11 @@ export declare function ensureCatalog(projectRoot: string): Promise<boolean>;
 /**
  * The one injected line, or `""` when there is no fresh catalog.
  *
- * It names the artifact and the command that searches it, and nothing else: entry bodies stay out of
- * the prompt, and the line is dropped entirely when the catalog cannot be trusted, so a broken
- * artifact degrades to today's prompt instead of describing a document that is no longer there.
+ * It names the artifact and one entry per reader, and nothing else: the user's `/memory find`
+ * command and the model's own file read, so the line does not advertise a lever only one side can
+ * pull. Entry bodies stay out of the prompt, and the line is dropped entirely when the catalog
+ * cannot be trusted, so a broken artifact degrades to today's prompt instead of describing a
+ * document that is no longer there.
  * @param projectRoot - the project root.
  * @param language - the document's own language, so the line reads like its neighbours.
  * @returns the line, at most {@link RETRIEVAL_LINE_MAX_CHARS} characters.

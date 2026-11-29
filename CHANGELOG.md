@@ -25,6 +25,10 @@
   `a colon introduces a clause instead of ending one`；变异一一对应——删掉「ASCII 点需后跟空白」（`pinned at
   0.2.2-rc.5` 变成 `pinned at 0`）只打红第一条，删掉行内代码跳读（`` `maxMemoryChars: 54000; maxOutputTokens:
   49152` `` 被切断）只打红第二条，把冒号加回边界（`安装面：…` 只剩 `安装面`）只打红第三条。
+- 改：注入行对两类读者都点名——保留用户的 `/memory find <关键词>`，并写明模型可直接读取目录文件与 `MEMORY.md`
+  原文，不再把只有用户能敲的命令当成模型的杠杆；中英同形（中文 90 / 英文 166 字符），超 200 字符仍退短格式。
+  用例 `the catalog line names both readers, not only the user's command`；变异：删掉「模型可直接读取本文件与
+  `MEMORY.md` 原文」这一句，只有该用例变红。
 - 重建点：整理 pass 落地写之后（写锁内）、`/memory prune --apply`、`agent/created` 的 ensure；重建失败只写一行
   `errors.log`，不让命令或提示组装失败。
 - 新增 `test/retrieval-index.test.mjs`（14 例）：`the catalog derives one row per entry, keeping the
