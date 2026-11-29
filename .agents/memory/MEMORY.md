@@ -38,68 +38,67 @@
 - 既定命名（B/D/E）：`record_memory` / `record_skill` 工具与 `/memory update`（原 `/context-update`，无别名）、`autolearn-generated` 标记（`/autolearn approve` 是唯一取代路径）、每个事实一个名字（`/handoff threshold auto|<ratio>`、`/handoff budget summary|recent <tokens>`、裸 `/session-log` 读、`write` 写）。（29f）
 - 裸 `/memory` 与 `/memory status` 给同一份状态回执（`e6df50d` 起接受显式 `status`，用法串是 `Usage: /memory [status] | …`），其余缩写仍被拒 `Unknown option`——回执验收别把用法错误当成布局失败。（bae）
 - 发布提交把整个 `未发布` 正文原样移进 `docs/changelog/v<version>.md`（文件名带 `v`），加一行 `## 版本目录` 行，并重开一个空的 `## 未发布（`<new tag>` 之后）`；节标题是 h2——2026-11-26 起 `RULES.md` 2.2/8.2 与三个引用它的技能同步由 `###` 改成 `##`（此前 h1 下接 h3 一直被 docgate 报标题跳级）；缺这段就补一个标后文档提交，已发布的 tag 绝不重写或重切。（064）
-- 预算：四段 schema 只在 `src/project-memory/memory-schema.ts` 定义一次（`MEMORY_SECTIONS`、裸标题、`memorySchemaOverheadChars()`、`memorySectionBudgets(cap)`、`MEMORY_SECTION_PROMPT_SHARE`）；不要把它的数字抄进记忆。
-- Batch N：份额是目标不是上限——空闲余量可汇聚，超配额段落借用超出部分，只有整篇达到 `maxMemoryChars` 才丢条目，分配器按条目上限衡量需求。
-- `src/project-memory/sections.ts` 拥有文档语法：`sectionsFromMarkdown` 只接受纯四 `##` 段、`- ` 项目符号的文档，子行、缩进或 front-matter 会让整篇变成不透明并原样保留，标记必须落在项目符号正文内；该模块还带 `renderMemoryDocument`、`normalizeMemoryEntry`、`sectionsFromToolCall`、`sectionsSemanticallyEmpty` 与 `RECORD_MEMORY_TOOL`。
-- 空骨架门：两半都用 `replyIsSemanticallyEmpty` 判渲染后的文档，所以只带标题的 `record_memory` 调用不能把已存的 MEMORY.md 换成骨架。
-- 截断守卫：finish 为 `max-tokens` 或为空（没有终止流事件）的工具调用不可信，两种情况都重试。
-- `MAX_MEMORY_CHARS` 40000、`MIN_MEMORY_CHARS` 4000、上限 200000，经 `maxMemoryChars` 配置，该默认值的唯一来源（`DEFAULT_CONFIG.maxMemoryChars` 加每个回退 `limit`）；只抬配置字段会留下两个默认值，让省掉 limit 的调用点静默裁剪。
-- `maxOutputTokens`（卡片可见的 volatile 配置，默认 32768）限制整理 pass 的输入适配：默认时约 51K 字符的记忆 + 上下文给模型留约 23.5K 内容 token，49152 把这条线推到约 39.9K（≈97K 字符），而每次调用的 `maxTokens` 从 8192 起，所以更高上限不会给小文档多给 token；它只被 `src/project-memory/consolidate.ts` 与 `src/project-autolearn/pass.ts` 读取，handoff 不读。
-- `auxiliaryReasoningEffort(info)`（`src/shared/model-call.ts`）在每个辅助调用上点最低的已启用非 `off` effort：不指定时 pi-ai 写 `thinking:{type:disabled}`，SCNet 网关拒绝；指定 `off` 不是逃生口；只有 off 的路由字节不变；两处调用点共用同一个 `resolveModelMetadata`。
-- `src/project-handoff/guard.ts` 的 `turnOpenNow(session)` 从会话自己的事件日志判回合——最后一个边界必须是 `turn/start`，fork 继承来的前缀不算——`perform.ts` 用它而不是 `reason === manual` 的替身；在 `session/disposed` 仍挂起的退休会写一行 `errors.log`，丢掉本身是有意的。
-- 没有任何地方报告 `clipped` 状态或已落地的隐藏字符数：两个输入门（读上限隐藏、`fitted.clipped`）都在模型调用前返回，`usedInput` 只在未裁剪的重试里赋值，所以任何到达模型的 pass 都有 `clipped = false`；每条拒绝路径各写自己的具名行。
-- Project/Index 的条目级丢失只报告；段落级省略用补丁合并，合并不了的回复被拒（库字节不变、具名原因、补救办法），且在 tier C 重试之后才判——否则不可合并的重试会原样落地而状态显示 `updated`（batch Q2）。
-- Tier C 已生效：会丢整条（`sectionDropped` / `droppedItems`）或超 `maxMemoryChars` 的不透明回复，在同一 `usedInput` 上做一次定向重试；仍有损 → 什么都不写，`MEMORY.md` 字节不变，状态 `lossy-refused`，每次拒绝记自己的行并释放版本占用；`itemTruncated` 重试但绝不拒绝，输入适配裁剪只报告，被拒回复的损失进 `refusedLoss`，绝不进已落地计数。
-- Tier C 残余：重试因自身原因失败时由首个回复的损失作准并写自己的行；只有调用方取消（`options.signal` abort，而不是流报 `aborted`）才让 pass 失败；缓存结果按判它时的上限作键，所以新 `maxMemoryChars` 下的强制 pass 会重跑。
-- Batch O、Q、R 在 CHANGELOG 里；R 的重试余量是 `Math.max(RETRY_OUTPUT_HEADROOM_TOKENS, attempt.reasoningTokens)`，其通知一半仍是残余（无宿主通道，用户 2026-10-11 裁定）；Batch P 未移植，dsh 在两层独立地抑制 dispose 期异常。
-- S：opencode 路由需要会话身份——pi-ai 只在有 `options.sessionId` 时附 `x-opencode-session`，所以 `requestPluginTextWithMeta` 打上活会话 id，否则网关 400 `MissingSessionID`；durability tracker 只包一个 pass 的模型后那一半。
-- T1：`renderChangedUnderRead` 比较 `mtimeMs` 与 `ctimeMs`（同尺寸替换也可见；残余是一笔写在 ctime 粒度内）。T2：被拒回复不发布任何产物（`contextRefused = memoryRefused || memoryKeptStale`）；`stale-context` 已移除，什么都没落地时不写 `fallbackUpdate`。
-- Batch U：交接横幅说明种子带了什么——`continuationCarried`（尾部原样）、`continuationTrimmed`（尾部带了，一条消息在渲染上限被裁）、`continuationNothing`；变体来自 `handoffSplit` 的产物，绝不来自设置。
-- Batch W：`src/project-handoff/decide.ts` 是纯判断（`decideAutoHandoff(inputs, config) → Decision`，收普通输入、不碰宿主）、`measure.ts` 是类型宿主、`auto.ts` 是适配器（拥有 `recordHandoffGate`、`recordHandoffDeferral`、决策日志与 `skippedSince`，`gatherDecisionInputs` 是唯一宿主读取），读不到的宿主读不得伪装成缺失值——缺 `ctx.llm` 是响亮失败（`warn` + 5 分钟退避）；spec `docs/batch-w-decision-seam-spec.md`，套件 `test/handoff-decide.test.mjs`。
-- 适配器故意在决策看到输入前就把每个输入实体化，每个 `turn/end` 付一次 `handoffSplit` 和一次子代理列举，即使低于阈值；两个读都没有可观测效果，所以顺序不得重排。
-- `isTopLevel` 门由四个插件都过（含 `project-context` 的自动归档，子代理会话不归档、不整理、不沉淀、不交接），并由 `test/top-level-gate.test.mjs` 钉住，每个插件跑自己真实的 `apply()` 接线；handoff 里 `retireIfPending` 放在门之前是有意的。
-- dsh 的 `SessionHeader.origin` 是封闭字面量 `subagent`，`packages/subagent/subagent/src/child-agent.ts` 是唯一写入者——收紧乐观默认值没必要。
-- 播种子会话不能走 `controller.prompt`：用 `agents.get(childId).followup(pluginUserMessage(prompt))`，使 kind = `dsh-project-context`，让非驻留子会话响亮失败；读的一侧 `humanUserText` 复用 `isHandoffContinuationText`，所以 `userTurnCount`/`firstUserText` 跳过横幅，种子绝不按措辞或长度识别。
-- 交接种子在 `<handoff>` details 块内带 `- handoff-seed: <12 hex>`——去掉该行后正文的 sha256 前缀——`seedIdentityOf(seed)` 从子会话自己的消息重算，`renderHandoff` 记同一 id（`HANDOFF.md` 会被下次交接覆盖）；行在 details 块内，所以六个 `<handoff>` 收尾与 `isHandoffContinuationText` 仍成立，删掉该行仍得到一个种子，链式交接只移除继承来的那一行 id；id 证明种子未被改过，绝不证明正文完整。
-- 插件能通过 `tools/pre-execute` 用拒绝种类和原因拒掉工具调用。
-- 不要拆 `performHandoff`（`src/project-handoff/perform.ts`）；`maybeAutoHandoff` 确实是混合的，是这里最高风险的重构。
-- `resolveThreshold` 拆成 `handoffRoom` / `qualityLimit` / `capacityLimit` 加一个挑模式的总调度；`thresholdRefusal` 复用 `handoffRoom`；膝点是退路不是天花板：`quality = upstreamUsableInput ?? knee(window)`，然后 `threshold = min(max(baseline + keep + summarizeTokens, quality), usable − SAFETY_MARGIN_TOKENS)`。
-- 膝点曲线故意保守，不得抬高：它在 157K 附近饱和，是实测 MRCR 膝点的中位数；DeepSeek-V4.1-Flash 声明 1M 而实测膝点 130–170K，超过约 400K 时容量上限起作用，激进的杠杆是用户自己的固定比例。
-- `floor` 不得跨测量基准相减：它读 `ctx.sessionProjections.snapshot(session, [contextBreakdown])` 里可选的 `ContextMeasurement.overheadTokens`；`projectionEnvelope` 对缺失或畸形输入返回 `undefined` 而不是猜，`measuredContext` 是自动路径与 `/handoff status` 回执的唯一入口。
-- envelope 的字段形状只能从源码确认：投影缓存行存 `{nodes, breakdown}`，而 `sessionProjections.snapshot()` 返回线格式 `{systemTokens, toolsTokens, messageTokens}`，所以没有顶层 `systemTokens` 的缓存不是缺陷；回执经 `measuredContext` 的 `envelopeSource` 说明来源（`harness envelope <n>`、`meter envelope <n> — not the harness composition`、`harness envelope unavailable — no contextBreakdown projection`），不要当盲点或用算术推断。
-- dsh 没有文本分词器，`route-pricing.ts` 只给图片和文件替换价格：绝不调用本插件的换算定价，它是字符除 4 的占用估计；`contextBreakdown` 就是这道 `/4` 启发式，所以 envelope、`keep`、`MIN_SUMMARIZE_TOKENS` 与 `handoffSplit` 同基准、floor 内部一致，只有 `tokens` 的比较是窗口对启发式，这是设计。
-- `quality-knee` 只能通过用户自己的 `handoffBudgetRecentTokens`（`config.ts` 上限 200000）到达；回执只在它越过膝点时用卡片标签、以会话语言点出该设置，`auto.ts` 独自决定折叠是否值得。
-- 两个安装 profile 的 `cordis.patch.yml` 现在都带 `maxMemoryChars: 54000`、`maxOutputTokens: 49152` 与 handoff `wait` + `20000`；这些键都是卡片可见的 `volatile` 字段，保存设置会写回同样的值，两个 profile 共用一个 `MEMORY.md`，所以任一侧更小的上限先裁——声称取值前现读。`DEFAULT_CONFIG` 里 `handoffPendingQuestion` 默认 `defer`、`handoffThreshold: auto`、`handoffBudgetRecentTokens: 20000`；`cordis.patch.yml` 只做插入、不带配置，`config` 整体替换。`handoffBudgetRecentTokens: 0` 不带原样尾部，是可接受的残余、也是用户可用的杠杆（`/handoff budget recent <tokens>`）。
-- `/handoff threshold` 接受 `auto`、窗口比例或绝对 token 数，全走合并后的 `handoffThreshold` 键、由 `src/shared/threshold-spec.ts`（`resolvePluginConfig`）解析：`400k` 解析为 `threshold 400000 tokens`，`0.4` 在回执里印 `fixed ratio 40%`。
-- 覆盖显式用户设置的质量上限不得静默：dsh 只在自动模式应用它，并经回执告警。
-- 回执里的建议是控制不是文案：它点出的任何值都必须来自决策用的同一道门，否则收紧门会把建议变成死杠杆；`threshold.ts` 的 `fixedFloorAdvice` 给出能过当前 floor 的最小合法比例、无解时不给，`index.ts` 的 `movesThreshold` 决定哪些写回执作答，建不出的回执不得把已落地的写报成命令失败。
-- 上游可用输入的唯一缝是 `LlmResolvedModelInfo.context` 只带 `{contextWindow}`（到 0.2.1-rc.3 未变）；`qualityLimit(window, upstream?)` 是接线点，今天什么都不传，所以它的第一个分支不得伪造。
-- Codex 语义：`resolved_W = context_window.or(max_context_window)`；`full_context_window_limit = resolved_W × effective_percent / 100`；`auto_compact_token_limit() = min(config_limit, resolved_W × 9/10)`——照抄这个形状：一条 `or` 链再一个同基准 `min`，硬容量上限用同一 W 独立算且总应用，`model_auto_compact_token_limit` 只会被调低。
-- 启发式措辞分类器不会靠打补丁收敛——它把一类错误换成另一类，所以两轮把同一个 bug 换回来时缺的是判别器，不是模式。
-- 代码基线 = 最后一个碰 `src/` 的提交，功能基线 = 最后一个改变行为的 `src/` 提交（`git log -1 --oneline -- src/` 加 `git show --stat`），绝不字面记录 `origin/main` 也绝不罗列哈希链；任何外部 API/字段/公式的说法都从声明修订号的克隆源码读，绝不从我们的调用路径或散文推断（技能 `upstream-source-ground-truth-verify`，其稀疏 `git clone` 配方存在是因为这里 `web_fetch` 打不开 github.com）；推理任何仓库前先 `git fetch` 并比较 `HEAD` 与 `origin/<branch>`。
-- 记忆保持简洁；不含密钥、凭据或通用建议；未完成的工作放记忆或上下文，绝不放技能。
-- 不要碰用户自己的 dsh 会话——目标与会话控制属于用户的 agent 会话；对 `~/.dsh` 存储的只读调查没问题，一次性探针会话放 `/tmp` 并事后归档。
-- 不要擅自重启用户的 `dsh web` / desktop 宿主：先用技能 `dsh-host-build-restart-verify` 证明加载与否。`/etc/nixos/scripts/dsh-desktop-restart.sh` 与 `/memory update` 只属于用户——该脚本在 dsh 会话里退出码 3；只有 `--dry-run` / `--verify-only` 安全（技能 `dsh-nix-desktop-launcher-artifact-verify`）。
-- 证明一批已落地并生效：驻留模块源码（`Debugger.getScriptSource`）对 `git show <commit>:lib/…`（进程启动时间不可靠——代码可热替换）；探针 `.agents/evidence/2026-11-11-z8d-live-module-version/probe.mjs`。技能 `dsh-core-mechanism-liveness-verify` / `dsh-batch-landing-acceptance-audit` 拥有流程。
-- profile 依赖改动只用 store 里钉的 pnpm（PATH 里的是另一个大版本，会重写 `pnpm-lock.yaml`）；卸载插件需要声明移除、`pnpm remove` 与手清 `dsh.profile.bundles`，绝不用 `dsh plugin allow-version`；`file:` tgz 更新是在同名 tgz 上 `pnpm pack`、改 `pnpm-lock.yaml` 那一行 integrity、再解出 `node_modules/dsh-project-context` 并逐文件 sha256 比对（`package.json` 只作语义比对）。
-- profile pin 有三种形态（`git+ssh://…#<sha>`、`github:` 带或不带 `#<sha>`、`link:`）：安全判据、tag 与 sha 的等效性（比 `resolution.commit`，git 依赖锁条目没有 `integrity`）与逐文件复核配方由技能 `.agents/skills/dsh-profile-github-pin-safety-verify/SKILL.md` 拥有。
-- 修复先由探针或 API 检查证明再实现，绝不从评审散文采纳；每批做一次独立对抗评审（带事实台账）、一次换目标的收口轮与经变异检查的测试（技能 `dsh-plugin-mutation-round`）；还原 `src/` 不会还原 `lib/`，所以一轮结束要重建并 0 残留，从哈希校验过的 `/tmp` 副本还原而不是 `git checkout --` 或 `git stash`。
-- 队友在跑时绝不交接、压缩或结束回合：飞行中的队友随父回合一起死，是进程内的（`~/.dsh/sessions/` 下没有条目），没有终止状态，宿主重启会静默杀掉——用 `list_agents` 等或显式打断，并从 `/tmp` 抢救半成品（技能 `dsh-teammate-run-guard`）。
-- `subagent` 工具起的子代理一旦启动就不可寻址：`interrupt_agent` 与 `send_message` 会把它的 id 当作 `active teammate not found` 拒绝；队友在改 `src/` 时只有它拥有那棵树，所以等报告而不是全仓还原。
-- 本仓开 Agent Team 时只开一个写手加只读审计：`tsc` / `pnpm test` / `pnpm build` 对整棵树生效、`lib/` 是共享产物，两个写手并行会互相把门禁弄红。
-- 两个仓库里的核心缺陷类都是误归因：不同失败塌进一个 `undefined`，调用方报出一个主动错误的成因——静默劣化可以接受，错误成因不行；措辞分类器的残余误分类是已知可接受的（`CHANGELOG.md`），绝不当作已修。
-- 隐藏字符数是模型没看到的输入的唯一痕迹：它覆盖读上限（`LoadedMemory.cappedDroppedChars`、`MAX_CONTEXT_CHARS` 切片）加输入适配，绝不含规范化——折叠或解码过的文档报规范化器自己的 `dropped`，不做规范化的分支报 `clipToLineBoundary` 的差值。
-- 两个注入 provider 保持同步纯读（`cachedProjectRoot` 缓存的项目根加一次文件读），因为提示组装不能 await，`refreshContext` 在请求准入时重估它们，所以回合中编辑在下次准入生效；`Session.header.cwd` 是上游的项目身份，所以 `working_directory({cd})` 按设计让记忆锚在最初项目上；`engines.dsh` 字段会单独决定兼容线，必须覆盖整条受支持线。
-- `migrateProjectState`（`src/shared/migrate.ts`）把旧的 `~/.pi/session-logs` 整批合并、不带索引行，所以不经过归档路径创建的目录在 `INDEX.md` 里缺席；Batch Z 用基于每会话 `meta.json` 的投影取代它，`/session-log tree` 按 `parentId` 读成森林（孤儿成标记根、环停止、子代理归档隐藏但计数、500 行上限）。
-- 因为项目身份是 `Session.header.cwd`，在 `~` 打开的会话共享同一个 `~/.agents` 记忆与 `CONTEXT.md`；该文件每个项目一份而内容是每会话一份、没有任务身份，所以一个 Open tasks 列表会混进无关工作流。
-- 交接摩擦是经验形状不是错误形状：`errors.log` 里零条 handoff 记录可以和许多交接链会话共存，所以 `errors.log` 不能当它的验收信号。
-- dsh 技能解析（0.2.2-rc.1 源码；README 是错的）：最近层直接胜出、rank 只解同层平局——项目 `.dsh/skills` 100 → 项目 `.agents/skills` 200 → runtime 250 → custom 300 → `~/.dsh/skills` 400 → `~/.agents/skills` 500 → 内置 600——所以插件的 runtime 技能遮蔽 custom 与用户库，但绝不遮蔽项目自己的 `.agents/skills`，且没有查询 API 能揭示遮蔽。
-- `ctx.skills.register` 要求 `{name, description, source, content}`，但 `validateRuntimeSkill` 只查 kebab 名与非空描述，所以绕过类型的正文会落地为空；todo 投影在首次写之前是 `null` 而不是 `[]`，读者必须区分「没有清单」与「空清单」。
-- 插件注入技能可以用 `ctx.skills.register` 或 `registerProvider`，但磁盘是唯一持久通道；runtime 技能只适合会话级提示，注入名必须带命名空间前缀（避开 autolearn 生成的名字）并加一行启动日志。
-- Z3+Z7 任务维度：`tasks/<slug>.md` 与 CONTEXT.md 共用渲染核心；`active`/`dormant` 由 `lastSeen` 派生、只有 `archived` 是自主值（归档任务既不注入也不被整理 pass 写）；绑定在 `session-logs/<id>/meta.json`，归档写必须继承 `kind`/`parentId`/`task` 否则下次 settle 擦掉绑定；交接把父会话 `task` 连同 `kind:handoff`/`parentId` 写进子会话 meta（须在种子落地前）；「目录数 = 行数」只数带 `meta.json` 的目录。
-- Z5 todo 接线（`src/project-memory/todo.ts`）：`turn/end` 把本会话 `todos` 投影的未完成项写成该会话文档 Open tasks 顶部的 `- [todo] …` 行（`in_progress` 带 `(in progress)`，`completed` 不写），其余字节不动；投影 `null` 一行不写、上次快照继续站着，只有空列表才清机械行；快照不变不落盘；整理 pass 用同一 `withTodoLines` 维护，机械行受 Open tasks 段落预算与 50 条上限约束，写不下的计入 `droppedItems` 并写 `errors.log`。
-- Z2 退休/标记通道在 `src/project-memory/retirement.ts`（`stripEntryTid`、`retireWithinBudget`、`stampEntryIds`、`readEntryDates`）：条目 id 由正文 sha256 派生、绝不读 sidecar；`retireWithinBudget` 自 Z8d 起部分盖章——带 id 渲染不干净、不带 id 干净时按 Invariants → Pitfalls → Project → Index 用剩余字符盖多少算多少，两份都脏时保留全部 id，零 id 落地才 `stamped:false`；正文 + 5 超 800 的单条上限直接跳过；`entries.json` 裁剪用 `keepIds`，推迟盖章不重置年龄；没有 `（xxxx）` 尾标不等于 Z2 未生效。
-- 条目 id 自方案 D（Z8f）起是 3 hex（每条 5 字符、约省 146 字符）：迁移时把旧四位截断（`29f8`→`29f`）而非重新派生，仍是同一事实的身份；`entries.json` 的四位键读时发布成三位（撞车取更早日期）⇒ 时钟继承不重置；旧四位 `supersedes:` 目标解析到迁移后 id；截断撞车走既有盐循环重铸（id 空间 4096）。
+- 预算：四段 schema 只在 `src/project-memory/memory-schema.ts` 定义一次（`MEMORY_SECTIONS`、裸标题、`memorySchemaOverheadChars()`、`memorySectionBudgets(cap)`、`MEMORY_SECTION_PROMPT_SHARE`）；不要把它的数字抄进记忆。（81a）
+- Batch N：份额是目标不是上限——空闲余量可汇聚，超配额段落借用超出部分，只有整篇达到 `maxMemoryChars` 才丢条目，分配器按条目上限衡量需求。（2a2）
+- `src/project-memory/sections.ts` 拥有文档语法：`sectionsFromMarkdown` 只接受纯四 `##` 段、`- ` 项目符号的文档，子行、缩进或 front-matter 会让整篇变成不透明并原样保留，标记必须落在项目符号正文内；该模块还带 `renderMemoryDocument`、`normalizeMemoryEntry`、`sectionsFromToolCall`、`sectionsSemanticallyEmpty` 与 `RECORD_MEMORY_TOOL`。（036）
+- 空骨架门：两半都用 `replyIsSemanticallyEmpty` 判渲染后的文档，所以只带标题的 `record_memory` 调用不能把已存的 MEMORY.md 换成骨架。（c8d）
+- 截断守卫：finish 为 `max-tokens` 或为空（没有终止流事件）的工具调用不可信，两种情况都重试。（146）
+- `MAX_MEMORY_CHARS` 40000、`MIN_MEMORY_CHARS` 4000、上限 200000，经 `maxMemoryChars` 配置，该默认值的唯一来源（`DEFAULT_CONFIG.maxMemoryChars` 加每个回退 `limit`）；只抬配置字段会留下两个默认值，让省掉 limit 的调用点静默裁剪。（3a3）
+- `maxOutputTokens`（卡片可见的 volatile 配置，默认 32768）限制整理 pass 的输入适配：默认时约 51K 字符的记忆 + 上下文给模型留约 23.5K 内容 token，49152 把这条线推到约 39.9K（≈97K 字符），而每次调用的 `maxTokens` 从 8192 起，所以更高上限不会给小文档多给 token；它只被 `src/project-memory/consolidate.ts` 与 `src/project-autolearn/pass.ts` 读取，handoff 不读。（bac）
+- `auxiliaryReasoningEffort(info)`（`src/shared/model-call.ts`）在每个辅助调用上点最低的已启用非 `off` effort：不指定时 pi-ai 写 `thinking:{type:disabled}`，SCNet 网关拒绝；指定 `off` 不是逃生口；只有 off 的路由字节不变；两处调用点共用同一个 `resolveModelMetadata`。（9f2）
+- `src/project-handoff/guard.ts` 的 `turnOpenNow(session)` 从会话自己的事件日志判回合——最后一个边界必须是 `turn/start`，fork 继承来的前缀不算——`perform.ts` 用它而不是 `reason === manual` 的替身；在 `session/disposed` 仍挂起的退休会写一行 `errors.log`，丢掉本身是有意的。（77b）
+- 没有任何地方报告 `clipped` 状态或已落地的隐藏字符数：两个输入门（读上限隐藏、`fitted.clipped`）都在模型调用前返回，`usedInput` 只在未裁剪的重试里赋值，所以任何到达模型的 pass 都有 `clipped = false`；每条拒绝路径各写自己的具名行。（15f）
+- Project/Index 的条目级丢失只报告；段落级省略用补丁合并，合并不了的回复被拒（库字节不变、具名原因、补救办法），且在 tier C 重试之后才判——否则不可合并的重试会原样落地而状态显示 `updated`（batch Q2）。（7ed）
+- Tier C 已生效：会丢整条（`sectionDropped` / `droppedItems`）或超 `maxMemoryChars` 的不透明回复，在同一 `usedInput` 上做一次定向重试；仍有损 → 什么都不写，`MEMORY.md` 字节不变，状态 `lossy-refused`，每次拒绝记自己的行并释放版本占用；`itemTruncated` 重试但绝不拒绝，输入适配裁剪只报告，被拒回复的损失进 `refusedLoss`，绝不进已落地计数。（724）
+- Tier C 残余：重试因自身原因失败时由首个回复的损失作准并写自己的行；只有调用方取消（`options.signal` abort，而不是流报 `aborted`）才让 pass 失败；缓存结果按判它时的上限作键，所以新 `maxMemoryChars` 下的强制 pass 会重跑。（40c）
+- Batch O、Q、R 在 CHANGELOG 里；R 的重试余量是 `Math.max(RETRY_OUTPUT_HEADROOM_TOKENS, attempt.reasoningTokens)`，其通知一半仍是残余（无宿主通道，用户 2026-10-11 裁定）；Batch P 未移植，dsh 在两层独立地抑制 dispose 期异常。（fdd）
+- S：opencode 路由需要会话身份——pi-ai 只在有 `options.sessionId` 时附 `x-opencode-session`，所以 `requestPluginTextWithMeta` 打上活会话 id，否则网关 400 `MissingSessionID`；durability tracker 只包一个 pass 的模型后那一半。（7f8）
+- T1：`renderChangedUnderRead` 比较 `mtimeMs` 与 `ctimeMs`（同尺寸替换也可见；残余是一笔写在 ctime 粒度内）。T2：被拒回复不发布任何产物（`contextRefused = memoryRefused || memoryKeptStale`）；`stale-context` 已移除，什么都没落地时不写 `fallbackUpdate`。（3cb）
+- Batch U：交接横幅说明种子带了什么——`continuationCarried`（尾部原样）、`continuationTrimmed`（尾部带了，一条消息在渲染上限被裁）、`continuationNothing`；变体来自 `handoffSplit` 的产物，绝不来自设置。（097）
+- Batch W：`src/project-handoff/decide.ts` 是纯判断（`decideAutoHandoff(inputs, config) → Decision`，收普通输入、不碰宿主）、`measure.ts` 是类型宿主、`auto.ts` 是适配器（拥有 `recordHandoffGate`、`recordHandoffDeferral`、决策日志与 `skippedSince`，`gatherDecisionInputs` 是唯一宿主读取），读不到的宿主读不得伪装成缺失值——缺 `ctx.llm` 是响亮失败（`warn` + 5 分钟退避）；spec `docs/batch-w-decision-seam-spec.md`，套件 `test/handoff-decide.test.mjs`。（63c）
+- 适配器故意在决策看到输入前就把每个输入实体化，每个 `turn/end` 付一次 `handoffSplit` 和一次子代理列举，即使低于阈值；两个读都没有可观测效果，所以顺序不得重排。（da6）
+- `isTopLevel` 门由四个插件都过（含 `project-context` 的自动归档，子代理会话不归档、不整理、不沉淀、不交接），并由 `test/top-level-gate.test.mjs` 钉住，每个插件跑自己真实的 `apply()` 接线；handoff 里 `retireIfPending` 放在门之前是有意的。（c81）
+- dsh 的 `SessionHeader.origin` 是封闭字面量 `subagent`，`packages/subagent/subagent/src/child-agent.ts` 是唯一写入者——收紧乐观默认值没必要。（d7c）
+- 播种子会话不能走 `controller.prompt`：用 `agents.get(childId).followup(pluginUserMessage(prompt))`，使 kind = `dsh-project-context`，让非驻留子会话响亮失败；读的一侧 `humanUserText` 复用 `isHandoffContinuationText`，所以 `userTurnCount`/`firstUserText` 跳过横幅，种子绝不按措辞或长度识别。（3c0）
+- 交接种子在 `<handoff>` details 块内带 `- handoff-seed: <12 hex>`——去掉该行后正文的 sha256 前缀——`seedIdentityOf(seed)` 从子会话自己的消息重算，`renderHandoff` 记同一 id（`HANDOFF.md` 会被下次交接覆盖）；行在 details 块内，所以六个 `<handoff>` 收尾与 `isHandoffContinuationText` 仍成立，删掉该行仍得到一个种子，链式交接只移除继承来的那一行 id；id 证明种子未被改过，绝不证明正文完整。（58f）
+- 插件能通过 `tools/pre-execute` 用拒绝种类和原因拒掉工具调用。（29a）
+- 不要拆 `performHandoff`（`src/project-handoff/perform.ts`）；`maybeAutoHandoff` 确实是混合的，是这里最高风险的重构。（603）
+- `resolveThreshold` 拆成 `handoffRoom` / `qualityLimit` / `capacityLimit` 加一个挑模式的总调度；`thresholdRefusal` 复用 `handoffRoom`；膝点是退路不是天花板：`quality = upstreamUsableInput ?? knee(window)`，然后 `threshold = min(max(baseline + keep + summarizeTokens, quality), usable − SAFETY_MARGIN_TOKENS)`。（ed4）
+- 膝点曲线故意保守，不得抬高：它在 157K 附近饱和，是实测 MRCR 膝点的中位数；DeepSeek-V4.1-Flash 声明 1M 而实测膝点 130–170K，超过约 400K 时容量上限起作用，激进的杠杆是用户自己的固定比例。（145）
+- `floor` 不得跨测量基准相减：它读 `ctx.sessionProjections.snapshot(session, [contextBreakdown])` 的可选 `ContextMeasurement.overheadTokens`；`projectionEnvelope` 对缺失或畸形输入返回 `undefined` 而不是猜，`measuredContext` 是自动路径与 `/handoff status` 回执的唯一入口，经 `envelopeSource` 说明来源（`harness envelope <n>`、`meter envelope <n> — not the harness composition`、`harness envelope unavailable — no contextBreakdown projection`）；缓存行存 `{nodes, breakdown}` 而 `sessionProjections.snapshot()` 返回线格式 `{systemTokens, toolsTokens, messageTokens}`，所以缺 `systemTokens` 的缓存不是缺陷。（18c, 797）（d38）
+- dsh 没有文本分词器，`route-pricing.ts` 只给图片和文件替换价格：绝不调用本插件的换算定价，它是字符除 4 的占用估计；`contextBreakdown` 就是这道 `/4` 启发式，所以 envelope、`keep`、`MIN_SUMMARIZE_TOKENS` 与 `handoffSplit` 同基准、floor 内部一致，只有 `tokens` 的比较是窗口对启发式，这是设计。（13f）
+- `quality-knee` 只能通过用户自己的 `handoffBudgetRecentTokens`（`config.ts` 上限 200000）到达；回执只在它越过膝点时用卡片标签、以会话语言点出该设置，`auto.ts` 独自决定折叠是否值得。（b43）
+- 两个安装 profile 的 `cordis.patch.yml` 现在都带 `maxMemoryChars: 54000`、`maxOutputTokens: 49152` 与 handoff `wait` + `20000`；这些键都是卡片可见的 `volatile` 字段，保存设置会写回同样的值，两个 profile 共用一个 `MEMORY.md`，所以任一侧更小的上限先裁——声称取值前现读。`DEFAULT_CONFIG` 里 `handoffPendingQuestion` 默认 `defer`、`handoffThreshold: auto`、`handoffBudgetRecentTokens: 20000`；`cordis.patch.yml` 只做插入、不带配置，`config` 整体替换。`handoffBudgetRecentTokens: 0` 不带原样尾部，是可接受的残余、也是用户可用的杠杆（`/handoff budget recent <tokens>`）。（11a）
+- `/handoff threshold` 接受 `auto`、窗口比例或绝对 token 数，全走合并后的 `handoffThreshold` 键、由 `src/shared/threshold-spec.ts`（`resolvePluginConfig`）解析：`400k` 解析为 `threshold 400000 tokens`，`0.4` 在回执里印 `fixed ratio 40%`。（c95）
+- 覆盖显式用户设置的质量上限不得静默：dsh 只在自动模式应用它，并经回执告警。（13b）
+- 回执里的建议是控制不是文案：它点出的任何值都必须来自决策用的同一道门，否则收紧门会把建议变成死杠杆；`threshold.ts` 的 `fixedFloorAdvice` 给出能过当前 floor 的最小合法比例、无解时不给，`index.ts` 的 `movesThreshold` 决定哪些写回执作答，建不出的回执不得把已落地的写报成命令失败。（da9）
+- 上游可用输入的唯一缝是 `LlmResolvedModelInfo.context` 只带 `{contextWindow}`（到 0.2.1-rc.3 未变）；`qualityLimit(window, upstream?)` 是接线点，今天什么都不传，所以它的第一个分支不得伪造。（9f6）
+- Codex 语义：`resolved_W = context_window.or(max_context_window)`；`full_context_window_limit = resolved_W × effective_percent / 100`；`auto_compact_token_limit() = min(config_limit, resolved_W × 9/10)`——照抄这个形状：一条 `or` 链再一个同基准 `min`，硬容量上限用同一 W 独立算且总应用，`model_auto_compact_token_limit` 只会被调低。（e08）
+- 启发式措辞分类器不会靠打补丁收敛——它把一类错误换成另一类，所以两轮把同一个 bug 换回来时缺的是判别器，不是模式。（c90）
+- 代码基线 = 最后一个碰 `src/` 的提交，功能基线 = 最后一个改变行为的 `src/` 提交（`git log -1 --oneline -- src/` 加 `git show --stat`），绝不字面记录 `origin/main` 也绝不罗列哈希链；任何外部 API/字段/公式的说法都从声明修订号的克隆源码读，绝不从我们的调用路径或散文推断（技能 `upstream-source-ground-truth-verify`，其稀疏 `git clone` 配方存在是因为这里 `web_fetch` 打不开 github.com）；推理任何仓库前先 `git fetch` 并比较 `HEAD` 与 `origin/<branch>`。（439）
+- 记忆保持简洁；不含密钥、凭据或通用建议；未完成的工作放记忆或上下文，绝不放技能。（4d6）
+- 不要碰用户自己的 dsh 会话——目标与会话控制属于用户的 agent 会话；对 `~/.dsh` 存储的只读调查没问题，一次性探针会话放 `/tmp` 并事后归档。（c70）
+- 不要擅自重启用户的 `dsh web` / desktop 宿主：先用技能 `dsh-host-build-restart-verify` 证明加载与否。`/etc/nixos/scripts/dsh-desktop-restart.sh` 与 `/memory update` 只属于用户——该脚本在 dsh 会话里退出码 3；只有 `--dry-run` / `--verify-only` 安全（技能 `dsh-nix-desktop-launcher-artifact-verify`）。（72d）
+- 证明一批已落地并生效：驻留模块源码（`Debugger.getScriptSource`）对 `git show <commit>:lib/…`（进程启动时间不可靠——代码可热替换）；探针 `.agents/evidence/2026-11-11-z8d-live-module-version/probe.mjs`。技能 `dsh-core-mechanism-liveness-verify` / `dsh-batch-landing-acceptance-audit` 拥有流程。（73b）
+- profile 依赖改动只用 store 里钉的 pnpm（PATH 里的是另一个大版本，会重写 `pnpm-lock.yaml`）；卸载插件需要声明移除、`pnpm remove` 与手清 `dsh.profile.bundles`，绝不用 `dsh plugin allow-version`；`file:` tgz 更新是在同名 tgz 上 `pnpm pack`、改 `pnpm-lock.yaml` 那一行 integrity、再解出 `node_modules/dsh-project-context` 并逐文件 sha256 比对（`package.json` 只作语义比对）。（2fe）
+- profile pin 有三种形态（`git+ssh://…#<sha>`、`github:` 带或不带 `#<sha>`、`link:`）：安全判据、tag 与 sha 的等效性（比 `resolution.commit`，git 依赖锁条目没有 `integrity`）与逐文件复核配方由技能 `.agents/skills/dsh-profile-github-pin-safety-verify/SKILL.md` 拥有。（6fc）
+- 修复先由探针或 API 检查证明再实现，绝不从评审散文采纳；每批做一次独立对抗评审（带事实台账）、一次换目标的收口轮与经变异检查的测试（技能 `dsh-plugin-mutation-round`）；还原 `src/` 不会还原 `lib/`，所以一轮结束要重建并 0 残留，从哈希校验过的 `/tmp` 副本还原而不是 `git checkout --` 或 `git stash`。（f80）
+- 队友在跑时绝不交接、压缩或结束回合：飞行中的队友随父回合一起死，是进程内的（`~/.dsh/sessions/` 下没有条目），没有终止状态，宿主重启会静默杀掉——用 `list_agents` 等或显式打断，并从 `/tmp` 抢救半成品（技能 `dsh-teammate-run-guard`）。（970）
+- `subagent` 工具起的子代理一旦启动就不可寻址：`interrupt_agent` 与 `send_message` 会把它的 id 当作 `active teammate not found` 拒绝；队友在改 `src/` 时只有它拥有那棵树，所以等报告而不是全仓还原。（29d）
+- 本仓开 Agent Team 时只开一个写手加只读审计：`tsc` / `pnpm test` / `pnpm build` 对整棵树生效、`lib/` 是共享产物，两个写手并行会互相把门禁弄红。（5d2）
+- 两个仓库里的核心缺陷类都是误归因：不同失败塌进一个 `undefined`，调用方报出一个主动错误的成因——静默劣化可以接受，错误成因不行；措辞分类器的残余误分类是已知可接受的（`CHANGELOG.md`），绝不当作已修。（3db）
+- 隐藏字符数是模型没看到的输入的唯一痕迹：它覆盖读上限（`LoadedMemory.cappedDroppedChars`、`MAX_CONTEXT_CHARS` 切片）加输入适配，绝不含规范化——折叠或解码过的文档报规范化器自己的 `dropped`，不做规范化的分支报 `clipToLineBoundary` 的差值。（4b6）
+- 两个注入 provider 保持同步纯读（`cachedProjectRoot` 缓存的项目根加一次文件读），因为提示组装不能 await，`refreshContext` 在请求准入时重估它们，所以回合中编辑在下次准入生效；`Session.header.cwd` 是上游的项目身份，所以 `working_directory({cd})` 按设计让记忆锚在最初项目上；`engines.dsh` 字段会单独决定兼容线，必须覆盖整条受支持线。（cde）
+- `migrateProjectState`（`src/shared/migrate.ts`）把旧的 `~/.pi/session-logs` 整批合并、不带索引行，所以不经过归档路径创建的目录在 `INDEX.md` 里缺席；Batch Z 用基于每会话 `meta.json` 的投影取代它，`/session-log tree` 按 `parentId` 读成森林（孤儿成标记根、环停止、子代理归档隐藏但计数、500 行上限）。（6df）
+- 因为项目身份是 `Session.header.cwd`，在 `~` 打开的会话共享同一个 `~/.agents` 记忆与 `CONTEXT.md`；该文件每个项目一份而内容是每会话一份、没有任务身份，所以一个 Open tasks 列表会混进无关工作流。（41f）
+- 交接摩擦是经验形状不是错误形状：`errors.log` 里零条 handoff 记录可以和许多交接链会话共存，所以 `errors.log` 不能当它的验收信号。（ef4）
+- dsh 技能解析（0.2.2-rc.1 源码；README 是错的）：最近层直接胜出、rank 只解同层平局——项目 `.dsh/skills` 100 → 项目 `.agents/skills` 200 → runtime 250 → custom 300 → `~/.dsh/skills` 400 → `~/.agents/skills` 500 → 内置 600——所以插件的 runtime 技能遮蔽 custom 与用户库，但绝不遮蔽项目自己的 `.agents/skills`，且没有查询 API 能揭示遮蔽。（82a）
+- `ctx.skills.register` 要求 `{name, description, source, content}`，但 `validateRuntimeSkill` 只查 kebab 名与非空描述，所以绕过类型的正文会落地为空；todo 投影在首次写之前是 `null` 而不是 `[]`，读者必须区分「没有清单」与「空清单」。（5a0）
+- 插件注入技能可以用 `ctx.skills.register` 或 `registerProvider`，但磁盘是唯一持久通道；runtime 技能只适合会话级提示，注入名必须带命名空间前缀（避开 autolearn 生成的名字）并加一行启动日志。（ade）
+- Z3+Z7 任务维度：`tasks/<slug>.md` 与 CONTEXT.md 共用渲染核心；`active`/`dormant` 由 `lastSeen` 派生、只有 `archived` 是自主值（归档任务既不注入也不被整理 pass 写）；绑定在 `session-logs/<id>/meta.json`，归档写必须继承 `kind`/`parentId`/`task` 否则下次 settle 擦掉绑定；交接把父会话 `task` 连同 `kind:handoff`/`parentId` 写进子会话 meta（须在种子落地前）；「目录数 = 行数」只数带 `meta.json` 的目录。（268）
+- Z5 todo 接线（`src/project-memory/todo.ts`）：`turn/end` 把本会话 `todos` 投影的未完成项写成该会话文档 Open tasks 顶部的 `- [todo] …` 行（`in_progress` 带 `(in progress)`，`completed` 不写），其余字节不动；投影 `null` 一行不写、上次快照继续站着，只有空列表才清机械行；快照不变不落盘；整理 pass 用同一 `withTodoLines` 维护，机械行受 Open tasks 段落预算与 50 条上限约束，写不下的计入 `droppedItems` 并写 `errors.log`。（fea）
+- Z2 退休/标记通道在 `src/project-memory/retirement.ts`（`stripEntryTid`、`retireWithinBudget`、`stampEntryIds`、`readEntryDates`）：条目 id 由正文 sha256 派生、绝不读 sidecar；`retireWithinBudget` 自 Z8d 起部分盖章——带 id 渲染不干净、不带 id 干净时按 Invariants → Pitfalls → Project → Index 用剩余字符盖多少算多少，两份都脏时保留全部 id，零 id 落地才 `stamped:false`；正文 + 5 超 800 的单条上限直接跳过；`entries.json` 裁剪用 `keepIds`，推迟盖章不重置年龄；没有 `（xxxx）` 尾标不等于 Z2 未生效。（4d2）
+- 条目 id 自方案 D（Z8f）起是 3 hex（每条 5 字符、约省 146 字符）：迁移时把旧四位截断（`29f8`→`29f`）而非重新派生，仍是同一事实的身份；`entries.json` 的四位键读时发布成三位（撞车取更早日期）⇒ 时钟继承不重置；旧四位 `supersedes:` 目标解析到迁移后 id；截断撞车走既有盐循环重铸（id 空间 4096）。（606）
 - `entries.json` 的日期与条目尾标都不是年龄信号：id 由正文 sha256 派生，正文一改写就换标并重置日期，现存尾标多数与按当前正文重算的结果不同，判断新旧只能读内容。
 - 2026-11-18 调查的既定裁定：护城河是写路径纪律（append-only `memory.jsonl` 作为权威、渲染文档是派生物、tier C 整 pass 拒绝且库字节不变、每次拒绝一条具名回执），不是功能清单；真正的缺口是检索与可观测性；绝不采纳 DB-first 权威、静默压缩、未评审的技能采纳或服务端依赖。
 - dsh 自带压缩（`@deepseek-ai/dsh-compaction`，`packages/compaction/compaction-basic`）：`thresholdRatio 0.8` 受剩余容量约束，`retainRatio 0.16`，`agent/pre-step` 自动触发，`agent/request-error` 溢出重试，手动 `/compact` → `compactNow` 需要空闲 agent——本包不得实现压缩器或碰那条瀑布。
@@ -139,7 +138,7 @@
 - Batch AC 的键归属：共用十键 `provider`/`model`/`handoffLang`/`maxMemoryChars`/`maxOutputTokens`/`maxTokens`/`archiveEnabled`/`forceDedupeMs`/`sessionSettledDays`/`taskMode` 只由 `project-context` 发布，各入口 `apply()` 只收自己卡片的键（autolearn 四键 `autolearnEnabled`/`autolearnExpireSkills`/`autolearnIntervalMs`/`autolearnTurns`），功能入口经 `currentConfig()` 合并读共用值；四份 schema 各由自己入口导出 `Config`（共用卡十行 + 记忆 3 + 技能 4 + 交接 6 = 23 键，等于 `DEFAULT_CONFIG` 的键数），字段缺 `volatile` 会让 `describe()` 跳过整个 schema、卡片无声消失；`handoffLang` 归共用卡是因为 `receiptLanguage` 被四个入口读（§2.2 规则 1，规格映射漏了），判据是 `schema.dict` 而非投影对象（schemastery 透传未声明键）；发布值必须先窄化到共用键再解析，否则整份 fiber config 被拒并静默回退默认值；发布者缺席时降级为 `DEFAULT_CONFIG` 的共享值（spec §4.5 具名），直接驱动 `apply()` 的测试要经 `test/card-config.mjs` 的 `cardConfig` / `publishSharedFor` / `cardApplied`。
 
 ## Pitfalls
-- 记忆丢失发生在写之前或写时，所以干净重渲染证明不了什么；五个点是 `fitMemoryInput` 首尾裁剪、`renderMemoryDocument` 按段落预算丢条目、存储的上下文在适配前被切成 `MAX_CONTEXT_CHARS`、`renderContextDocument` 裁段、`normalizeMemoryDocument` 写时封顶；`ConsolidateReport` 带六个丢失计数加 `memoryWritten`/`contextWritten`。
+- 记忆丢失发生在写之前或写时，所以干净重渲染与 tier C 的 0 都证明不了什么：五个丢失点是 `fitMemoryInput` 首尾裁剪、`renderMemoryDocument` 按段落预算丢条目、存储的上下文在适配前被切成 `MAX_CONTEXT_CHARS`、`renderContextDocument` 裁段、`normalizeMemoryDocument` 写时封顶，`ConsolidateReport` 带六个丢失计数加 `memoryWritten`/`contextWritten`；模型在渲染前整条省掉一个事实时 tier C 与整篇重写闸都报 0、状态仍 `updated`，恢复只能手工并经插件自己的 `renderMemoryDocument` 做字节相同往返证明（`032d4a2` 补回 19 个仍成立的字面量），2026-11-21 同一条 pitfall 一天内被删两次（20:40、20:48）才补上批次 AC 的回填闸。
 - 文档逼近 `maxMemoryChars` 会逼每个 pass 为腾地方丢细节，而丢的是别段里真实条目（按段落顺序，实测先丢 Project 与 Index 各 1–2 条）且新写的事实自己留下——记忆因此成了单行道；判还能不能增长要按分配器自己的需求总量对 `cap - memoryStructureOverheadChars()` 比（差 1 字符时加任何字符都丢条目），不是只看整篇字符数；抬上限只买时间、每轮多花提示 token 且加重输出那一半，治根是留余量加损失闸；`/memory update` 的两种拒绝原因（段落预算 `lossy-refused` 的 `exceeded their budget` / `reached its character cap`，与模型输出上限 `cut off by the model output limit`、`fit-capped-refused` 装不下两份文档）互不相关，判词要分开读。
 - 缺失字面量报告里的多数是假丢失：引号风格改动（双引号换单引号）与指针化改写都会让上一版的反引号字面量「消失」——逐条按 token 抽验，只有源码里仍存在而文档里彻底不见的符号才算丢事实。
 - 闸门数字、占用率散文与治理文档里的计数都会过期：跑 `pnpm typecheck` / `pnpm build` / `pnpm test` / `pnpm docs:check` 读最新计数，`lib/client.js` 大小取自构建输出，期望 0 变异残留，并通过构建后的渲染器（`share-fit.mjs`）重测各段占用，而不是相信写死的百分比；`share-fit.mjs` 按库默认 `MAX_MEMORY_CHARS` 量，输入适配探针必须取 profile 的 `maxMemoryChars` / `maxOutputTokens`——否则各自报出运行宿主绝不会产生的有损结论或裁剪；旧 `AGENTS.md` 头部的 `lib 199 / test 49 / 用例 725 / 技能 40` 与六类提交分布全部过期，新头部改成「计数一律现读」并写了三条现读命令；文档与源码注释里写死的卡片形态同样会过期（曾写共用九键、三个页签、唯一的设置 schema），判据是现读 `DEFAULT_CONFIG` 键数与四份 `Config` 导出。
@@ -149,6 +148,7 @@
 - 工具输出（含 `JSON.stringify` 的显示）会把不同字面量渲染成同一文本——仓库名、依赖键与包名撞在一起时尤其如此——所以判两个名字是否相同要比字节长度、码点或 hex 前缀，绝不看打印出来的字符串，避免据此得出「改名了」这类结论。
 - 不要把多行日志按整行字符串与时间戳比较来过滤：堆栈的续行以 `{` 或空白开头、排在 `2026…` 之后，会被读成更新的条目并藏起那一条真错误——按行首时间戳匹配。
 - 重启/启动期的日志噪声：一行 `[handoff] LlmError: … has no configured model …` 是那对过期 header，不是代码缺陷——`withRouteFailure` 把 `HandoffRouteError` 包到 `handoff-pressure` 行上，`/handoff status` 点出配对，catch 记录并退避 5 分钟；宿主启动前一两秒的 `[memory] … cannot get required service llm in inactive context` 是旧实例 dispose 期清理（每次关闭都成簇），重启前一刻的 cap 丢失行是旧代码在旧 cap 下写的。
+- `errors.log` 的 `plugin model call failed (SERVER)`（`ECONNRESET` / `EOF` 502）是上游或代理出口噪声，与 `git push` 失败常出同一条出口；判有无丢失看 `memory.jsonl` 末条与 `MEMORY.md` mtime 是否未变，而不是把它当记忆损坏。
 - `/handoff status` 回执不自证身份：`threshold auto` 与 `context` 是 profile 与模型级数字、跨工作区相同，所以任何引用都必须带工作区加会话 id。
 - 跨仓移植陷阱：dsh 的 finish reason 是 `max-tokens`，pi 的是 `length`，照抄 pi 的字符串会静默关掉重试路径。
 - pi batch J（已加载）：交接摘要器已删除，`handoffThinking`/`/handoff thinking` 硬切退役，所以 `/handoff now` 不需要路由模型而自动路径仍解析 `contextWindow`；`isHandoffContinuationText` 保持结构性——改载荷必须让六个 `<handoff>` 收尾仍匹配，否则种子被算成人回合。
@@ -190,7 +190,6 @@
 - 变异必须先编译且真的改变行为：不编译（`row`/`dir.meta` possibly undefined）或行为等价（`… && false`、条件恒真恒假而两支输出相同）都不算证据——先让变异编译再判红；变异改到判定的共享常量时必须同步改夹具（`ABANDONED_AFTER_DAYS` 提出来后测试里写死的天数与常量脱钩）。（65c, c02）
 - 移动 `src/` 下的模块要同时改 `test/*.test.mjs` 里对 `lib/<旧路径>.js` 的 import：`anchors.ts` 挪到 `src/shared/` 后 `test/memory-staleness.test.mjs` 以 `ERR_MODULE_NOT_FOUND` 整体失败，看着像代码坏了。
 - 时间相关判定的夹具必须把文件 mtime 写死成相对注入时钟足够旧，否则状态算成 `live` 而不是 `stale`（`session-state.test.mjs` 初次就折在这条上）。
-- 模型在渲染前整条省掉一个事实时 tier C 与整篇重写闸都报 0、状态仍 `updated`——判断措辞级丢失别拿 tier C 的 0 当证据；恢复只能手工并经插件自己的 `renderMemoryDocument` 做字节相同往返证明（`032d4a2` 补回 19 个仍成立的字面量），2026-11-21 同一条 pitfall 一天内被删两次（20:40、20:48）才补上批次 AC 的回填闸。
 - 卡片按 profile 钉住的 dsh 类型编译，上游 0.2.x 才声明的属性不能传——给 `SegmentedTabs` 传 `size` 会让 `tsc -p tsconfig.client.json` 报 `Property 'size' does not exist`。
 - 手工恢复 `MEMORY.md` 后宿主会印 `adopted an externally edited MEMORY.md into the memory journal` 与 `memory regression: N … entry(ies) are no longer present`（按条目精确文本比），这是它发现外部改写的方式，不是故障。
 - 这台机器没有 `openssl`：tgz 的 sha512 integrity 用 `python3` 的 `hashlib` 加 `base64` 算，`tar` 往管道写也可能报「写错误」。
