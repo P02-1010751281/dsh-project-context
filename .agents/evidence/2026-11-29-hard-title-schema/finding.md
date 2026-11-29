@@ -44,3 +44,16 @@ node .agents/evidence/2026-11-29-hard-title-schema/probe.mjs
 - 候选标题是机械迁移的近似，不是模型自写标题的质量上界；短标题的计数（24 条）只说明规则的下限。
 - 召回数字与 `2026-11-29-catalog-prompt-refresh` 的 10/12 不同：两次之间经过两次整理 pass，条目 id 与
   正文都变了，本表按新文档重新定位答案；跨批比较只能比形状，不能比绝对值。
+
+## 4 强模型复核（`auto/gpt-6.1-sol`, reasoning high, read-only）
+
+提纲 `strong-model-brief.md`，回答 `strong-model-review.md`（模型自报 181,733 tokens）。它给出的两点与
+本目录的测量互相独立：
+
+1. 复现了 32 份渲染与从 JSONL 重建的逐字节相同（43,610 个事件；解析 0.65s、渲染 1.71s，最大输入
+   12.3 MB / 134ms），所以「删掉渲染」在机器上可证明无损；
+2. 抓到一个真缺陷：`session/disposed` 仍传 `markdown: true`（同批的另一处已改为 false），且
+  `ACTIVITY_FILES` 把 `session.md` 的 mtime 当活动时间——两处在 `46492e1` 已修。
+
+它对硬标题的裁定是 (a) 不做，并指出本目录 §1.4 的测量盲点：234 个候选标题全是正文前缀，测到的是
+截短与权重变化，不是模型自写的语义标题。
