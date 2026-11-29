@@ -65,11 +65,16 @@ export type FindOutcome = {
 /** The catalog's path inside one project. */
 export declare function retrievalIndexFile(projectRoot: string): string;
 /**
- * The title prefix for one entry body: whitespace collapsed, cut at the first clause boundary
- * inside the cap, else at the cap.
+ * The title prefix for one entry body: whitespace collapsed, cut at the first clause end inside the cap,
+ * else at the cap.
  *
- * A raw prefix would end mid-sentence for 88% of this repository's entries (measured 2026-11-29),
- * and a receipt line made of half a sentence reads as a fact the entry does not state.
+ * A raw prefix would end mid-sentence for 88% of this repository's entries (measured 2026-11-29), and a
+ * receipt line made of half a sentence reads as a fact the entry does not state. Two boundaries are
+ * deliberately not clause ends: a boundary inside inline code (`` `cordis.patch.yml` `` is one token, and
+ * a title ending in "`cordis" answers nothing) and a colon, which introduces a clause rather than closing
+ * one ("安装面：…" cut to "安装面" hid every fact the entry carries).
+ * @param body - one entry's body, id marker already stripped.
+ * @returns the leading clause, at most {@link RETRIEVAL_TITLE_CHARS} code points.
  */
 export declare function retrievalTitle(body: string): string;
 /**

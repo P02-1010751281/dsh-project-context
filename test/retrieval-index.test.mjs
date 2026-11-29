@@ -102,6 +102,28 @@ test("the catalog derives one row per entry, keeping the document's ids and sect
 	assert.equal([...retrievalTitle("长".repeat(200))].length, 80, "a boundary-free title is cut at 80 code points");
 });
 
+test("a title never ends inside inline code and never at a colon, so a dotted path and a labelled clause stay whole", () => {
+	// A dot inside inline code is part of the token, not a sentence end: cutting there left 27% of this
+	// repository's titles as half a file name (`` `cordis.patch.yml` `` became "`cordis"), which answers
+	// nothing and hides the fact the entry carries.
+	assert.equal(
+		retrievalTitle("`cordis.patch.yml` maps each host id to the package path"),
+		"`cordis.patch.yml` maps each host id to the package path",
+	);
+	// The same for a bare version: an ASCII dot only closes a sentence when whitespace follows it.
+	assert.equal(retrievalTitle("pinned at 0.2.2-rc.5 today, and the next line matters"), "pinned at 0.2.2-rc.5 today, and the next line matters");
+	// A colon introduces the fact instead of closing it: "安装面：…" kept only the label while it was a boundary.
+	assert.equal(retrievalTitle("安装面：`~/.dsh/profiles` 钉 git pin"), "安装面：`~/.dsh/profiles` 钉 git pin");
+	// A separator inside a code span (a semicolon between two settings) is part of the token: the scan
+	// must skip inline code, not only rely on the whitespace rule.
+	assert.equal(
+		retrievalTitle("配置 `maxMemoryChars: 54000; maxOutputTokens: 49152` 的写法"),
+		"配置 `maxMemoryChars: 54000; maxOutputTokens: 49152` 的写法",
+	);
+	// An ASCII sentence end still closes the title when whitespace follows it; the dot inside code is skipped first.
+	assert.equal(retrievalTitle("run `a.b` now. then stop"), "run `a.b` now");
+});
+
 test("the same document serializes to the same bytes, and the stored catalog parses back", async () => {
 	const root = await project(renderMemoryDocument(stamped(), CAP).text);
 	const text = await readFile(memoryFile(root), "utf8");

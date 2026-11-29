@@ -76,8 +76,15 @@ export type FindOutcome =
 /** One searchable entry: the catalog row plus the body the ranking reads. */
 type SearchableEntry = CatalogEntry & { readonly body: string };
 
-/** A clause boundary inside a title: the first one wins, so a title is a clause and not a wall. */
-const CLAUSE_BOUNDARY = /[。．.；;：:！？!?\n]/;
+/** Clause ends that close a sentence in the document's own language; the first one wins. */
+const CLAUSE_END = /[。．；！？\n]/;
+
+/**
+ * ASCII sentence ends, which are only a clause end when whitespace follows: this document's entries are
+ * full of `cordis.patch.yml`, `~/.dsh/profiles` and `0.2.2-rc.5`, and cutting at the dot inside those
+ * left 27% of the titles as half a file name.
+ */
+const ASCII_CLAUSE_END = /[.;!?]/;
 
 /** ASCII words worth indexing; one-character words are too common to rank anything. */
 const ASCII_WORD = /[a-z0-9_]{2,}/g;
@@ -91,17 +98,33 @@ export function retrievalIndexFile(projectRoot: string): string {
 }
 
 /**
- * The title prefix for one entry body: whitespace collapsed, cut at the first clause boundary
- * inside the cap, else at the cap.
+ * The title prefix for one entry body: whitespace collapsed, cut at the first clause end inside the cap,
+ * else at the cap.
  *
- * A raw prefix would end mid-sentence for 88% of this repository's entries (measured 2026-11-29),
- * and a receipt line made of half a sentence reads as a fact the entry does not state.
+ * A raw prefix would end mid-sentence for 88% of this repository's entries (measured 2026-11-29), and a
+ * receipt line made of half a sentence reads as a fact the entry does not state. Two boundaries are
+ * deliberately not clause ends: a boundary inside inline code (`` `cordis.patch.yml` `` is one token, and
+ * a title ending in "`cordis" answers nothing) and a colon, which introduces a clause rather than closing
+ * one ("安装面：…" cut to "安装面" hid every fact the entry carries).
+ * @param body - one entry's body, id marker already stripped.
+ * @returns the leading clause, at most {@link RETRIEVAL_TITLE_CHARS} code points.
  */
 export function retrievalTitle(body: string): string {
 	const flat = body.replace(/\s+/g, " ").trim();
-	const head = [...flat].slice(0, RETRIEVAL_TITLE_CHARS).join("");
-	const boundary = head.search(CLAUSE_BOUNDARY);
-	return boundary > 0 ? head.slice(0, boundary) : head;
+	const points = [...flat].slice(0, RETRIEVAL_TITLE_CHARS);
+	let inCode = false;
+	for (let index = 0; index < points.length; index += 1) {
+		const character = points[index];
+		if (character === "`") {
+			inCode = !inCode;
+			continue;
+		}
+		if (inCode) continue;
+		const closesSentence = CLAUSE_END.test(character);
+		const closesAsciiSentence = ASCII_CLAUSE_END.test(character) && (points[index + 1] === undefined || points[index + 1] === " ");
+		if (index > 0 && (closesSentence || closesAsciiSentence)) return points.slice(0, index).join("");
+	}
+	return points.join("");
 }
 
 /** Every non-empty entry of a parsed document, in document order. */

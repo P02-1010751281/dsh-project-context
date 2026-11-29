@@ -18,9 +18,16 @@
   时整行消失，提示回到落地前的字节。
 - `/memory find <关键词>`：ASCII 词 + CJK bigram 现算命中，标题权重 2、正文 1，同分保持文档顺序；首行报未
   截断的总数，最多打印 5 行；四种状态（`missing` / `stale` / `unparseable` / `ok`）各一句，中英双断言。
+- 修复：`retrievalTitle` 不再在行内代码内断句、ASCII 句点只在后跟空白时结束句子、冒号不再结句。此前按 `.` / `：`
+  切，本仓 239 条里 63 条标题短于 12 码点（`` `cordis.patch.yml `` 被切成 `` `cordis ``、`安装面：…` 只剩
+  `安装面`），`/memory find` 的命中行读不出条目是什么；同一份文档的目录行 8,318 → 18,886 字符。用例
+  `a title never ends inside inline code and never at a colon, so a dotted path and a labelled clause stay whole`；
+  变异三连：删掉「ASCII 点需后跟空白」条件（`pinned at 0.2.2-rc.5` 变成 `pinned at 0`）、删掉行内代码跳读
+  （`` `maxMemoryChars: 54000; maxOutputTokens: 49152` `` 被切断）、把冒号加回边界（`安装面：…` 只剩 `安装面`），
+  三次都打红该用例后才还原。
 - 重建点：整理 pass 落地写之后（写锁内）、`/memory prune --apply`、`agent/created` 的 ensure；重建失败只写一行
   `errors.log`，不让命令或提示组装失败。
-- 新增 `test/retrieval-index.test.mjs`（11 例）：`the catalog derives one row per entry, keeping the
+- 新增 `test/retrieval-index.test.mjs`（12 例）：`the catalog derives one row per entry, keeping the
   document's ids and section order`、`the same document serializes to the same bytes, and the stored
   catalog parses back`、`a catalog older than the document is stale; a rebuild makes it fresh again`、
   `a corrupt catalog is treated as stale rather than trusted`、`a document outside the four-section
@@ -29,7 +36,8 @@
   rows`、`a query is text, never a pattern, and an unmatched query is a measured zero`、`the three zero
   states are different facts, in both languages`、`the real command registration reaches the catalog, and
   resolves the language at the handler`、`a landed consolidation rebuilds the catalog from the bytes it
-  wrote`。
+  wrote`、`a title never ends inside inline code and never at a colon, so a dotted path and a labelled clause
+  stay whole`。
 - 变异（6 个）：删 stale 判定、删 80 字标题上限、删 5 行上限、清空条目 id、删注入行的新鲜门、去掉 pass 的
   重建——每个都先编译、进 `lib/`、打红上面的具名用例，再从哈希校验的副本还原。
 
