@@ -375,9 +375,10 @@ test("readSessionIndex keeps the index oldest-first, so a newest-lines window is
 			"the parsed order is the file's order (oldest first)",
 		);
 		assert.equal(entries.at(-1).title, "newest", "the last entry is the newest session");
-		// The paths are resolved against `session-logs/`, which is what makes the window usable.
-		assert.equal(entries[0].file, path.join(dir, "old", "session.md"));
-		assert.equal(entries[2].raw, path.join(dir, "new", "session.jsonl"));
+		// The paths are resolved against `session-logs/`, which is what makes the window usable. The
+		// entry opens the canonical log: a rendering is written on demand, so `file` must not name one.
+		assert.equal(entries[0].file, path.join(dir, "old", "session.jsonl"));
+		assert.equal(entries[2].file, path.join(dir, "new", "session.jsonl"));
 	} finally {
 		await rm(project, { recursive: true, force: true });
 	}

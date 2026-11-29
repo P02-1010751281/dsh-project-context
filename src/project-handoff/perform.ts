@@ -145,7 +145,9 @@ export async function performHandoff(
 	// message the user sends meanwhile can open the next turn. Check again before creating a child.
 	assertSessionSettled(session, triggerSeq);
 
-	const logFile = path.join(logsDir(projectRoot), safeSessionId(String(session.id)), "session.md");
+	// The successor's pointer names the canonical JSONL: a rendering is written only on demand, so a
+	// `session.md` pointer would dangle, and the JSONL is the file every other reader opens.
+	const logFile = path.join(logsDir(projectRoot), safeSessionId(String(session.id)), "session.jsonl");
 	const indexFile = sessionIndexFile(projectRoot);
 	// The document lives in the repository, so it points at it relatively; the child
 	// session's cwd can be a subdirectory of the project root, so the first message

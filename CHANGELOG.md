@@ -10,6 +10,28 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**会话存档：渲染改为按需（2026-11-29）**
+
+- 改：自动归档不再写 `session.md`——`agent/status`（idle）与 `agent/disposed` 都传 `markdown: false`，
+  而 `turn/end` 本来只刷新 `session.jsonl`。渲染是全事件的 pretty-JSON，同一份 JSON 的两倍字节：本仓
+  31 份渲染 217.3 MB（均值 7.0 MB），230 份 canonical JSONL 是 779.2 MB（均值 3.4 MB）。按需路径仍渲染：
+  `/session-log write` 与显式 `import`（`--no-md` 可关）。
+- 改：`INDEX.md` 的写入与渲染解耦——`writeSessionArtifacts` 的 `queueSessionIndexEntry` 移到渲染分支之外，
+  否则 `markdown: false` 的自动路径会连索引行一起不写。用例
+  `an archive written without a rendering still gets its index line`；变异：把索引写回渲染分支，该用例与
+  `project-context: an automatic archive writes the canonical log and its index line, not a rendering` 变红。
+- 改：`/context find` 的会话语料从 `session.md` 改为投影 `session.jsonl`：每个事件的字符串值各成一行、
+  行号取 JSONL 行（紧凑 JSON 行直接引用会把深处的命中裁掉），JSON 键与数字不进语料。用例
+  `a session is searchable from its canonical JSONL, with no rendering on disk` 与更新后的
+  `/context find reads a session's transcript and handoff document, and searches every session's metadata`；
+  变异：把语料读回渲染文件，两条都变红。
+- 改：交接种子的「原始记录」指针与 `readSessionIndex()` 的 `file` 都指向 `session.jsonl`——渲染按需后，
+  `session.md` 指针会悬空；`SessionIndexEntry` 的冗余 `raw` 字段一并移除。断言在
+  `a bound session's continuation inherits the task, written before the seed is admitted` 与
+  `readSessionIndex keeps the index oldest-first, so a newest-lines window is not inverted`；变异：把指针
+  改回 `session.md`，前者变红。
+- 残余：已存在的 31 份渲染没有删除（217.3 MB），是否清理由用户决定。
+
 **记忆检索（条目目录 + `/memory find`）**
 
 - 新增 `src/project-memory/retrieval.ts`：派生条目目录从 `MEMORY.md` 的四个 `##` 段解析条目（id 沿用 Z8f 的

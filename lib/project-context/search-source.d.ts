@@ -10,9 +10,10 @@
  *  - `<memory>/tasks/<slug>.md` — one document per task;
  *  - `<memory>/session-logs/<id>/meta.json` — the session's title / task / kind / date, read as the
  *    file's own lines so `path:line` points at the line that matched;
- *  - `<memory>/session-logs/<id>/{HANDOFF.md,session.md}` — the handoff document and the rendered
+ *  - `<memory>/session-logs/<id>/{HANDOFF.md,session.jsonl}` — the handoff document and the canonical
  *    transcript, restricted to the most recent sessions (the archive can be large; the window is what
- *    bounds one query's read).
+ *    bounds one query's read). The transcript enters the corpus as its event text, anchored on the
+ *    JSONL's own line numbers; no rendering is read or required.
  *
  * Removal condition: none of its own — the layout is the contract shared with pi, not a host API. It
  * changes only when the archive moves off `.agents/memory`.

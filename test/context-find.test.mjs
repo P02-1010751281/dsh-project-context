@@ -27,6 +27,11 @@ function doc(lines, { path = ".agents/memory/MEMORY.md", age = 0 } = {}) {
 	return { path, age, lines };
 }
 
+/** A canonical `session.jsonl`: the session header line, then one JSON line per event. */
+function archive(id, events) {
+	return `${[JSON.stringify({ type: "session", id, harness: "dsh", createdAt: Date.parse("2026-11-02T00:00:00Z") }), ...events.map((event) => JSON.stringify(event))].join("\n")}\n`;
+}
+
 test("the whole query outranks all terms, and all terms outrank one", () => {
 	const corpus = [doc([
 		"- alpha only",
@@ -152,16 +157,34 @@ test("/context find reads a session's transcript and handoff document, and searc
 		id: "session-alpha",
 		date: "2026-11-02",
 		title: "ALPHA-TITLE-MARKER",
-		sessionMd: "## user\nthe TRANSCRIPT-MARKER decision\n",
+		jsonl: archive("session-alpha", [{ type: "user/message", data: { source: { kind: "user" }, content: [{ type: "text", text: "the TRANSCRIPT-MARKER decision" }] } }]),
 		handoff: "Handoff document: HANDOFF-MARKER context\n",
 	});
 	await withContext(root, {}, async ({ command }) => {
 		const transcript = await command.handler({ agent: fakeAgent(root), rawInput: "find TRANSCRIPT-MARKER" });
-		assert.match(transcript.text, /session-logs\/session-alpha\/session\.md:2: the TRANSCRIPT-MARKER decision/);
+		assert.match(transcript.text, /session-logs\/session-alpha\/session\.jsonl:2: the TRANSCRIPT-MARKER decision/);
 		const handoff = await command.handler({ agent: fakeAgent(root), rawInput: "find HANDOFF-MARKER" });
 		assert.match(handoff.text, /session-logs\/session-alpha\/HANDOFF\.md:1: Handoff document: HANDOFF-MARKER context/);
 		const meta = await command.handler({ agent: fakeAgent(root), rawInput: "find ALPHA-TITLE-MARKER" });
 		assert.match(meta.text, /session-logs\/session-alpha\/meta\.json:\d+: .*ALPHA-TITLE-MARKER/);
+	});
+});
+
+test("a session is searchable from its canonical JSONL, with no rendering on disk", async () => {
+	// The rendering is on-demand since 2026-11-29: the corpus must project the canonical log, and the
+	// snippet must be the event's own text rather than a clipped compact-JSON line.
+	const root = await memoryRoot("dsh-find-jsonl-");
+	await writeSession(root, {
+		id: "session-noise",
+		date: "2026-11-03",
+		title: "noise",
+		jsonl: archive("session-noise", [{ type: "user/message", data: { source: { kind: "user" }, content: [{ type: "text", text: "the JSONL-ONLY-MARKER decision" }] } }]),
+	});
+	await withContext(root, {}, async ({ command }) => {
+		const reply = await command.handler({ agent: fakeAgent(root), rawInput: "find JSONL-ONLY-MARKER" });
+		assert.equal(reply.kind, "success", reply.text);
+		assert.match(reply.text, /session-logs\/session-noise\/session\.jsonl:2: the JSONL-ONLY-MARKER decision/, "the event's line and its own text");
+		assert.ok(!reply.text.includes('"content"'), "the snippet quotes the value, not the event's JSON keys");
 	});
 });
 
@@ -172,14 +195,14 @@ test("only the most recent sessions contribute a transcript; every session contr
 		id: "session-oldest",
 		date: "2026-01-01",
 		title: "OLDEST-META-MARKER",
-		sessionMd: "## user\nOUT-OF-WINDOW-MARKER\n",
+		jsonl: archive("session-oldest", [{ type: "user/message", data: { text: "OUT-OF-WINDOW-MARKER" } }]),
 	});
 	for (let index = 0; index < DEFAULT_RECENT_SESSIONS; index += 1) {
 		await writeSession(root, {
 			id: `session-new-${String(index).padStart(2, "0")}`,
 			date: `2026-02-${String(index + 1).padStart(2, "0")}`,
 			title: `recent ${index}`,
-			sessionMd: "## user\nordinary conversation\n",
+			jsonl: archive(`session-new-${index}`, [{ type: "user/message", data: { text: "ordinary conversation" } }]),
 		});
 	}
 	await withContext(root, {}, async ({ command }) => {

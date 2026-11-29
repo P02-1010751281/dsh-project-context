@@ -34,10 +34,10 @@ export async function writeContext(root, text) {
 }
 
 /**
- * One archived session: its `meta.json`, plus the rendered transcript and handoff document when the
- * case needs them. The metadata shape is the one `session-meta.ts` writes.
+ * One archived session: its `meta.json`, plus the canonical `session.jsonl` and handoff document when
+ * the case needs them. The metadata shape is the one `session-meta.ts` writes.
  */
-export async function writeSession(root, { id, date, title, task, kind, sessionMd, handoff, meta: metaOverride }) {
+export async function writeSession(root, { id, date, title, task, kind, jsonl, handoff, meta: metaOverride }) {
 	const dir = path.join(logsDir(root), id);
 	await mkdir(dir, { recursive: true });
 	const meta = metaOverride ?? {
@@ -48,7 +48,7 @@ export async function writeSession(root, { id, date, title, task, kind, sessionM
 		...(kind === undefined ? {} : { kind }),
 	};
 	await writeFile(path.join(dir, "meta.json"), `${JSON.stringify(meta, undefined, "\t")}\n`, "utf8");
-	if (sessionMd !== undefined) await writeFile(path.join(dir, "session.md"), sessionMd, "utf8");
+	if (jsonl !== undefined) await writeFile(path.join(dir, "session.jsonl"), jsonl, "utf8");
 	if (handoff !== undefined) await writeFile(path.join(dir, "HANDOFF.md"), handoff, "utf8");
 	return dir;
 }

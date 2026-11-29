@@ -8,10 +8,10 @@
 | 时机 | 动作 |
 |---|---|
 | `turn/end` | `session.jsonl` 追加增量（不渲染 Markdown） |
-| agent `idle` / `disposed` | 追加 JSONL + 追加 `session.md` + upsert `INDEX.md` |
+| agent `idle` / `disposed` | 追加 JSONL + upsert `INDEX.md`（不渲染 Markdown） |
 | `session/disposed` | 收尾写出 + 释放进程内游标 |
 | `session/flush` | 等待进行中的写入（上限 90s），保证落盘 |
-| `/session-log write` | 手动立即写出（含索引刷新） |
+| `/session-log write` | 手动立即写出（含渲染与索引刷新） |
 | `/session-log tree` | 只读：把 `session-logs/<id>/meta.json` 的 `parentId` 读成缩进树（交接链），不写盘 |
 
 - 本节的**归档**只表示「把会话写成 `.agents/memory/session-logs/` 下的存档文件」。它
@@ -25,8 +25,9 @@
   回填、手工截断/重写）时下一次写入**整份重建**，不把新事件接到别人的内容后面；
   没有新事件的写入不产生任何字节。
 - `session.md`：全事件 pretty-JSON 渲染（含 tool 调用/结果、thinking、compaction、模型切换），
-  供人阅读与交接导航，不参与自动流程。
-- `INDEX.md`：每会话一行 `- [id](id/session.md) — YYYY-MM-DD — 标题`，标题取
+  **只在按需路径写**（`/session-log write` 与显式回填）——它是同一份 JSON 的两倍字节，自动写是纯磁盘开销；
+  `/context find` 改为投影 canonical JSONL，交接指针也指向 JSONL，所以没有任何自动读者依赖它存在。
+- `INDEX.md`：每会话一行 `- [id](id/session.jsonl) — YYYY-MM-DD — 标题`，标题取
   `session/title`（回退首条用户消息），同一会话原位刷新、按 id 去重后只留最新 200
   行；同一进程内的写入走一条写链，跨进程则走 `<memory>/session-index.lock`（与 `MEMORY.md` 同一套
   30s 陈旧 / 35s 等待参数；仍在运行旧构建的宿主不遵守此锁，重启后才受同一把锁约束）。等不到锁时这次
@@ -68,15 +69,17 @@ node scripts/import-archives.mjs --project . --replace --no-md archives/   # 覆
 
 - **检索语料**：`MEMORY.md` 的每个 `- ` 条目、`CONTEXT.md` 的小节与 Open tasks、`tasks/*.md`、
   `session-logs/*/meta.json`（标题 / 任务 / kind / 日期），以及最近 20 个会话的 `HANDOFF.md` 与
-  `session.md`。更早的会话只索引元数据——一次查询的读取量因此有上限，归档不会越查越慢。
+  `session.jsonl`（每个事件的字符串值各成一行，行号取 JSONL 行）。更早的会话只索引元数据——一次
+  查询的读取量因此有上限，归档不会越查越慢。
 - **排序是粗的，而且是可复核的**：整串命中 3、全部词命中 2、任一词命中 1；同分按新到旧、再按路径、
   再按行号。英文按词边界匹配（`cat` 不命中 `catalog`）；CJK 用相邻 bigram 兜底，所以「交接会话」
   能命中「会话交接」——这是记录过的退化，不是隐藏的模糊匹配。
 - **引用是原文行**：`path:line` 指向文件里的那一行，引用的片段只折叠空白并裁剪，不改写 Markdown 标记，
-  否则回执就成了对所引行的转述。
-- **预算**：Top 8、整块 8 KB、同一文档最多 3 条——最后这一条是本仓库自己的归档逼出来的：`session.md` 是
-  每个事件的 pretty-JSON，一份转写就能占满整个 Top 8，把同样命中的记忆条目挤掉；被限额留下的行仍然
-  计入「还有 N 条」。
+  否则回执就成了对所引行的转述。会话文档例外：引用的是该行事件里的一个字符串值（文件那一行是紧凑
+  JSON，直接引用会把深处的命中裁掉），行号仍是 JSONL 行，打开就能看到这段文字所在的事件。
+- **预算**：Top 8、整块 8 KB、同一文档最多 3 条——最后这一条是本仓库自己的归档逼出来的：一份会话
+  转写有成千上万个事件，就能占满整个 Top 8，把同样命中的记忆条目挤掉；被限额留下的行仍然计入
+  「还有 N 条」。
 - **导出**：`/context export` 的正文与 `MEMORY.md` 同源；`--write` 只写 `.agents/memory/EXPORT.md`
   （原子写），**从不触碰**项目自己的 `AGENTS.md`——那是用户的文件，生成物覆盖它是一次回执无法
   描述的行为。

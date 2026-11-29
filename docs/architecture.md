@@ -104,7 +104,7 @@ docs/                  机制文档、规格与索引（docs/README.md）
   skill-bindings.json         受管技能的基线指纹（本地件）
   expired-skills/             已移出服役的技能
   errors.log                  各阶段异常（单条 8000 字符，>1MB 轮换保留 64k；src/shared/error-log.ts:14）
-  session-logs/               INDEX.md + <id>/{session.jsonl,session.md,meta.json}
+  session-logs/               INDEX.md + <id>/{session.jsonl,meta.json}（session.md 按需）
 ```
 
 - 权威：journal 是记忆唯一的权威，`MEMORY.md` 是派生（`src/project-memory/load.ts:151`；损坏行跳过并计数，整份不可读时 fail closed）。

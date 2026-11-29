@@ -23,10 +23,8 @@ interface SessionIndexEntry {
 	id: string;
 	date: string;
 	title: string;
-	/** Absolute path of the session's Markdown rendering. */
+	/** Absolute path of the canonical JSONL archive: the file a reader actually opens. */
 	file: string;
-	/** Absolute path of the canonical JSONL archive (the source for backtracking). */
-	raw: string;
 }
 
 type SessionEntry = ReturnType<Session["snapshotEvents"]>[number];
@@ -146,12 +144,11 @@ export function sessionTitle(session: Session): string {
  *
  * The link points at `session.jsonl`, the canonical log, rather than the rendered
  * `session.md`: the JSONL is what every reader actually opens (autolearn's backtrack,
- * the import completeness check) and it is never pruned, while the rendering is
- * reproducible from it and may be deleted to reclaim disk. Deleting it is only safe
- * once that is acceptable to every pointer: `performHandoff` writes the successor's
- * handoff document against `session.md`, so a deleted rendering leaves that pointer
- * dangling until the session renders again. Parsing ignores the target, so both
- * forms read identically.
+ * the import completeness check) and it is never pruned. Since 2026-11-29 a rendering is
+ * written only on demand (`/session-log write`, import), so nothing may depend on one
+ * existing: `performHandoff` points the successor at the JSONL, and `/context find`
+ * projects the canonical log instead of reading a rendering. Parsing ignores the target,
+ * so both forms read identically.
  */
 export function sessionIndexLineFrom(id: string, createdAt: number, title: string): string {
 	return sessionIndexLineFor({ id, date: new Date(createdAt).toISOString().slice(0, 10), title });
@@ -233,8 +230,7 @@ export async function readSessionIndex(projectRoot: string): Promise<SessionInde
 	const text = await readOptional(sessionIndexFile(projectRoot));
 	return parseSessionIndex(text).map((entry) => ({
 		...entry,
-		file: path.join(logsDir(projectRoot), safeSessionId(entry.id), "session.md"),
-		raw: path.join(logsDir(projectRoot), safeSessionId(entry.id), "session.jsonl"),
+		file: path.join(logsDir(projectRoot), safeSessionId(entry.id), "session.jsonl"),
 	}));
 }
 

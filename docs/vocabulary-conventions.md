@@ -93,7 +93,7 @@
 
 | 中文 | 英文 / 代码 | 说明 |
 | --- | --- | --- |
-| 存档 | archive | 落 `session.jsonl` / `session.md` / `INDEX.md` |
+| 存档 | archive | 落 `session.jsonl` / `INDEX.md`（`session.md` 按需） |
 | 整理 | consolidation | 重写 `MEMORY.md` / `CONTEXT.md` |
 | 沉淀 | autolearn | 从记忆/上下文/会话索引蒸出技能 |
 | 交接 | handoff | 阈值达成时开 successor session |

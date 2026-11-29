@@ -244,9 +244,10 @@ export async function writeSessionArtifacts(session: Session, options: { markdow
 			if (stamp !== undefined) renderedStamps.set(key, stamp);
 		}
 		renderedEvents.set(key, events.length);
-		// The index is mechanical: one line per session, refreshed when the title changes.
-		await queueSessionIndexEntry(projectRoot, session);
 	}
+	// The index is mechanical and independent of the rendering: it describes the canonical log, and a
+	// project that no longer renders still needs its line.
+	await queueSessionIndexEntry(projectRoot, session);
 
 	return { dir };
 }

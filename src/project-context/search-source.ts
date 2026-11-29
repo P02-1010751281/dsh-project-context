@@ -10,9 +10,10 @@
  *  - `<memory>/tasks/<slug>.md` — one document per task;
  *  - `<memory>/session-logs/<id>/meta.json` — the session's title / task / kind / date, read as the
  *    file's own lines so `path:line` points at the line that matched;
- *  - `<memory>/session-logs/<id>/{HANDOFF.md,session.md}` — the handoff document and the rendered
+ *  - `<memory>/session-logs/<id>/{HANDOFF.md,session.jsonl}` — the handoff document and the canonical
  *    transcript, restricted to the most recent sessions (the archive can be large; the window is what
- *    bounds one query's read).
+ *    bounds one query's read). The transcript enters the corpus as its event text, anchored on the
+ *    JSONL's own line numbers; no rendering is read or required.
  *
  * Removal condition: none of its own — the layout is the contract shared with pi, not a host API. It
  * changes only when the archive moves off `.agents/memory`.
@@ -49,6 +50,53 @@ async function readText(file: string): Promise<string> {
 /** The project-relative POSIX path the receipt prints. */
 function relativePath(projectRoot: string, file: string): string {
 	return path.relative(projectRoot, file).split(path.sep).join("/");
+}
+
+/**
+ * One canonical `session.jsonl` projected to searchable lines, anchored on the file's own line numbers.
+ *
+ * Each event's string values become their own searchable lines. Quoting the file's own line would
+ * quote a compact JSON object, and the receipt's snippet window would clip a match that sits deep in
+ * a long payload; the pretty-printed rendering this used to read was that same JSON at twice the
+ * bytes. Line numbers stay the JSONL's, so `path:line` opens the event the text came from.
+ */
+function transcriptLines(text: string): { lines: string[]; lineNumbers: number[] } {
+	const lines: string[] = [];
+	const lineNumbers: number[] = [];
+	for (const [index, raw] of text.split("\n").entries()) {
+		if (raw.trim() === "") continue;
+		let event: unknown;
+		try {
+			event = JSON.parse(raw);
+		} catch {
+			continue;
+		}
+		collectStrings(event, index + 1, 0, lines, lineNumbers);
+	}
+	return { lines, lineNumbers };
+}
+
+/**
+ * Collect one event's string values, depth-capped: an event is a shallow record, and the cap only
+ * guards against a pathological payload. Numbers are skipped on purpose — timestamps and token
+ * counts are noise in a text query, and every term the receipt can express is a word.
+ */
+function collectStrings(value: unknown, line: number, depth: number, lines: string[], lineNumbers: number[]): void {
+	if (depth > 8) return;
+	if (typeof value === "string") {
+		if (value.trim() !== "") {
+			lines.push(value);
+			lineNumbers.push(line);
+		}
+		return;
+	}
+	if (Array.isArray(value)) {
+		for (const item of value) collectStrings(item, line, depth + 1, lines, lineNumbers);
+		return;
+	}
+	if (value !== null && typeof value === "object") {
+		for (const item of Object.values(value)) collectStrings(item, line, depth + 1, lines, lineNumbers);
+	}
 }
 
 /** A line worth searching: content, not the blank line the renderers leave between sections. */
@@ -88,13 +136,27 @@ export async function readSearchCorpus(projectRoot: string, options: { recentSes
 		add(entry, await readText(entry), 0, content);
 	}
 
+	/** A document whose lines and line numbers were projected from one file rather than split from it. */
+	const addProjected = (file: string, projected: { lines: string[]; lineNumbers: number[] }, age: number): void => {
+		const shown = relativePath(projectRoot, file);
+		const lines: string[] = [];
+		const lineNumbers: number[] = [];
+		projected.lines.forEach((line, index) => {
+			if (!content(line)) return;
+			lines.push(line);
+			lineNumbers.push(projected.lineNumbers[index] ?? index + 1);
+		});
+		if (lines.length > 0) docs.push({ path: shown, age, lines, lineNumbers });
+	};
+
 	const sessions = await listArchivedSessions(projectRoot);
 	for (const [index, session] of sessions.entries()) {
 		const age = index + 1;
 		add(path.join(session.dir, "meta.json"), await readText(path.join(session.dir, "meta.json")), age, content);
 		if (index >= recent) continue;
 		add(path.join(session.dir, "HANDOFF.md"), await readText(path.join(session.dir, "HANDOFF.md")), age, content);
-		add(path.join(session.dir, "session.md"), await readText(path.join(session.dir, "session.md")), age, content);
+		const transcript = path.join(session.dir, "session.jsonl");
+		addProjected(transcript, transcriptLines(await readText(transcript)), age);
 	}
 	return { docs, sessions: sessions.length };
 }

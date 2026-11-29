@@ -40,7 +40,7 @@ import { parseAutolearnReply, parseAutolearnToolCall } from "../lib/project-auto
 import { HANDOFF_TITLE_PREFIX, handoffSwitchDeferred, planHandoffWatch } from "../lib/project-handoff/marker.js";
 import { watchHandoffSwitch } from "../lib/project-handoff/watch.js";
 import { archivedConversationText, readArchivedConversation } from "../lib/project-context/archive.js";
-import { parseSessionIndex, queueIndexLine, queueSessionIndexEntry, reconcileSessionIndexOnce, sessionIndexLine, untouchedSince } from "../lib/project-context/session-index.js";
+import { parseSessionIndex, queueIndexLine, queueSessionIndexEntry, readSessionIndex, reconcileSessionIndexOnce, sessionIndexLine, untouchedSince } from "../lib/project-context/session-index.js";
 import {
 	diagnosticMessage,
 	invalidateTextCache,
@@ -3451,6 +3451,24 @@ test("a flush with no new events writes nothing at all", async () => {
 	await writeSessionArtifacts(session, {});
 	assert.equal(await readFile(path.join(dir, "session.jsonl"), "utf8"), rawBefore);
 	assert.equal(await readFile(path.join(dir, "session.md"), "utf8"), markdownBefore);
+	releaseSessionQueue(session);
+});
+
+test("an archive written without a rendering still gets its index line", async () => {
+	// The index describes the canonical log, not the rendering: the automatic paths pass
+	// `markdown: false` since 2026-11-29, so the line must not be written only inside the render branch.
+	const project = await mkdtemp(path.join(tmpdir(), "dsh-session-index-only-"));
+	const session = fakeEventSession([{ type: "user/message", seq: 0, data: { source: { kind: "user" }, content: [{ type: "text", text: "one" }] } }], "session-index-only", project);
+	const dir = path.join(project, ".agents", "memory", "session-logs", "session-index-only");
+
+	await writeSessionArtifacts(session, { markdown: false });
+	const files = await readdir(dir);
+	assert.ok(files.includes("session.jsonl"), `the canonical log is written: ${files.join(", ")}`);
+	assert.ok(!files.includes("session.md"), "no rendering is written");
+	const index = await readFile(sessionIndexFile(project), "utf8");
+	assert.match(index, /\[session-index-only\]\(session-index-only\/session\.jsonl\)/, "the index line is written without a rendering");
+	const [entry] = await readSessionIndex(project);
+	assert.ok(entry.file.endsWith("session.jsonl"), `the index entry opens the canonical log, not a rendering: ${entry.file}`);
 	releaseSessionQueue(session);
 });
 

@@ -183,19 +183,20 @@ export function start(host: HostContext, entry: PluginConfig): void {
 		void queueSessionArtifacts(session, { markdown: false });
 	});
 
-	// The canonical JSONL is refreshed on every turn end; the Markdown rendering
-	// and the session index are written when the agent settles or is disposed.
+	// The canonical JSONL and its index line are refreshed on every turn end. A rendered transcript is
+	// written only on demand (`/session-log write`, import): it is the same JSON at twice the bytes, and
+	// the only automatic reader was `/context find`, which now projects the canonical log instead.
 	host.on("agent/status", ({ agent, status }) => {
 		if (status !== "idle") return;
 		if (!isTopLevel(agent.session)) return;
 		if (!currentConfig().archiveEnabled) return;
-		pending.track(agent.session, queueSessionArtifacts(agent.session, { markdown: true }));
+		pending.track(agent.session, queueSessionArtifacts(agent.session, { markdown: false }));
 	});
 
 	host.on("agent/disposed", ({ agent }) => {
 		if (!isTopLevel(agent.session)) return;
 		if (!currentConfig().archiveEnabled) return;
-		pending.track(agent.session, queueSessionArtifacts(agent.session, { markdown: true }));
+		pending.track(agent.session, queueSessionArtifacts(agent.session, { markdown: false }));
 	});
 
 	host.on("session/flush", (session) => pending.flush(session));

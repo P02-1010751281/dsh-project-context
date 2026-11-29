@@ -156,6 +156,10 @@ test("a bound session's continuation inherits the task, written before the seed 
 	const seedText = state.seeded[0].content.map((block) => block.text ?? "").join("");
 	assert.match(seedText, /说明（给用户）/, "the seed speaks to the user, not only to the model");
 	assert.match(seedText, /更早的 5 条消息\*\*不在本会话里\*\*/);
+	// The pointer names the canonical log: a rendering is written on demand, so a `session.md` pointer
+	// would dangle exactly when the successor needs it.
+	assert.match(seedText, /\.agents\/memory\/session-logs\/[^/\s]+\/session\.jsonl/, "the seed points at the canonical JSONL");
+	assert.ok(!seedText.includes("session.md"), "the seed must not point at a rendering");
 
 	// The order claim: the child's first request admits its context from this file.
 	assert.equal(state.seedError, undefined, "the metadata existed when the seed was admitted");
