@@ -37,13 +37,14 @@
 
 最新 20 个会话的 `session.md` 抽样复核：20/20 仍在。
 
-## 4 已知代价
+## 4 已知代价（实测：比预期小）
 
-- `INDEX.md` 里被剪掉会话的 bullet 仍链到 `session.md`，那些链接现在指向不存在的文件
-  （`session-index.ts` 的注释称 `session.md` 是「指针」，jsonl 才是每个读者真正打开的东西）。
-  如果这个代价不可接受，下一步是让 INDEX 行在渲染副本缺席时改链 `session.jsonl`，或者让索引只
-  对保留窗口内的会话写 markdown 链接。
-- 缺了渲染副本的会话不能再被 `/session-log find` 命中——但按第 3 节，它本来就不在语料里。
+- `INDEX.md` **没有坏链**：每条 bullet 链的是 `<id>/session.jsonl`，不是 `session.md`。剪枝后现数
+  230 条链接、悬空 1 条，而那条是剪枝前就悬空的（一个没有 `session.jsonl` 的目录）。
+- 真正失去的是**人可读的渲染**：旧会话现在只剩 `session.jsonl`，要人读就得重新渲染或去
+  `~/.dsh/sessions` 取。`/session-log find` 不受影响，因为语料只覆盖最新 20 个会话（第 3 节）。
+- 这些文件本来就不受 git 跟踪（`session-logs/` 在 `.agents/memory/.gitignore` 里），所以这次瘦身
+  不进仓库、不影响任何 pin。
 
 ## 5 没有做
 
