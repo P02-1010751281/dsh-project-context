@@ -1,0 +1,31 @@
+[PASS] C1 the replay reproduces the shipped top-5 on every case — 12/12
+[PASS] C2 an absent word matches no entry — ok total=0
+[PASS] C3 catalog count equals parsed entry count — 234 vs 234
+[PASS] C4 a verbatim sentence ranks its own entry first — 916
+
+=== A. catalog line cost (id·title joined by ；) ===
+whole titles            line 18611 ch | title sum 17442 | short<12 1
+cap 80 soft=off line 18611 ch | title sum 17442 | short<12 1 | changed   0
+cap 80 soft=on  line 17473 ch | title sum 16304 | short<12 1 | changed  71
+cap 60 soft=off line 14696 ch | title sum 13527 | short<12 1 | changed 208
+cap 60 soft=on  line 13712 ch | title sum 12543 | short<12 1 | changed 208
+cap 40 soft=off line 10402 ch | title sum  9233 | short<12 1 | changed 220
+cap 40 soft=on  line  9933 ch | title sum  8764 | short<12 1 | changed 220
+stored index.json       title sum 7130 | short<12 62/234 | samples "`cordis" "安装面" "远端 `ssh"
+
+=== B. rank of the answer entry (shipped ranking) ===
+  记忆撞上限怎么办  expected=e7f rank=12 | top5: 1.bac 2.273 3.2a2 4.3a3 5.d77
+  超限归档瘦身  expected=a47 rank=5 | top5: 1.c81 2.750 3.39b 4.b5a 5.a47
+  handoff 什么时候自动触发  expected=dd3 rank=4 | top5: 1.c81 2.85b 3.43d 4.dd3 5.39b
+  索引文件要不要提交  expected=—absent from the document— rank=absent | top5: 1.742 2.064 3.485 4.a74 5.cfd
+  变异怎么证明有效  expected=f80 rank=1 | top5: 1.f80 2.42f 3.72d 4.73b 5.51c
+  profile 的 pin 怎么抬  expected=6fc rank=4 | top5: 1.efa 2.5d1 3.11a 4.6fc 5.767
+  模型能不能自己查记忆  expected=cbd rank=1 | top5: 1.cbd 2.e7f 3.51c 4.485 5.0a7
+  注入是整篇还是按段  expected=a44 rank=3 | top5: 1.e7f 2.bb6 3.a44 4.2a2 5.cde
+  工作树干净但文件 mtime 很新  expected=485 rank=1 | top5: 1.485 2.742 3.53a 4.cfd 5.0a7
+  子代理会不会被交接掉  expected=c81 rank=1 | top5: 1.c81 2.da6 3.29d 4.666 5.dd3
+  归档会话的索引行怎么补  expected=6df rank=3 | top5: 1.750 2.b5a 3.6df 4.c81 5.c70
+  配置键改名会怎样  expected=efa rank=1 | top5: 1.efa 2.7aa 3.780 4.f1c 5.3a3
+  answer in top-5: 10/12
+
+RESULT: 0 control(s) failed
