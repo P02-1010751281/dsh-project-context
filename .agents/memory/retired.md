@@ -9,3 +9,5 @@
 - 2026-11-23 · 判浏览器是否拿到新的客户端代码，别把服务端响应与安装文件整文件比 sha256：combo `?rev=` 响应在安装字节之后多一行 `\n;\n//# sourceMappingURL=…&rev=<rev>`（2026-11-21 那次多 76 字节），所以只比前 `installedBytes` 字节，并按宿主… · superseded
 - 2026-11-23 · `src/project-handoff/summary.ts` 拥有交接的对话切分与「摘要」面，自述 no model call、no output budget、no timeout——判交接有没有模型调用读它，而不是读 `docs/architecture.md`。 · superseded
 - 2026-11-23 · `.agents/skills/dsh-command-receipt-localization/SKILL.md`（autolearn 派生、受跟踪，`3348b41`）拥有把回执接到会话语言的流程：`receiptLanguage` 单一入口、中英标点分开、中英双断言加变异轮，以及碰 `src/shared/` … · superseded
+- 2026-11-29 · 检索层实现 `src/project-memory/retrieval.ts`（`b35ee06`）：从 `MEMORY.md` 四段派生 `.agents/memory/index.json`（`{version, entries:[{id,section,title,chars}]}`，id 沿用三位 hex、无… · anchor-drift
+- 2026-11-29 · 记忆 pass 从这些地方审计：`~/.dsh/profiles/<name>/cordis.patch.yml`（`project-context` 条目的配置，含 `maxMemoryChars`）、`.agents/memory/memory.jsonl`（最后一条的 `text` 长度等于落地文档）、`.ag… · anchor-drift
