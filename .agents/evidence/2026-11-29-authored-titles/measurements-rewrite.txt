@@ -1,0 +1,12 @@
+  [13b]   39 ->   28 chars (-11)  labelFirst=true derivedIsLabel=true
+  [4d6]   40 ->   39 chars (-1)  labelFirst=true derivedIsLabel=true
+  [7aa]  139 ->  128 chars (-11)  labelFirst=true derivedIsLabel=true
+  [0a7]  199 ->  183 chars (-16)  labelFirst=true derivedIsLabel=true
+  [ed4]  278 ->  289 chars (+11)  labelFirst=true derivedIsLabel=true
+  [5ac]  528 ->  529 chars (+1)  labelFirst=true derivedIsLabel=true
+  [6d6]  538 ->  543 chars (+5)  labelFirst=true derivedIsLabel=true
+  [45d]  585 ->  588 chars (+3)  labelFirst=true derivedIsLabel=true
+  [bb6]  635 ->  636 chars (+1)  labelFirst=true derivedIsLabel=true
+  [605]  700 ->  714 chars (+14)  labelFirst=true derivedIsLabel=true
+{"entries":10,"failures":0,"oldTotal":3681,"newTotal":3677,"delta":-4,"deltaPerEntry":"-0.4","projectedFor234":-94,"headroom":90}
+{"top5Before":14,"top5After":14,"queries":21,"replaced":10}
