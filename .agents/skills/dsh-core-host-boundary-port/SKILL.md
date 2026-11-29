@@ -41,6 +41,17 @@ src/<plugin>/<core>.ts      start(host) — no cordis types, registration only t
 dependencies point one way: entry → core → host; nothing under `src/host/` may import a core or
 `shared` module. `client/` is out of gate scope by design.
 
+Three details live only here, so the memory entry can stay a pointer:
+
+- `src/host/dsh/types.ts` names exactly seven host modules — `cordis`, `commands`, `agent`, `session`,
+  `session-projection`, `llm`, `token-meter` — and carries two load-bearing side-effect imports whose
+  comments forbid removal.
+- `src/host/contract.ts` declares the whole self-owned structure set: content blocks, the message
+  union, the event envelope, the `Session` / `Agent` views, the auxiliary-call request, and the
+  projection face.
+- `ctx.foo` has a bound scope only inside the entry file; outside it, a service that was not injected
+  throws instead of resolving.
+
 ## 2. Port one plugin per increment
 
 - Entry keeps its `apply()` and becomes pure wiring (a few dozen lines); move the registration and
