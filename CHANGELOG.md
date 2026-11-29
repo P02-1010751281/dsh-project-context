@@ -10,6 +10,16 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**文档（检索层设计稿与 406-12 记忆瘦身方案）**
+
+- 新增 `docs/retrieval-index-design.md`：现状是「装得下内联、装不下给一行指针」，没有索引；
+  读上限藏掉字符时整理 pass 整次不跑，与外部持续追加叠加成死锁。给出条目目录 / 关键词倒排 /
+  向量三个候选、派生索引的不变量（可删、可重建、stale 视为不存在）、`/memory find` 草案与四条待裁定。
+- 新增 `.agents/evidence/2026-11-29-metacrypto-memory-slim/`：406-12 上 `MetaCrypto-Language` 的
+  只读实测（MEMORY 215,717 字符 / 上限 48,000，`cappedDroppedChars` 170,209，Pitfalls 与 Index
+  整段不在提示里；CONTEXT 152,066 / 切片 32,000）、`probe.mjs` 复测脚本与分步瘦身方案。
+- 性质：纯文档，`src/` 未改动。
+
 **文档（README / settings / GLOSSARY 与批次 AC 之后的实现对齐）**
 
 - 性质：纯文档与注释修正，`src/` 只有注释变动（`lib/` 随重建同步），**行为零变化**，

@@ -1,0 +1,18 @@
+# 2026-11-29 ~11:05 Asia/Shanghai, measured on 406-12 with the installed 0.5.0 build
+
+project: /run/media/user/6b058d20-a617-484d-b7c6-cd7146baf77c/Projects/MetaCrypto-Language
+profile cap: maxMemoryChars 48000 (desktop/cordis.patch.yml, key `maxMemoryChars`, line 1313)
+
+MEMORY file chars       215717
+MEMORY folded chars      45566   cappedDropped 170209 (79%)
+MEMORY injected chars    40158   sections surviving: Project (pointer), Invariants (inline)
+                                Pitfalls and Index are absent from the folded document
+CONTEXT file chars      152066   slice 32000   injected 31566   hidden 120066
+MEMORY.md bullets         288      bullets over the 800-char item cap: 88 (longest 7474)
+memory.jsonl            227136 bytes, last record 2026-11-11T08:30:24Z (replace, 31970 chars)
+entries.json            absent
+
+errors.log (last refusal, 2026-11-28T11:38:19Z):
+  the consolidation pass was not run: 162955 character(s) of the stored memory
+  (48000-character cap) and 117483 character(s) of the stored context
+  (32000-character read cap) would have been hidden from the model …
