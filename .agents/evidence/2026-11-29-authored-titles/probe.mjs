@@ -22,16 +22,23 @@ const { entryTid, stripEntryTid } = await lib("project-memory/retirement.js");
 const { MEMORY_SECTIONS } = await lib("project-memory/memory-schema.js");
 const cp = (text) => [...text].length;
 
+// The corpus is frozen at the snapshot the titles were authored from: a consolidation pass rewrites
+// MEMORY.md, so measuring against the live file would compare labels for entries that no longer exist.
+const snapshot = JSON.parse(fs.readFileSync(path.join(here, "snapshot.json"), "utf8"));
 const doc = fs.readFileSync(path.join(root, ".agents/memory/MEMORY.md"), "utf8");
-const sections = sectionsFromMarkdown(doc);
-const entries = [];
+const liveSections = sectionsFromMarkdown(doc);
+const liveEntries = [];
 for (const spec of MEMORY_SECTIONS) {
-	for (const raw of sections[spec.heading.toLowerCase()]) {
+	for (const raw of liveSections[spec.heading.toLowerCase()]) {
 		const body = stripEntryTid(raw).trim();
 		if (!body) continue;
-		entries.push({ id: entryTid(raw) ?? "", section: spec.heading, body });
+		liveEntries.push({ id: entryTid(raw) ?? "", section: spec.heading, body });
 	}
 }
+const entries = fs.readFileSync(path.join(here, "entries.tsv"), "utf8").split("\n").filter(Boolean).map((line) => {
+	const [id, ...rest] = line.split("\t");
+	return { id, section: "", body: rest.join("\t") };
+});
 
 /** `<id>\t<title>` lines, validated: every entry covered exactly once, no shared title. */
 function readTitles(file, options = {}) {
@@ -93,8 +100,11 @@ const blind = fs.existsSync(path.join(here, "queries-blind.tsv")) ? readCases(pa
 
 // Control 1: the replica must reproduce the shipped command, or every number below measures the probe
 // instead of the product.
+const liveIds = new Set(liveEntries.map((entry) => entry.id));
+const snapshotIds = new Set(entries.map((entry) => entry.id));
+const sameCorpus = liveIds.size === snapshotIds.size && [...liveIds].every((id) => snapshotIds.has(id));
 let controlMismatch = 0;
-for (const one of [...fixed, ...blind]) {
+if (sameCorpus) for (const one of [...fixed, ...blind]) {
 	const shipped = await searchMemory(root, one.query);
 	if (shipped.state !== "ok") throw new Error(`catalog not ok for ${one.query}: ${shipped.state}`);
 	const shippedIds = shipped.hits.map((hit) => hit.id);
@@ -104,7 +114,9 @@ for (const one of [...fixed, ...blind]) {
 		console.log(`CONTROL MISMATCH [${one.query}] shipped=${shippedIds.join(",")} replica=${replica.join(",")}`);
 	}
 }
-console.log(`control 1 — replica vs shipped /memory find: ${controlMismatch} mismatch(es) over ${fixed.length + blind.length} queries`);
+console.log(sameCorpus
+	? `control 1 — replica vs shipped /memory find: ${controlMismatch} mismatch(es) over ${fixed.length + blind.length} queries`
+	: `control 1 — skipped: the live document changed since the snapshot (${liveIds.size} live vs ${snapshotIds.size} snapshot ids)`);
 
 // Control 2: a word that occurs nowhere must find nothing, so a hit above is not an accident of
 // tokenization. The token is checked against the document itself first (`qqzjx` has no substring hit).
@@ -215,12 +227,12 @@ const derivedChars = entries.reduce((sum, entry) => sum + cp(titles.derived[entr
 console.log("\n== C. cost ==");
 console.log(JSON.stringify({
 	entries: entries.length,
-	documentChars: cp(doc),
+	documentChars: snapshot.documentChars,
 	avgAuthoredTitle: (entries.reduce((sum, entry) => sum + cp(authored.get(entry.id)), 0) / entries.length).toFixed(1),
 	authoredShortest: Math.min(...entries.map((entry) => cp(authored.get(entry.id)))),
 	catalogLineAuthored: catalogLine(titles.authored),
 	catalogLineDerivedCap80: catalogLine(titles.derived),
 	inDocumentAddedChars: authoredChars,
 	derivedTitleChars: derivedChars,
-	headroom: 54000 - cp(doc),
+	headroom: snapshot.cap - snapshot.documentChars,
 }));

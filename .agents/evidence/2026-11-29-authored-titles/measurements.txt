@@ -1,4 +1,4 @@
-control 1 — replica vs shipped /memory find: 0 mismatch(es) over 21 queries
+control 1 — skipped: the live document changed since the snapshot (214 live vs 234 snapshot ids)
 control 2 — an absent word ("qqzjxw") finds nothing: true
 
 == A. fixed query set (same 11 as the prefix experiment): 11/11 located ==
