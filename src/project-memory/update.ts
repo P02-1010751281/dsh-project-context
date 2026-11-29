@@ -6,7 +6,6 @@
  * the report layer (`report.ts`) stays pure text. No host registration happens here.
  */
 
-import { projectionsOf } from "../host/dsh/services.js";
 import type { Agent, HostPorts } from "../host/contract.js";
 import { type PluginConfig } from "../shared/config.js";
 import { contextClipNotice, contextTruncationDropped } from "./context-schema.js";
@@ -319,7 +318,7 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 				// mechanic lines the turn/end write just placed: re-apply the projection, or — when it has
 				// no opinion this turn — the lines the stored document already carried. Without this every
 				// pass (which runs on the idle right after a turn end) would silently undo the write.
-				const plannedTodoLines = projectTodoLines(projectionsOf(host.services), session) ?? todoLinesIn(existing);
+				const plannedTodoLines = projectTodoLines(host.services.projections(), session) ?? todoLinesIn(existing);
 				const mechanic = withTodoLines(renderedContext, plannedTodoLines);
 				const contextDocument = mechanic.text;
 				if (mechanic.droppedItems > 0) {

@@ -10,6 +10,22 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**宿主契约（服务视图进契约、事件时序写进契约）**
+
+- `HostServices` 进 `src/host/contract.ts`：一个视图一个方法（profile 没有该服务时为
+  `undefined`），视图形状一并从 `src/host/dsh/services.ts` 搬进契约。适配器实现
+  `hostServicesOf(ctx)` 并由 `hostContextOf` 挂到 `host.services`；四个插件的核心改为按名字取视图
+  （`host.services.projections()` 等），不再 import 适配器的 `*Of` 函数。`ServiceRegistry` 只剩
+  「原始查表」，给 dsh getter 与交接 watcher 的假 context 用。
+- `HostEvents` 写明五条时序保证（创建先于事件、同一会话按 seq、`session/flush` 先于请求且落盘后才
+  settle、`agent/status` 的 `idle` 在该回合最后一个事件之后、`session/disposed` 最后），适配器不能
+  兑现时必须自己声明，不再只存在于各核心的假设里。
+- 新增 `test/host-services.test.mjs`：`every named view reads its own service name` 与
+  `projections() keeps the translation seam, not the host object` 钉住 13 个视图的映射与分母；
+  变异（把 `projections` 视图改成 `undefined`）编译通过并进 `lib/` 后两条红，还原即绿。
+- 测试：`pnpm typecheck` / `pnpm test` / `pnpm boundary:check`（127 文件 0 失败）/
+  `pnpm docs:check`（136 项 0 失败）全 exit 0；`lib/` 随 `pnpm build` 重建。
+
 **文档（检索层设计稿与 406-12 记忆瘦身方案）**
 
 - 新增 `docs/retrieval-index-design.md`：现状是「装得下内联、装不下给一行指针」，没有索引；

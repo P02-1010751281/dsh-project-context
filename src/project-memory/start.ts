@@ -9,7 +9,6 @@
  * Commands: /memory [status] | update | prune [--apply] | reconcile [--accept <id>]
  */
 
-import { projectionsOf } from "../host/dsh/services.js";
 import type { HostContext, HostPorts, ServiceHost, Session } from "../host/contract.js";
 import { type PluginConfig, resolveMemoryConfig } from "../shared/config.js";
 import { effectiveSharedSettings, livePluginConfig, withShared } from "../shared/settings.js";
@@ -122,7 +121,7 @@ function projectContextInjection(cwd: string | undefined, sessionId: string | un
  * @param session - the session whose turn just ended.
  */
 export async function writeTodoSnapshot(host: ServiceHost, config: PluginConfig, session: Session): Promise<void> {
-	const lines = projectTodoLines(projectionsOf(host.services), session);
+	const lines = projectTodoLines(host.services.projections(), session);
 	if (lines === undefined) return;
 	const projectRoot = await getProjectRoot(projectCwd(session));
 	const task = boundTaskSync(projectRoot, String(session.id), { mode: config.taskMode, today: dateStamp() });

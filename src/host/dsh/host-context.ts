@@ -18,6 +18,7 @@ import type { CommandRegistration, Context, HostContext, HostEvents, HostLog, Ll
 import { onDispose } from "./lifecycle.js";
 import { llmOf } from "./llm.js";
 import { logOf } from "./log.js";
+import { hostServicesOf } from "./services.js";
 
 /** Fails to compile when a contract listener is not a valid listener for the host event of that name. */
 type ListenerFits = { [K in keyof HostEvents]: HostEvents[K] extends Events[K] ? true : never };
@@ -72,7 +73,7 @@ export function hostContextOf(ctx: Context): HostContext {
 		get log(): HostLog {
 			return logOf(ctx);
 		},
-		services: ctx,
+		services: hostServicesOf(ctx),
 		// Read on use, as `llmOf(ctx)` was at every former call site.
 		get llm(): LlmPort {
 			return llmOf(ctx);

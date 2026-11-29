@@ -25,7 +25,7 @@ src/<plugin>/index.ts       唯一允许 ctx.on / ctx.commands.register / ctx.sy
 再按需把形状换成自有的结构接口。收益已经可验证：
 
 - 换宿主只需重写 `src/host/`（contract 的实现侧 + 四个视图），核心模块不改；
-- 宿主 API 的每一处读取都有名字（`services.ts` 的 12 个 getter），不再散落在 8 个模块里；
+- 宿主 API 的每一处读取都有名字（`services.ts` 的 12 个 getter，契约侧对象是 `HostServices`，核心按名字取视图），不再散落在 8 个模块里；
 - `ctx.logger` / `ctx.llm` / `ctx.effect` 各有窄接口，宿主方法签名变化只影响对应 shim。
 
 第二阶段分三片，前两片已落地（2026-11-22）：

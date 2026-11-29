@@ -12,6 +12,8 @@
  * `session-views.mjs` and `context-fixtures.mjs` use.
  */
 
+import { hostServicesOf } from "../lib/host/dsh/services.js";
+
 /** @param ctx - a fake context carrying `logger` (the log), `get` (services) and `llm`. */
 export function portsOf(ctx) {
 	return {
@@ -21,6 +23,6 @@ export function portsOf(ctx) {
 		get llm() {
 			return ctx.llm;
 		},
-		services: ctx,
+		services: hostServicesOf(ctx),
 	};
 }

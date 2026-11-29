@@ -10,7 +10,6 @@
  */
 
 import { type HostPorts } from "../host/contract.js";
-import { projectionsOf, sessionControllerOf, tokenMeterOf } from "../host/dsh/services.js";
 import { type Session } from "../host/contract.js";
 import { type PluginConfig } from "../shared/config.js";
 import { withRouteFailure } from "./route-failure.js";
@@ -51,9 +50,9 @@ export async function resolveHandoffGate(
 	config: PluginConfig,
 	signal?: AbortSignal,
 ): Promise<ResolvedHandoffGate | undefined> {
-	const controller = sessionControllerOf(host.services);
-	const meter = tokenMeterOf(host.services);
-	const projections = projectionsOf(host.services);
+	const controller = host.services.sessionController();
+	const meter = host.services.tokenMeter();
+	const projections = host.services.projections();
 	if (!controller || !meter) return undefined;
 	const target = resolveTarget(session, config);
 	if (!target) return undefined;

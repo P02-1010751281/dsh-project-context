@@ -4,7 +4,6 @@
  */
 
 import { type HostPorts, type ServiceHost } from "../host/contract.js";
-import { projectionsOf, sessionControllerOf, settingsServiceOf, tokenMeterOf } from "../host/dsh/services.js";
 import { type Session } from "../host/contract.js";
 import { type PluginConfig } from "../shared/config.js";
 import {
@@ -91,7 +90,7 @@ export const USAGE = "Usage: /handoff [status|now|on|off|threshold auto|<ratio>|
 
 /** Persist one settings patch through the mounted settings service. */
 export async function writeSetting(host: ServiceHost, patch: Record<string, unknown>, language: DocumentLanguage = "en"): Promise<string | undefined> {
-	const settings = settingsServiceOf(host.services);
+	const settings = host.services.settings();
 	if (settings === undefined) return pick(language, "本 profile 没有设置服务；请直接改插件配置", "the settings service is unavailable in this profile; edit the plugin config instead");
 	try {
 		await settings.update(HANDOFF_SETTINGS_NAMESPACE, patch);
@@ -141,8 +140,8 @@ export async function statusText(
 	/** The resolved trigger's own label, when the head could render one. */
 	let resolvedTrigger: string | undefined;
 	const target = resolveTarget(session, config);
-	const meter = tokenMeterOf(host.services);
-	const projections = projectionsOf(host.services);
+	const meter = host.services.tokenMeter();
+	const projections = host.services.projections();
 	if (target !== undefined && meter !== undefined) {
 		let contextWindow: number | undefined;
 		try {
@@ -251,7 +250,7 @@ export async function runManual(host: HostPorts, session: Session, entry: Plugin
 	// No routed model is needed: nothing is generated any more. Only the automatic path resolves a
 	// model, and only for its `contextWindow` (the threshold reads it); `/handoff now` proceeds with
 	// whatever route the session is on, exactly as pi does.
-	const controller = sessionControllerOf(host.services);
+	const controller = host.services.sessionController();
 	if (!controller) {
 		return { kind: "error" as const, text: pick(language, "本 profile 没有会话控制器；交接需要 web/API 会话运行时。", "The session controller is unavailable in this profile; handoff needs the web/API session runtime.") };
 	}

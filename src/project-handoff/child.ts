@@ -6,13 +6,7 @@
  */
 
 import { type HostPorts, type ServiceHost } from "../host/contract.js";
-import {
-	CUSTOM_PERMISSION_PRESET,
-	permissionPresetsOf,
-	seedAgentsOf,
-	sessionsOf,
-	workspaceRegistryOf,
-} from "../host/dsh/services.js";
+import { CUSTOM_PERMISSION_PRESET } from "../host/dsh/services.js";
 import { type Session } from "../host/contract.js";
 import { pluginUserMessage } from "../shared/model-call.js";
 import { HandoffDeferred } from "./classify.js";
@@ -27,7 +21,7 @@ import { pendingRetire } from "./state.js";
  */
 async function resolveWorkspaceId(host: HostPorts, cwd: string | undefined): Promise<string | undefined> {
 	if (cwd === undefined) return undefined;
-	const registry = workspaceRegistryOf(host.services);
+	const registry = host.services.workspaceRegistry();
 	if (typeof registry?.resolveByPath !== "function") return undefined;
 	try {
 		const workspace = await registry.resolveByPath(cwd);
@@ -101,9 +95,9 @@ export async function createChildSession(
  * @param session - the parent session being handed off.
  */
 export function carryPermissionPreset(host: HostPorts, childId: string, session: Session): void {
-	const presets = permissionPresetsOf(host.services);
+	const presets = host.services.permissionPresets();
 	if (presets === undefined || typeof presets.current !== "function" || typeof presets.set !== "function") return;
-	const child = sessionsOf(host.services)?.get?.(childId);
+	const child = host.services.liveSessions()?.get?.(childId);
 	if (child === undefined || child === null) return;
 	try {
 		const preset = presets.current(session);
@@ -186,7 +180,7 @@ export async function carryModelSelection(
  * @param prompt - the continuation prompt.
  */
 export function seedChildSession(host: ServiceHost, childId: string, prompt: string): void {
-	const agents = seedAgentsOf(host.services);
+	const agents = host.services.seedAgents();
 	const child = agents?.get?.(childId);
 	if (child === undefined || typeof child.followup !== "function") {
 		throw new Error(`the handoff child ${childId} is not resident in this process, so its continuation prompt was not admitted`);
@@ -239,7 +233,7 @@ export async function abandonChild(
 	// A genuine failure, and a child that may still be running, stay visible so the user can see it.
 	// Archiving only hides (it does not delete), and the client can undo it via unarchiveSession.
 	if (!deferred || !cancelled) return;
-	const registry = workspaceRegistryOf(host.services);
+	const registry = host.services.workspaceRegistry();
 	if (registry?.archiveSession === undefined) return;
 	try {
 		await registry.archiveSession(childId);
@@ -263,7 +257,7 @@ export async function abandonChild(
  * @param session - the session that was handed off.
  */
 async function retireSession(host: HostPorts, session: Session): Promise<void> {
-	const registry = workspaceRegistryOf(host.services);
+	const registry = host.services.workspaceRegistry();
 	if (registry?.archiveSession === undefined) return;
 	try {
 		await registry.archiveSession(String(session.id), { stopActivity: true });

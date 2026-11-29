@@ -5,7 +5,6 @@
  */
 
 import { type ServiceHost } from "../host/contract.js";
-import { agentsOf, subagentsOf } from "../host/dsh/services.js";
 import { type Session } from "../host/contract.js";
 import { HandoffDeferred } from "./classify.js";
 
@@ -162,8 +161,8 @@ export function assertSessionSettled(session: Session, triggerSeq: number | unde
  * @returns the running continuable child ids, or `undefined` when the log must be consulted.
  */
 async function runningContinuableChildren(host: ServiceHost, session: Session): Promise<string[] | undefined> {
-	const service = subagentsOf(host.services);
-	const agents = agentsOf(host.services);
+	const service = host.services.subagents();
+	const agents = host.services.agents();
 	// Without the live registry there is no way to tell a working child from a resident one, and the
 	// residency proxy must not stand in for it: read the log instead.
 	if (service === undefined || typeof service.listChildren !== "function") return undefined;

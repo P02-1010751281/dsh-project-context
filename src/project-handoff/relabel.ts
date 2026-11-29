@@ -31,7 +31,6 @@
  */
 
 import { type HostPorts } from "../host/contract.js";
-import { sessionTitleOf } from "../host/dsh/services.js";
 import { type Session } from "../host/contract.js";
 import { firstHandoffInput } from "./conversation.js";
 import { HANDOFF_TITLE_PREFIX } from "./marker.js";
@@ -76,7 +75,7 @@ export function storedHandoffLabel(title: unknown): string | undefined {
  * @param triggerSeq - that event's seq, which must be the first naming input's own.
  */
 export function relabelHandoffChild(host: HostPorts, session: Session, triggerSeq: number): void {
-	const titles = sessionTitleOf(host.services);
+	const titles = host.services.sessionTitle();
 	if (titles === undefined) return;
 	const { get, rename } = titles;
 	if (get === undefined || rename === undefined) return;

@@ -15,6 +15,7 @@
  * pixels at a 13px secondary font size.
  */
 
+import { hostServicesOf } from "../lib/host/dsh/services.js";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -83,7 +84,7 @@ function host({ window = 400_000, occupancy = 51_234, meter = true, projections 
 		llm: { resolveModelInfo: async () => ({ context: { contextWindow: window } }) },
 		logger: { info: () => {}, warning: () => {} },
 	};
-	return { get log() { return ctx.logger; }, get llm() { return ctx.llm; }, services: ctx };
+	return { get log() { return ctx.logger; }, get llm() { return ctx.llm; }, services: hostServicesOf(ctx) };
 }
 
 const ROOT = "/mnt/Data/Projects/dsh-project-context";

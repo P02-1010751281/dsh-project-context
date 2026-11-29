@@ -212,18 +212,23 @@ for the client half, which `ServiceHost` satisfies structurally.
    request and chunk vocabularies live in the contract, and `src/host/dsh/llm.ts` now rebuilds the
    host request field by field (`toHostRequest`) instead of widening the service — the last
    `as unknown as` in the package is the documented `Session` identity in `projectionsOf`.
-2. **Settings publication.** The live config reader depends on the cordis Loader's `fiber.config`.
-   A second harness needs its own way to read config updates; today that lives in the entry.
-3. **Service getters.** Partly open. `ServiceHost` in the contract is the port a helper takes, but
-   the twelve getters themselves are still dsh functions over `{ get }` in
-   `src/host/dsh/services.ts`. Moving them into the contract as `HostServices` would let a second
-   adapter supply them; `ServiceHost` is deliberately not that name.
+2. ~~**Settings publication.**~~ Closed by 2c-1 (`210f909`): `SettingsPort.current()` sits on
+   `HostContext` and `readLiveSettings` degrades to the entry config when the port answers nothing
+   (`docs/host-context-2c1-settings-port-spec.md`).
+3. ~~**Service getters.**~~ Closed 2026-11-29: `HostServices` (one method per view, `undefined` when
+   the profile ships none) and the view shapes are declared in `src/host/contract.ts`;
+   `src/host/dsh/services.ts` implements it as `hostServicesOf(ctx)` and the façade carries the
+   object. Cores ask for a view by name (`host.services.projections()`), so a second adapter supplies
+   `HostServices` instead of the dsh getters. `ServiceRegistry` remains only as the raw lookup the
+   dsh getters and the handoff watcher's fake take.
 4. **Plugin descriptor.** `name`, `inject` and `Config` are cordis plugin metadata and stay in each
    entry. A second harness writes its own entry files, which call the same `start(host, entry)`
    functions.
-5. **Event semantics.** `HostEvents` fixes names and payloads, not timing. For example, the cores
-   rely on `session/flush` arriving before a request names the session, and on `agent/status` idle
-   after settle. A second adapter must emulate this ordering, and it is documented only in the cores.
+5. ~~**Event semantics.**~~ Closed 2026-11-29: the five ordering guarantees the cores act on are
+   written on `HostEvents` itself (creation before events, per-session seq order, `session/flush`
+   before a request names the session and durable on settle, `agent/status` idle only after the
+   turn's last event, `session/disposed` last). An adapter that cannot promise one must say so
+   there instead of leaving a core to discover it.
 
 ## 7 Doc anchors invalidated by this slice
 

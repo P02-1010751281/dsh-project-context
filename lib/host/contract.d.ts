@@ -313,11 +313,204 @@ export interface SessionProjectionRegistry {
         readonly values: ProjectionValues;
     };
 }
+/** The one thing a service lookup needs from the plugin context. */
+export interface ServiceRegistry {
+    get(name: string): unknown;
+}
+/** Structural view of the permission-preset service (`permissionPresets`); optional per profile. */
+export interface PermissionPresetsLike {
+    /** The session's effective preset name, or {@link CUSTOM_PERMISSION_PRESET}. */
+    current(session: unknown): string;
+    /** Record the preset and write its sandbox/approval knobs onto the session. */
+    set(session: unknown, name: string): void;
+}
+/** Structural view of the in-memory session store, used to reach the freshly created child. */
+export interface LiveSessionsLike {
+    get(id: string): unknown;
+}
+/** The one live-Agent capability the seed needs: queueing an ordinary follow-up turn. */
+export interface SeedTargetLike {
+    followup(message: UserMessage): void;
+}
+/** Structural view of the optional `subagents` host service: this session's direct children. */
+export interface SubagentsLike {
+    /**
+     * Direct-child read from the parent-owned `subagent/catalog` projection. Every row carries `id`
+     * and `mode` (dsh 0.1.6's classified `{kind, id, mode, activity, hasChildren}` row and
+     * 0.1.7-alpha.1's bare `{id, createdAt, mode, label}` catalog row both do), so one read covers
+     * both versions; a `kind: "diagnostic"` row means the host could not classify that child at all.
+     */
+    listChildren?(parentSessionId: string, signal?: AbortSignal): Promise<readonly unknown[]>;
+}
+/** Structural view of the host's live Agent registry, the only place turn activity is readable. */
+export interface AgentsLike {
+    get(sessionId: string): {
+        readonly status?: unknown;
+    } | undefined;
+}
+/** Structural view of the web/API session runtime; the service is optional per profile. */
+export interface SessionControllerLike {
+    create(request: {
+        cwd?: string;
+        workspaceId?: string;
+        agentPreset?: string;
+    }): Promise<{
+        sessionId: string;
+    }>;
+    rename?(request: {
+        sessionId: string;
+        title: string;
+    }): Promise<unknown>;
+    /** Session-local model selection; absent in runtimes that predate it. */
+    selectModel?(request: {
+        sessionId: string;
+        provider: string;
+        model: string;
+        reasoningEffort?: string;
+    }): Promise<unknown>;
+    /** Cancels the child's admitted turn when a seed has to be undone; absent in older runtimes. */
+    cancel?(request: {
+        sessionId: string;
+    }): Promise<unknown>;
+}
+/**
+ * Structural view of the workspace registry; the service is optional per profile, and
+ * `resolveByPath` canonicalizes like the registry does.
+ */
+export interface WorkspaceRegistryLike {
+    resolveByPath(path: string): Promise<{
+        readonly id: string;
+    } | undefined>;
+    /**
+     * Hides a session from every grouping surface without touching its log or its workspace
+     * accounting. Used to make an abandoned handoff child invisible instead of leaving an empty
+     * session in the sidebar (there is no delete RPC; the archive is undoable through the client's
+     * `uiWorkspace.unarchiveSession`, which restores the recorded workspace position).
+     *
+     * `stopActivity` asks the host to **stop** whatever still runs for the session instead of
+     * refusing the archive because of it: without it a session with running work is rejected with
+     * `WorkspaceActiveSessionError`, with it the archive is written and the stops are requested
+     * afterwards. A handed-off session is retired with it (the host has no "end session" RPC); an
+     * abandoned child is archived without it, so a child that may still be running is left alone.
+     */
+    archiveSession?(sessionId: string, options?: {
+        readonly stopActivity?: boolean;
+    }): Promise<void>;
+}
+/** Structural view of the token meter; the service is optional per profile. */
+export interface TokenMeterLike {
+    /**
+     * `totalTokens` is anchored on the provider's reported usage; `surfaceTokens` is priced by the
+     * meter's fixed-density heuristic, so the two are on different bases and must not be subtracted.
+     * `overheadTokens` is the envelope from the harness's `contextBreakdown` projection; it is never
+     * derived from the two above.
+     */
+    measure(session: Session): {
+        totalTokens: number;
+        surfaceTokens: number;
+        overheadTokens?: number;
+    };
+}
+/** Structural view of the settings service; writes persist the user layer. */
+export interface SettingsLike {
+    update(ns: string, patch: object): Promise<void>;
+}
+/**
+ * Structural view of the title service. Optional per profile, so both reads are defended: `get`
+ * folds the session's own log for the latest `session/title`, and `rename` appends one with the
+ * `user` source and reports the accepted snapshot. Both are synchronous, and `rename` throws when
+ * the session is not live in this store.
+ */
+export interface SessionTitleLike {
+    get?(session: Session): {
+        readonly title?: unknown;
+    } | undefined;
+    rename?(session: Session, title: string): {
+        readonly title?: unknown;
+    } | undefined;
+}
+/** A client-side projection face: a synchronous snapshot plus an optional subscription. */
+export interface SnapshotFace {
+    getSnapshot(): unknown;
+    subscribe?(listener: () => void): () => void;
+}
+/** The session-list slice the handoff watcher reads. */
+export interface WatchSessionsLike {
+    readonly list: {
+        getSnapshot(): {
+            readonly ids: readonly unknown[];
+            readonly byId: Readonly<Record<string, {
+                readonly cwd?: unknown;
+                readonly origin?: unknown;
+            } | undefined>>;
+            readonly current?: unknown;
+            /** Arrival lifecycle: `pending` means no pull has landed yet. */
+            readonly phase?: unknown;
+        };
+        subscribe(listener: () => void): () => void;
+    };
+    binding(id: unknown): {
+        readonly session: {
+            readonly projections: {
+                faceOf(key: string): SnapshotFace;
+            };
+        };
+    } | undefined;
+    open(id: unknown): void;
+}
+/** The composer slice the handoff watcher reads before switching sessions. */
+export interface WatchConversationLike {
+    readonly input: {
+        shell(id: unknown): {
+            readonly state: SnapshotFace;
+        };
+    };
+}
+/**
+ * The named service views, as one contract object.
+ *
+ * A core reads a view by asking the façade for it; which service name backs a view is the adapter's
+ * business. {@link ServiceRegistry} is the raw lookup the dsh adapter's getters take, and a second
+ * harness supplies this object instead (`hostServicesOf` in `src/host/dsh/services.ts` is dsh's).
+ * Every view may be `undefined`: a profile that does not ship the service is a state the callers
+ * already handle deliberately.
+ */
+export interface HostServices {
+    workspaceRegistry(): WorkspaceRegistryLike | undefined;
+    permissionPresets(): PermissionPresetsLike | undefined;
+    liveSessions(): LiveSessionsLike | undefined;
+    seedAgents(): {
+        get?(id: string): SeedTargetLike | undefined;
+    } | undefined;
+    settings(): SettingsLike | undefined;
+    tokenMeter(): TokenMeterLike | undefined;
+    sessionController(): SessionControllerLike | undefined;
+    subagents(): SubagentsLike | undefined;
+    agents(): AgentsLike | undefined;
+    sessionTitle(): SessionTitleLike | undefined;
+    watchSessions(): WatchSessionsLike | undefined;
+    watchConversation(): WatchConversationLike | undefined;
+    projections(): SessionProjectionRegistry | undefined;
+}
 /** An agent's run status; `idle` means nothing is scheduled or running. */
 export type AgentStatus = "idle" | "running";
 /**
  * The lifecycle events the cores subscribe to, with the payload each listener receives. The names
  * are the host-neutral vocabulary; an adapter maps them onto its own event bus.
+ *
+ * Ordering is part of the contract, not an adapter detail, because the cores read state on these
+ * callbacks instead of re-deriving it from timestamps:
+ *
+ * - `agent/created` fires once per agent, before any `session/event` for that agent's session;
+ * - `session/event` for one session arrives in that log's seq order, one event at a time;
+ * - `session/flush` is delivered before the host names that session in a request, and its promise
+ *   settles only when the pending writes are durable;
+ * - `agent/status` reports `idle` only after the turn's last `session/event` and the settle work it
+ *   triggered, so a listener that writes artifacts or runs a pass on `idle` writes a settled log;
+ * - `session/disposed` is the last event for a session; no `session/event` follows it.
+ *
+ * A harness that cannot promise one of these must say so in its adapter rather than leave a core to
+ * discover it: the memory, archive, autolearn and handoff cores all act on these five points.
  */
 export interface HostEvents {
     /** A new agent finished setup. The listener returns `undefined`; asynchronous work is fire-and-forget. */
@@ -401,8 +594,8 @@ export interface ServiceRegistry {
  * so the helper stays callable from a test fake that never logs, registers or calls a model.
  */
 export interface ServiceHost {
-    /** Service lookup for the adapter's named getters (`src/host/<harness>/services.ts`). */
-    readonly services: ServiceRegistry;
+    /** The named service views; which service name backs one is the adapter's business. */
+    readonly services: HostServices;
 }
 /**
  * What a core needs from the host besides registration: where it logs, the named-service lookup the
@@ -429,8 +622,8 @@ export interface SettingsPort {
 export interface HostPorts {
     /** The plugin's log. */
     readonly log: HostLog;
-    /** Service lookup for the adapter's named getters (`src/host/<harness>/services.ts`). */
-    readonly services: ServiceRegistry;
+    /** The named service views; which service name backs one is the adapter's business. */
+    readonly services: HostServices;
     /** The model port. */
     readonly llm: LlmPort;
 }

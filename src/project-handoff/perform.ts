@@ -7,7 +7,6 @@
  */
 
 import path from "node:path";
-import { sessionControllerOf } from "../host/dsh/services.js";
 import { type HostPorts } from "../host/contract.js";
 import { type Session } from "../host/contract.js";
 import { type PluginConfig } from "../shared/config.js";
@@ -132,7 +131,7 @@ export async function performHandoff(
 	split?: HandoffSplit,
 	triggerSeq?: number,
 ): Promise<{ childId: string; file: string }> {
-	const controller = sessionControllerOf(host.services);
+	const controller = host.services.sessionController();
 	if (!controller) throw new Error("the session controller is unavailable in this profile; handoff needs the web/API session runtime");
 	assertSessionSettled(session, triggerSeq);
 
