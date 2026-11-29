@@ -1,37 +1,43 @@
 # Project Context
 
-Last updated: 2026-11-29T11:45:33.456Z
+Last updated: 2026-11-29T14:14:54.589Z
 
 ## Summary
 
-本会话从 session-770eecd7 交接续接（上一段已做 session-logs 瘦身与记忆短句实验）。`HEAD = origin/main = 319e332`，工作树干净。三件事已推送：① `c6ab3f1` 把注入的目录行改成同时点名两类读者——用户的 `/memory find` 与模型自己读取 `index.json` / `MEMORY.md`，动机是记忆里 `cbd` 的反面教训；新增用例 `the catalog line names both readers, not only the user's command`，变异（删掉「模型可直接读取…」一句）编译进 `lib/` 后只打红该用例（15 例 / 14 过 / 1 红），从哈希校验的 `/tmp` 副本还原后 15/15；实测中文 90 / 英文 166 字符，均低于 `RETRIEVAL_LINE_MAX_CHARS` 200；设计稿 §5/§6/§9 与 CHANGELOG 未发布条目同笔。② `3bf3bb4` 落了上一轮整理 pass（`MEMORY.md` 53,666 字符、234 条、往返字节相同、`sectionDropped`/`droppedItems`/`itemTruncated` 全 0、无截断标记），并记下「一条规则一条具名用例」的约定。③ `319e332` 新建证据目录 `.agents/evidence/2026-11-29-catalog-prompt-refresh/`，在标题修好之后重测目录成本与召回，推翻了上一轮交接里的两条结论。用户本轮只问了两个名词（写时保留窗口、标题软边界）并要求「先实验，看结果」，实验已做完，现在等裁定。门禁：`pnpm typecheck` rc=0、`pnpm build` rc=0、`pnpm test` 850 通过 0 失败、`pnpm docs:check` 136 项 0 失败、`pnpm boundary:check` 128 文件 0 失败。运行中的宿主仍加载旧 `lib/`：本会话注入块里仍是旧文案「（234 条，`/memory find <关键词>` 可查）」，盘上 `index.json` 标题也仍是旧派生结果（62/234 短于 12 码点，`a43` = "`cordis"），要宿主重启后第一次重建才会换。
+本会话从 session-ff484c75 交接续接，两条线收口：旧渲染副本与检索标签。`HEAD = origin/main = f952e61`，工作树干净。① `46492e1` 修掉强模型评审抓到两处隐藏依赖——`session/disposed` 仍传 `markdown: true`（每个结束会话照旧写一份转写）、`ACTIVITY_FILES` 含 `session.md`（把渲染 mtime 当活动时间）；用例从只发 `agent/disposed` 扩成遍历三个写入事件并加活动时间用例，两个变异各打红对应项；`d8ce772` 把评审证据入库。② 按用户裁定「删」把 32 份 `session.md` 全删（232,568,036 字节，`session-logs/` 约 999 MB → 785 MB，现盘 0 份渲染），删前后各跑一次 `measureSessionStates`，输出逐字节相同（`live 17 / settled 212 / abandoned 3`），`/context find` 照常命中 `session.jsonl`。③ 标题线四条实验并已推送：`efe8f86`（模型盲写 234 条名词标签：前 5 14/21 → 17/21、前 10 15/21 → 19/21，跨模型复现）、`fc6497f`（label-first 与标题长度 cap 扫描：召回同作者标签，但前置进文档最坏 +2,978 字符、文档 56,888 > 54,000）、`9d749e4`（What–Do 形状：前 5 17/21、前 10 20/21，均长 15.2、最大 21，贵 823 字符且主题词被「怎么做」挤掉，`6fc` #4→#13）、`f952e61`（标签吸收进原首句的真净增：10 条净 −4 字符、外推 234 条约 −94、0 个反引号 token 与数字丢失、前 5 命中 14/21 不降）。这 10 条是手写（两条 codex 路由卡在 reconnect 循环没产出），属「做得到」的上界、不是真 pass 实测。门禁（本会话实测）：`pnpm test` 854 通过 0 失败、`pnpm docs:check` 136 项 0 失败、`pnpm boundary:check` 128 文件 0 失败。运行中的宿主仍加载旧 `lib/`，要重启才拿到按需渲染、dispose 修复与标题修复。当前等用户定：形状定 `主题·结论`（≤20）并加「首句就是标签」提示词纪律后整篇改，还是先记录待测维持现状。
 
 ## Key points
 
-- 提交：`c6ab3f1`（目录行两类读者 + 用例 + 变异 + 设计稿 + CHANGELOG）、`3bf3bb4`（19:27 整理 pass 记忆落地）、`319e332`（证据目录重测，四个控制全过）；均已推送，`HEAD = origin/main = 319e332`。
-- 目录行实测：中文 90 字符、英文 166 字符（硬上限 `RETRIEVAL_LINE_MAX_CHARS` 200），超限仍退短格式。
-- 成本表（本仓 234 条目录，一行 `id·标题`）：内联 `Pitfalls` 约 17.0K 字符/轮；整句标题 cap 80 = 18,611（比内联更贵 +1.6K）；cap 80 + 软边界 17,473（71/234 条改短）；cap 60 = 14,696；cap 60 + 软 13,712；cap 40 = 10,402；cap 40 + 软 9,933（省 7.1K）。
-- 召回（现装排序）：前 5 命中 10/12（旧测 8/12）、前 10 命中 11/12；缺口两条——`记忆撞上限怎么办` 的答案 `e7f` 排第 12、`索引文件要不要提交` 在全篇已没有这条事实（内容缺口，不是排序问题）。
-- 四个控制：C1 本地重放与现装前 5 逐位相同 12/12、C2 不存在的词零命中、C3 目录条目数 = 解析条目数 234、C4 逐字引用一条正文必须排第一。
-- 「写时保留窗口」= 在 `session.md` 渲染路径上加一条规则只保留最近 N 个（如 30）会话的副本；现状永久保留、无任何清理：31 份 / 217.3 MB（均值 7.0 MB），230 个会话全渲染约 1.6 GB，`session.jsonl` 230 份 / 779.2 MB，`session-logs/` 共 999 MB。
-- 「标题软边界」= 硬句末（`。；！？`、后跟空白的 `.`）不存在时，在 cap 内约 30 之后找最后一个 `，、,` 收尾，再没有才截满；实测让目录更小（cap 80 下 71/234 条改短、18,611→17,473），上一轮交接说「会让标题更长、目录更大」说反了。
-- 盘上 `index.json` 仍是旧标题（`a43` = "`cordis"，62/234 短于 12 码点）：宿主未重启、用旧 `lib/` 重建过它；重启后第一次重建自纠。
-- `errors.log` 19:27 的 `memory regression: 2 … entry(ies) are no longer present` 是按条目精确文本比出来的编辑（`6f6` 删一个已作废的从句、`63a` 追加「一条规则一条具名用例」），条目数仍 234，不是丢失。
-- `3bf3bb4` 写的 `CONTEXT.md` 说「其余条目原样保留」与 diff 不符（`6f6` 也动了），未手改，下次 pass 重写。
-- 记忆余量：54,000 上限下只剩约 300 字符；本 pass 靠替换 `cbd`（注入行两类读者）、更新 `443`、`c09`（去掉与 `916` 重复的 AGENTS.md 从句）、把 `372` 并入新证据条目、把 `f2f` 并入 `bb6`（Invariants 留一句指针）腾出约 400 字符。
-- 记忆里新增的检索事实：`index.json` 只在插件下次重建时换新标题（落地写之后 / `/memory prune --apply` / `agent/created` ensure）。
+- 新提交（均已推送）：`46492e1`（dispose 不渲染 + 活动时间只取 `session.jsonl`/`meta.json`）、`d8ce772`（评审证据）、`efe8f86`（作者名词标签）、`fc6497f`（label-first 与 cap）、`9d749e4`（What–Do 形状）、`f952e61`（标签吸收进首句的净增）；`HEAD = origin/main = f952e61`。
+- 删除结果：32 份 `session.md` / 232,568,036 字节，`session-logs/` 约 999 MB → 785 MB，盘上 0 份渲染；删前后 `measureSessionStates` 逐字节相同（`live 17 / settled 212 / abandoned 3`），`/context find` 仍命中 `session.jsonl:19`。
+- 强模型（`auto/gpt-6.1-sol`，high 推理，read-only）自行验证 32 份渲染与「从 `session.jsonl` 重建」逐字节相同（43,610 个事件），裁定全删不留窗口、硬标题先不做。
+- 它抓到的缺陷：自动归档只在三个写入点改了 `markdown: false`，`session/disposed` 仍传 `true`，使每个结束会话照旧写转写（父会话 5.76 MB）；`ACTIVITY_FILES` 又把 `session.md` mtime 当活动时间。两处已修并有变异覆盖。
+- 现状派生标题：中位正好 80（等于 cap）、均值 74.5、232/234 不以句末标点结尾（截断片断）；正文首句 116–177 字符。作者名词标签中位 11、p90 19、最大 27。
+- 作者名词标签召回：前 5 14/21 → 17/21，前 10 15/21 → 19/21；`gpt-6.1-sol` 与 `gpt-6.2-astra` 各写一套、标题不同但同分，收益来自新词表不是排序权重。
+- 被证伪的便宜替代：标题权重 1/2/3/4 得 12/14/14/14（到 2 饱和）；从正文派生最稀有 token 当标题 12/21（CJK bigram 生伪词）；前缀标题 8/11 无提升。
+- label-first（把标签当正文首句）：召回与作者标签相同（cap 16 下 17/21、19/21，`retrievalTitle` 每档 234/234 读回标签），但不吸收、直接在正文前插句要 +2,830（cap 16）到 +2,978（无 cap）字符，文档 56,888 > 54,000 cap——「零新增字符」的说法已被更正。
+- What–Do 形状（`主题·结论`，盲写 234 条）：前 5 17/21、前 10 20/21，均长 15.2、最大 21；前 5 与名词标签同分，只多一条前 10 且贵 823 字符，并挤掉主题词（`6fc` #4→#13）。召回在 cap 12–24 之间平的：名词 16 够、What–Do 要 20，三段 What–Do–How 只买可读性。
+- `f952e61` 的净增实验：10 条（39→700 字符分位挑）把 What–Do 标签吸收进原开头，总字符 3,681 → 3,677（净 −4，单条 −16…+14），首句=标签 10/10、`retrievalTitle` 读回标签 10/10、丢失反引号 token 与数字 0、21 条查询前 5 命中 14/21 → 14/21（无回归），外推 234 条约 −94 字符。
+- 该实验只证明「做得到」：10 条是我手写的（两条 codex 路由都在 `Reconnecting...` 循环里无产出），pass 是否守得住「不涨、不丢」未测；机器校验只查反引号 token 与数字，散文层压缩需人读 diff。
+- 成本：目录一行 `id·标题` cap 80 约 18,609 字符、cap 40 约 10,402；内联 `Pitfalls` 约 17.0K；作者标题目录仅 3,913 但前置进文档 +2,978。当前文档 53,910 字符、234 条、余量 90。
+- 仍漏的 `bb6`（超限归档瘦身）与 `c95`（四十万交接怎么设）查询词 5/5、7/7 都不在正文，作者标签也没补上——是条目措辞缺口，标题机制救不了。
+- `searchMemory` 只用 `catalogStateSync` 判状态，随后重新解析 `MEMORY.md` 并重新派生标题（`src/project-memory/retrieval.ts:139`）；只改 `index.json` 不改这条读取路径等于没改。
+- 实验期间整理 pass 改写了一次 `MEMORY.md`（会话结束自动跑），探针已改为固定读 `entries.tsv` 快照；`control 1` 在快照与现盘一致时才跑，不一致时如实打印 `skipped`（一次 214 live vs 234 快照）。
+- 强模型路由现状：`subagent-codex` 钉的 `auto/claude-opus-5-5` 已不在网关目录（`magpie knows no model` 404），`deepseek/deepseek-v4-pro` 402 余额、`auto/gpt-6-astra` 400 Copilot；可用只有 `wandapi/gpt-6.2-astra` 与 `auto/gpt-6.1-sol`。
+- 门禁（本会话实测）：`pnpm test` 854 通过 0 失败、`pnpm docs:check` 136 项 0 失败、`pnpm boundary:check` 128 文件 0 失败。
 
 ## Open tasks
 
-- 待用户裁定：`session.md` 写时保留窗口（建议先做，纯止损；要动 `session-log.ts` 渲染路径，带具名用例与变异）。不受影响的两个读者：`INDEX.md` 链接指向 `session.jsonl`、`/session-log find` 只读最近 20 个会话。
-- 待用户裁定：目录是否接进提示。若做，用 cap 40 + 软边界（约 9.9K 字符）而不是 cap 80（18.6K，比内联更贵），并先定它替掉哪一段（`Pitfalls` 约 17.0K）。
-- 待裁定：软边界单独做没有意义（只服务目录），要与目录接入同批做。
-- 召回缺口：`记忆撞上限怎么办` 的答案 `e7f` 排第 12（`/memory find` 截断 `RETRIEVAL_FIND_LIMIT` 5 放到 10–20 即可覆盖）；`索引文件要不要提交` 全篇没有对应事实，要么写一条，要么放弃该查询。
-- 用户动作：重启本机 desktop/web 宿主以加载 `319e332`（含 `c6ab3f1` 的目录行与 `a5923ba` 的标题修复），重启后验提示末尾目录行是新文案、`index.json` 标题是整句。
-- 记忆余量仍薄（约 53.5K / 54K）：下轮继续按「合并同义重述 + 指针化」腾地方，或由用户决定抬 `maxMemoryChars`。
-- 406-12：宿主重启后才加载 `e96c7aa`（包已抬到 main），重启后在同机跑一次 `/memory update` 让插件 adopt 外部改写，再验 `/memory find handoff` 有命中行与提示末尾的目录行。
+- 待裁定（首要）：是否采纳「首句就是标签」写法——形状建议 `主题·结论`、≤20 字符；这要给整理 pass 加提示词纪律（稳定面，需用户点头），然后真跑一次 pass，用同一套探针验三条：净增 ≤ 余量（现 90）、丢失字面量 0、前 5 命中不降。
+- 待裁定：整篇改写必须落在 tier C 与整篇重写损失闸之后，并逐条人读散文层压缩的 diff（机器校验看不见措辞丢失）。
+- 记忆余量仍薄（53,910 / 54,000，余 90）：下轮继续按「合并同义重述 + 指针化」腾地方，或由用户决定抬 `maxMemoryChars`。
+- 用户动作：重启本机 desktop/web 宿主以加载 `46492e1` 的按需渲染与 dispose 修复；重启后验自动归档不再产生 `session.md`、注入行是新文案、`index.json` 标题是整句。
+- 若走 sidecar：按「标题元数据放 journal、`index.json` 仍是可弃投影、正文不动、`tidFor`/`stampEntryIds` 都不碰」的形状出设计稿，并先给 `searchMemory` 加读标题元数据的路径。
+- 召回缺口：`bb6`（超限归档瘦身）与 `c95`（四十万交接怎么设）是正文措辞缺口，需改条目措辞或在条目里补上查询词；`/memory find` 的 `RETRIEVAL_FIND_LIMIT` 5 是否放宽到 10–20 仍待定。
+- `subagent-codex` 的 pin 已失效（`auto/claude-opus-5-5` 不在网关目录），要不要改钉到 `auto/gpt-6.1-sol` 或 `wandapi/gpt-6.2-astra` 属用户决定，改按 `- id: subagent-codex` 键定位。
+- 406-12：宿主重启后才加载 `e96c7aa`（包已抬到 main），重启后在同机跑一次 `/memory update` 让插件 adopt 外部改写，再验 `/memory find handoff` 有命中行与提示末尾目录行。
 - SH-10 接线前仍差：真实 `performHandoff`/`scheduleRetirement` 与压缩的端到端交叠、压缩后 gate 重算、自动压缩三条路径、其余五个 `ManualCompactionError` 码。
 - 待裁定：`--verify-only` 回落到 19387 的假失败是否写进 `docs/`；`subagent-claude-code` 的 store 路径缺失要改 profile 依赖还是重建 store；406-12 的 `MEMORY-ARCHIVE.md` / `CONTEXT-LEDGER.md` 是否提交进那个项目的 git。
-- 回滚件验收后可删：本机 `/tmp/mem-headroom-20261129`、`/tmp/pin-backup-20261129`，406-12 `/tmp/mcl-memory-before-20261129`；406-12 的 `.bak-20261124-*` 与 `/tmp/vendor-0.4.3-tgz` 待用户确认。
+- 回滚件验收后可删：本机 `/tmp/mem-headroom-20261129`、`/tmp/pin-backup-20261129`；406-12 `/tmp/mcl-memory-before-20261129`、`.bak-20261124-*`、`/tmp/vendor-0.4.3-tgz` 待用户确认。
 
-<!-- latest-session-title: 目录注入行点名两类读者 + 标题修好后重测目录成本与召回（等用户裁定保留窗口/目录是否进提示） -->
+<!-- latest-session-title: 删掉旧 session.md 渲染、修 dispose 依赖，测完作者标题 / What–Do 标签与标签优先改写的真实净增 -->
