@@ -1,0 +1,18 @@
+== A. hard-title migration ==
+{"entries":234,"addedChars":5185,"avgTitle":"21.2","shortUnder8":24,"duplicateTitles":0,"duplicateExamples":[],"titlesThatAreBodyPrefixes":234,"titlesFromExistingLabel":96,"changedByCandidateRule":229}
+catalog line with hard titles: 6120 chars | with derived cap-80: 18609 chars
+document chars: 53910 | cap 54000 headroom: 90 | doc after titles: 59095
+
+== B. recall with each title shape ==
+  [记忆撞上限怎么办] e7f: derived #14 -> hard #7
+  [超限归档瘦身] bb6: derived #99 -> hard #99
+  [handoff 什么时候自动触发] dd3: derived #4 -> hard #2
+  [变异怎么证明有效] 63a: derived #11 -> hard #6
+  [profile 的 pin 怎么抬] 6fc: derived #4 -> hard #2
+  [模型能不能自己查记忆] 07d: derived #1 -> hard #1
+  [注入是整篇还是按段] a44: derived #2 -> hard #1
+  [工作树干净但文件 mtime 很新] 485: derived #1 -> hard #1
+  [子代理会不会被交接掉] c81: derived #1 -> hard #1
+  [归档会话的索引行怎么补] 6df: derived #3 -> hard #1
+  [配置键改名会怎样] efa: derived #1 -> hard #1
+top-5 hit: derived 8/11, hard 8/11; hard top-10 10/11
