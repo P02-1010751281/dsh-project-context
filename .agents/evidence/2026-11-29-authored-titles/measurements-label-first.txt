@@ -1,0 +1,17 @@
+== control: does `retrievalTitle` read the label back? ==
+  label cap none: 234/234 titles equal the label
+  label cap 24: 234/234 titles equal the label
+  label cap 16: 234/234 titles equal the label
+  label cap 12: 234/234 titles equal the label
+  label cap 8: 234/234 titles equal the label
+
+== recall (same 21 queries) ==
+  today: derived first sentence, cap 80          14/21 top-5, 15/21 top-10
+  label-first, label cap none  17/21 top-5, 19/21 top-10 (avg label 11.7 chars, +2978 chars prepended; doc would be 56888, cap 54000)
+  label-first, label cap 24    17/21 top-5, 19/21 top-10 (avg label 11.7 chars, +2975 chars prepended; doc would be 56885, cap 54000)
+  label-first, label cap 16    17/21 top-5, 19/21 top-10 (avg label 11.1 chars, +2830 chars prepended; doc would be 56740, cap 54000)
+  label-first, label cap 12    17/21 top-5, 18/21 top-10 (avg label 10.0 chars, +2570 chars prepended; doc would be 56480, cap 54000)
+  label-first, label cap 8     18/21 top-5, 18/21 top-10 (avg label 7.8 chars, +2066 chars prepended; doc would be 55976, cap 54000)
+
+== where the characters sit ==
+{"authoredLabelChars":2744,"derivedTitleCharsCap80":17440,"documentChars":53910,"headroom":90,"labels":234}
