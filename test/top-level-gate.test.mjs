@@ -472,30 +472,45 @@ test("project-context: a delegated session is not archived on any lifecycle even
 
 test("project-context: an automatic archive writes the canonical log and its index line, not a rendering", async () => {
 	// A rendering is the same JSON at twice the bytes and is written on demand only; the index line
-	// describes the canonical log, so it must not wait for a rendering that never comes.
-	const root = await project("dsh-gate-context-render-");
-	const { handlers, on } = handlerContext();
-	applyContext(
-		{
-			get: () => undefined,
-			logger: { info() {}, warn() {} },
-			effect: (callback) => callback(),
-			on,
-			commands: { register: () => () => undefined },
-		},
-		resolvePluginConfig({ provider: "test-provider", model: "test-model" }),
-	);
-	const agent = fakeAgent(root, { id: "session-auto-archive" });
-	handlers.get("agent/disposed")[0]({ agent });
-	const flush = handlers.get("session/flush")?.[0];
-	if (flush) await flush(agent.session);
+	// describes the canonical log, so it must not wait for a rendering that never comes. Every
+	// automatic point is covered: `session/disposed` kept `markdown: true` while the other three
+	// dropped it, and nothing noticed because this test fired only one of them.
+	for (const event of ["agent/status", "agent/disposed", "session/disposed"]) {
+		const root = await project("dsh-gate-context-render-");
+		const { handlers, on } = handlerContext();
+		applyContext(
+			{
+				get: () => undefined,
+				logger: { info() {}, warn() {} },
+				effect: (callback) => callback(),
+				on,
+				commands: { register: () => () => undefined },
+			},
+			resolvePluginConfig({ provider: "test-provider", model: "test-model" }),
+		);
+		const id = `session-auto-${event.replace(/\W/g, "-")}`;
+		const agent = fakeAgent(root, { id });
+		// The real payload shapes: `agent/status` carries `{agent, status}`, `agent/disposed` `{agent}`,
+		// `session/disposed` the session itself. `session/disposed` is not tracked by the flush hook, so
+		// the wait below is what makes its write observable.
+		const dispatch = {
+			"agent/status": () => handlers.get("agent/status")[0]({ agent, status: "idle" }),
+			"agent/disposed": () => handlers.get("agent/disposed")[0]({ agent }),
+			"session/disposed": () => handlers.get("session/disposed")[0](agent.session),
+		};
+		dispatch[event]();
+		await handlers.get("session/flush")?.[0]?.(agent.session);
 
-	const dir = path.join(logsDir(root), "session-auto-archive");
-	assert.ok(await waitFor(async () => (await readdir(dir).catch(() => [])).includes("session.jsonl"), 500), "the canonical log is written");
-	const files = await readdir(dir);
-	assert.ok(!files.includes("session.md"), `no rendering is written automatically: ${files.join(", ")}`);
-	await waitFor(async () => /\[session-auto-archive\]\(session-auto-archive\/session\.jsonl\)/.test(await readFile(sessionIndexFile(root), "utf8").catch(() => "")), 500);
-	assert.match(await readFile(sessionIndexFile(root), "utf8"), /\[session-auto-archive\]\(session-auto-archive\/session\.jsonl\)/, "the index line does not wait for a rendering");
+		const dir = path.join(logsDir(root), id);
+		assert.ok(await waitFor(async () => (await readdir(dir).catch(() => [])).includes("session.jsonl"), 1000), `${event}: the canonical log is written`);
+		const files = await readdir(dir);
+		assert.ok(!files.includes("session.md"), `${event}: no rendering is written automatically: ${files.join(", ")}`);
+		assert.match(
+			await readFile(sessionIndexFile(root), "utf8").catch(() => ""),
+			new RegExp(`\\[${id}\\]\\(${id}/session\\.jsonl\\)`),
+			`${event}: the index line does not wait for a rendering`,
+		);
+	}
 });
 
 test("project-context: archiving disabled writes nothing on any lifecycle event", async () => {

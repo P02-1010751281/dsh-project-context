@@ -9,7 +9,7 @@
 |---|---|
 | `turn/end` | `session.jsonl` 追加增量（不渲染 Markdown） |
 | agent `idle` / `disposed` | 追加 JSONL + upsert `INDEX.md`（不渲染 Markdown） |
-| `session/disposed` | 收尾写出 + 释放进程内游标 |
+| `session/disposed` | 收尾写出（只追加 `session.jsonl` 与索引行，不渲染）+ 释放进程内游标 |
 | `session/flush` | 等待进行中的写入（上限 90s），保证落盘 |
 | `/session-log write` | 手动立即写出（含渲染与索引刷新） |
 | `/session-log tree` | 只读：把 `session-logs/<id>/meta.json` 的 `parentId` 读成缩进树（交接链），不写盘 |
@@ -27,6 +27,9 @@
 - `session.md`：全事件 pretty-JSON 渲染（含 tool 调用/结果、thinking、compaction、模型切换），
   **只在按需路径写**（`/session-log write` 与显式回填）——它是同一份 JSON 的两倍字节，自动写是纯磁盘开销；
   `/context find` 改为投影 canonical JSONL，交接指针也指向 JSONL，所以没有任何自动读者依赖它存在。
+- 会话活动时间取 `session.jsonl` 与 `meta.json` 的较新 mtime，**`session.md` 不算**：按需渲染的
+  时间戳只说明有人要看这份转写，不说明会话发生过事情（算进来会让一份新渲染把旧会话报成 `live`，
+  也会让删除陈旧渲染改变判定）。
 - `INDEX.md`：每会话一行 `- [id](id/session.jsonl) — YYYY-MM-DD — 标题`，标题取
   `session/title`（回退首条用户消息），同一会话原位刷新、按 id 去重后只留最新 200
   行；同一进程内的写入走一条写链，跨进程则走 `<memory>/session-index.lock`（与 `MEMORY.md` 同一套

@@ -12,10 +12,20 @@
 
 **会话存档：渲染改为按需（2026-11-29）**
 
-- 改：自动归档不再写 `session.md`——`agent/status`（idle）与 `agent/disposed` 都传 `markdown: false`，
-  而 `turn/end` 本来只刷新 `session.jsonl`。渲染是全事件的 pretty-JSON，同一份 JSON 的两倍字节：本仓
-  31 份渲染 217.3 MB（均值 7.0 MB），230 份 canonical JSONL 是 779.2 MB（均值 3.4 MB）。按需路径仍渲染：
-  `/session-log write` 与显式 `import`（`--no-md` 可关）。
+- 改：自动归档的四个写入点都不再写 `session.md`——`turn/end`、`agent/status`（idle）、`agent/disposed`
+  与 `session/disposed` 一律传 `markdown: false`。渲染是全事件的 pretty-JSON，同一份 JSON 的两倍字节：
+  本仓 31 份渲染 217.3 MB（均值 7.0 MB），230 份 canonical JSONL 是 779.2 MB（均值 3.4 MB）。按需路径
+  仍渲染：`/session-log write` 与显式 `import`（`--no-md` 可关）。
+- 修复：`session/disposed` 此前仍传 `markdown: true`，所以每个结束的会话照样写一份转写——上面那条
+  「自动路径不渲染」当时只对三个点成立，且同批的用例只发 `agent/disposed`，因此全绿。用例扩成遍历
+  `agent/status` / `agent/disposed` / `session/disposed`（`project-context: an automatic archive writes
+  the canonical log and its index line, not a rendering`），断言逐事件给 `no rendering is written
+  automatically`；变异：把这一处改回 `true`，恰好 `session/disposed` 那一轮变红，另两轮不受影响。
+- 改：会话的活动时间只取 `session.jsonl` 与 `meta.json` 的较新 mtime，`session.md` 退出
+  `ACTIVITY_FILES`（`src/project-context/session-state-source.ts`）——按需渲染的时间戳只说明有人要看
+  转写，算进来会让一份新渲染把旧会话报成 `live`，也会让删除陈旧渲染改变 `live`/`settled`。用例
+  `a rendering's mtime is not activity: only the canonical log and metadata date a session`（渲染是目录里
+  最新的文件，正文与 meta 二十天前，仍须判 `settled`）；变异：加回 `session.md`，该用例变红。
 - 改：`INDEX.md` 的写入与渲染解耦——`writeSessionArtifacts` 的 `queueSessionIndexEntry` 移到渲染分支之外，
   否则 `markdown: false` 的自动路径会连索引行一起不写。用例
   `an archive written without a rendering still gets its index line`；变异：把索引写回渲染分支，该用例与
@@ -30,7 +40,10 @@
   `a bound session's continuation inherits the task, written before the seed is admitted` 与
   `readSessionIndex keeps the index oldest-first, so a newest-lines window is not inverted`；变异：把指针
   改回 `session.md`，前者变红。
-- 残余：已存在的 31 份渲染没有删除（217.3 MB），是否清理由用户决定。
+- 残余：已存在的渲染没有删除（落地时 31 份 / 217.3 MB，现 32 份 / 232,568,036 字节——`session/disposed`
+  修好前，每次会话结束都会重写或新增一份），是否清理由用户决定。渲染可从 `session.jsonl` 重建：`importSessionJsonl`
+  把「有 JSONL、缺 Markdown」的目录判为未完成导入并补渲染；但这条路径同时按原字节重写 canonical 文件并刷新
+  索引行，所以「只重渲染一个会话」目前没有独立命令。
 
 **记忆检索（条目目录 + `/memory find`）**
 

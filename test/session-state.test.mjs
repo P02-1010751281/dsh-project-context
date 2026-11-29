@@ -178,6 +178,28 @@ test("the I/O half reads both sides of a real archive", async () => {
 	assert.equal(byId.get("gone"), "missing");
 });
 
+test("a rendering's mtime is not activity: only the canonical log and metadata date a session", async () => {
+	// The render is an on-demand artifact now, so its mtime says someone asked for a rendering, not that
+	// the session did anything. Counting it made an old session look live and made deleting a stale render
+	// change a verdict. The render here is the newest file in the directory: the old rule calls it live.
+	const root = await mkdtemp(path.join(tmpdir(), "dsh-session-render-"));
+	const logs = path.join(root, ".agents", "memory", "session-logs");
+	await mkdir(path.join(logs, "onlyrender"), { recursive: true });
+	await writeFile(path.join(logs, "onlyrender", "meta.json"), JSON.stringify({ id: "onlyrender", date: "2026-11-01", title: "old session" }), "utf8");
+	await writeFile(path.join(logs, "onlyrender", "session.jsonl"), "{}\n", "utf8");
+	await writeFile(path.join(logs, "onlyrender", "session.md"), "# render\n", "utf8");
+	await writeFile(path.join(logs, "INDEX.md"), "# Session Index\n\n- [onlyrender](onlyrender/session.jsonl) — 2026-11-01 — old session\n", "utf8");
+	const twentyDaysAgo = Math.floor(Date.now() / 1000) - 20 * 86_400;
+	for (const name of ["session.jsonl", "meta.json"]) await utimes(path.join(logs, "onlyrender", name), twentyDaysAgo, twentyDaysAgo);
+	await utimes(path.join(logs, "onlyrender"), twentyDaysAgo, twentyDaysAgo);
+	const nowSeconds = Math.floor(Date.now() / 1000);
+	await utimes(path.join(logs, "onlyrender", "session.md"), nowSeconds, nowSeconds);
+
+	const report = await measureSessionStates(root);
+	const verdict = report.verdicts.find((entry) => entry.id === "onlyrender");
+	assert.equal(verdict?.state, "settled", "a fresh render of an old session does not make it live");
+});
+
 test("the command judges with the configured day boundary", async () => {
 	// The wiring, not the helper: the card's number has to reach the command's verdict. The fixture's
 	// files are backdated ten days, so 7 settles it and 30 leaves it live.

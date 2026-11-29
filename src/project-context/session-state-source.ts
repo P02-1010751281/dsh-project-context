@@ -20,8 +20,15 @@ import { humanUserText } from "../shared/conversation.js";
 import { parseSessionIndex } from "./session-index.js";
 import { SETTLED_DAYS, type SessionDirFacts, type SessionRow, type SessionStateReport, sessionStates } from "./session-state.js";
 
-/** The artifacts whose newest mtime is the session's activity. */
-const ACTIVITY_FILES = ["session.jsonl", "session.md", "meta.json"];
+/**
+ * The artifacts whose newest mtime is the session's activity.
+ *
+ * `session.md` is deliberately absent: since the transcript render became an on-demand artifact
+ * (`/session-log write`, import), its mtime records that someone asked for a rendering, not that the
+ * session did anything. Counting it made an old session look live because a human had rendered it, and
+ * made deleting a stale rendering change a verdict.
+ */
+const ACTIVITY_FILES = ["session.jsonl", "meta.json"];
 
 /** The newest mtime among the artifacts that exist, falling back to the directory itself. */
 async function activityMs(sessionDir: string): Promise<number> {
