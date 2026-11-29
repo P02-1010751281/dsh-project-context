@@ -102,26 +102,32 @@ test("the catalog derives one row per entry, keeping the document's ids and sect
 	assert.equal([...retrievalTitle("长".repeat(200))].length, 80, "a boundary-free title is cut at 80 code points");
 });
 
-test("a title never ends inside inline code and never at a colon, so a dotted path and a labelled clause stay whole", () => {
-	// A dot inside inline code is part of the token, not a sentence end: cutting there left 27% of this
-	// repository's titles as half a file name (`` `cordis.patch.yml` `` became "`cordis"), which answers
-	// nothing and hides the fact the entry carries.
+test("a dot inside a token never ends a title", () => {
+	// A version and a path carry dots that are not sentence ends; cutting there turned titles into "pinned at 0".
+	assert.equal(retrievalTitle("pinned at 0.2.2-rc.5 today, and the next line matters"), "pinned at 0.2.2-rc.5 today, and the next line matters");
+	assert.equal(retrievalTitle("see docs/retrieval-index-design.md for the rule"), "see docs/retrieval-index-design.md for the rule");
+	// The rule is "a dot plus whitespace", so a real sentence end still closes the clause.
+	assert.equal(retrievalTitle("the journal is the authority. and then more prose"), "the journal is the authority");
+});
+
+test("a code span is one token, never a clause end", () => {
+	// Cutting inside `` `cordis.patch.yml` `` produced the title "`cordis", which answers nothing.
 	assert.equal(
 		retrievalTitle("`cordis.patch.yml` maps each host id to the package path"),
 		"`cordis.patch.yml` maps each host id to the package path",
 	);
-	// The same for a bare version: an ASCII dot only closes a sentence when whitespace follows it.
-	assert.equal(retrievalTitle("pinned at 0.2.2-rc.5 today, and the next line matters"), "pinned at 0.2.2-rc.5 today, and the next line matters");
-	// A colon introduces the fact instead of closing it: "安装面：…" kept only the label while it was a boundary.
-	assert.equal(retrievalTitle("安装面：`~/.dsh/profiles` 钉 git pin"), "安装面：`~/.dsh/profiles` 钉 git pin");
-	// A separator inside a code span (a semicolon between two settings) is part of the token: the scan
-	// must skip inline code, not only rely on the whitespace rule.
+	// A separator between two settings is inside the span: the scan skips code, it does not only rely on whitespace.
 	assert.equal(
 		retrievalTitle("配置 `maxMemoryChars: 54000; maxOutputTokens: 49152` 的写法"),
 		"配置 `maxMemoryChars: 54000; maxOutputTokens: 49152` 的写法",
 	);
-	// An ASCII sentence end still closes the title when whitespace follows it; the dot inside code is skipped first.
+	// A dot inside a span is skipped, so the first boundary found is the ASCII sentence end after "now".
 	assert.equal(retrievalTitle("run `a.b` now. then stop"), "run `a.b` now");
+});
+
+test("a colon introduces a clause instead of ending one", () => {
+	// "安装面：…" used to be cut down to "安装面", hiding every fact the entry carried.
+	assert.equal(retrievalTitle("安装面：`~/.dsh/profiles` 钉 git pin"), "安装面：`~/.dsh/profiles` 钉 git pin");
 });
 
 test("the same document serializes to the same bytes, and the stored catalog parses back", async () => {

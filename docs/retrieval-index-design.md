@@ -134,9 +134,9 @@ bigram + ASCII token），标题命中权重 2、正文 1，同分保持文档�
   冒号不再结句。此前按 `.` / `：` 切，本仓 239 条里 63 条标题短于 12 码点（`` `cordis.patch.yml `` 被切成
   `` `cordis ``、`安装面：…` 只剩 `安装面`），`/memory find` 的命中行与任何未来的目录注入都读不出条目是什么；
   修好后同一份文档的目录行 8,318 → 18,886 字符、`index.json` 26,504 → 43,657 字节，短标题 63 → 1。
-- 验收（`test/retrieval-index.test.mjs`，12 例）：`the catalog derives one row per entry, keeping the
-  document's ids and section order`、`a title never ends inside inline code and never at a colon, so a dotted path and a labelled clause
-  stay whole`、`the same document serializes to the same bytes, and the stored
+- 验收（`test/retrieval-index.test.mjs`，14 例）：`the catalog derives one row per entry, keeping the
+  document's ids and section order`、`a dot inside a token never ends a title`、`a code span is one token, never a clause end`、`a colon
+  introduces a clause instead of ending one`、`the same document serializes to the same bytes, and the stored
   catalog parses back`、`a catalog older than the document is stale; a rebuild makes it fresh again`、
   `a corrupt catalog is treated as stale rather than trusted`、`a document outside the four-section
   grammar has no catalog at all`、`the injected line names the catalog, stays inside the budget, and
@@ -147,8 +147,8 @@ bigram + ASCII token），标题命中权重 2、正文 1，同分保持文档�
   wrote`。
 - 变异（9 个；每个都先编译、进 `lib/`、打红具名用例，再从哈希校验的 `/tmp` 副本还原）：删 stale 判定、
   删 80 字标题上限、删 5 行上限、把条目 id 清空、删注入行的新鲜门、把 pass 的重建去掉、删掉「ASCII 点需
-  后跟空白」条件（`pinned at 0.2.2-rc.5` 变成 `pinned at 0`）、删掉行内代码跳读（`` `maxMemoryChars: 54000; …` ``
-  被切断）、把冒号加回边界（`安装面：…` 只剩 `安装面`）。
+  后跟空白」条件（只打红 `a dot inside a token never ends a title`）、删掉行内代码跳读（只打红 `a code span is
+  one token, never a clause end`）、把冒号加回边界（只打红 `a colon introduces a clause instead of ending one`）。
 - 残余：目录从 `MEMORY.md` 派生，而注入读 journal 折叠——journal 比渲染新的崩溃窗口里，注入行的条数
   可能落后一次写入，直到下一次写或宿主启动；`/memory find` 与目录始终读同一份文档，所以该窗口只影响
   提示行的计数。`CONTEXT.md` 不建目录（`## 历史轮次摘要` 这类段靠指针行读取），这是非目标。
