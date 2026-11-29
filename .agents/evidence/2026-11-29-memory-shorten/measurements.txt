@@ -1,0 +1,59 @@
+23 entries >=375 chars, 10466 chars
+corpus docs 109
+605 Project 700 chars, 35 literals, 15 nowhere else, owners -
+   only here: `10.126.126.4` `10.42.0.1` `github:P02-1010751281/dsh-project-context` `~/.local/share/dsh-desktop/0.2.2-rc.3` `maxMemoryChars: 48000` `taskMode: delegated`
+45d Pitfalls 585 chars, 17 literals, 5 nowhere else, owners -
+   only here: `dsh: skipping profile bundle` `http://127.0.0.1:19387` `pgrep -af 'dsh-desktop-host/lib/index.js'` `nix-project/<hash>-dsh-desktop-<ver>` 35687
+ Index 574 chars, 29 literals, 12 nowhere else, owners -
+   only here: `.agents/evidence/<date>-*/` `measure.mjs` `--self-test` `ls .agents/evidence/` `2026-11-20-codex-config-compat-review/` `2026-11-20-codex-config-three-round-audit/`
+d38 Invariants 535 chars, 16 literals, 1 nowhere else, owners -
+   only here: `ctx.sessionProjections.snapshot(session, [contextBreakdown])`
+c09 Pitfalls 526 chars, 17 literals, 0 nowhere else, owners -
+7f4 Project 507 chars, 19 literals, 10 nowhere else, owners -
+   only here: `~/.dsh/profiles/{desktop,web}` `file:./vendor/dsh-project-context-*.tgz` `OS` `P02-1/.dsh/profiles/desktop` `~/.dsh-sec-web/profiles` `~/.dsh/profiles`
+11a Invariants 451 chars, 19 literals, 2 nowhere else, owners -
+   only here: `maxMemoryChars: 54000` `handoffThreshold: auto`
+06e Invariants 442 chars, 18 literals, 1 nowhere else, owners -
+   only here: `start(host)`
+ Project 437 chars, 14 literals, 4 nowhere else, owners -
+   only here: `MEMORY_INJECTION` `:154` `CONTEXT_INJECTION` `:174`
+51c Pitfalls 435 chars, 18 literals, 1 nowhere else, owners -
+   only here: `032d4a2`
+6f0 Pitfalls 435 chars, 18 literals, 2 nowhere else, owners -
+   only here: `options.updatedAt` 99.7%
+e7f Pitfalls 427 chars, 10 literals, 2 nowhere else, owners -
+   only here: `exceeded their budget` `reached its character cap`
+ Index 426 chars, 16 literals, 3 nowhere else, owners -
+   only here: `retrieval.ts` `entry-state.ts` `ls src/project-*/`
+547 Invariants 423 chars, 18 literals, 10 nowhere else, owners -
+   only here: `ctx.compaction.compactNow` `agentPresets.serviceFor(agent,compaction)` `root.get(compaction)` `agents.create({meta:{agentPreset}})` `presets.mount(agent.ctx,standard)` `code:busy`
+a74 Pitfalls 423 chars, 18 literals, 6 nowhere else, owners -
+   only here: `Connection closed by … port 443` `GIT_SSH_COMMAND` `-W github.com:22` `Connection closed by 198.18.0.179` 198.18.0.179 866
+b78 Invariants 411 chars, 14 literals, 6 nowhere else, owners docs/architecture.md
+   only here: `ctx.tools.register(defineTool({ name, description, parameters }))` `@deepseek-ai/dsh-tools` `defineTool` `@deepseek-ai/dsh-plugin-market` `plugin_market` `ctx.inject([服务名], …)`
+29f Invariants 405 chars, 17 literals, 4 nowhere else, owners -
+   only here: `/handoff threshold auto|<ratio>` `/handoff budget summary|recent <tokens>` `e6df50d` `Unknown option`
+f84 Invariants 404 chars, 11 literals, 1 nowhere else, owners .agents/skills/dsh-command-receipt-localization/SKILL.md
+   only here: `.agents/skills/dsh-command-receipt-localization/SKILL.md`
+5c8 Pitfalls 394 chars, 15 literals, 2 nowhere else, owners -
+   only here: `conversationMessages` `… is not a function`
+ Project 386 chars, 10 literals, 3 nowhere else, owners docs/retrieval-index-design.md
+   only here: `docs/retrieval-index-design.md` `b35ee06` `.agents/memory/.gitignore`
+ Project 383 chars, 14 literals, 1 nowhere else, owners docs/core-host-boundary.md
+   only here: `dsh-core-host-boundary-port`
+44e Pitfalls 382 chars, 13 literals, 0 nowhere else, owners -
+614 Pitfalls 375 chars, 11 literals, 1 nowhere else, owners -
+   only here: `2026-11-24-memory-cap-headroom/probe.mjs`
+{
+ "fileChars": 53713,
+ "loadedChars": 53713,
+ "same": true,
+ "cappedDropped": 0,
+ "truncated": false,
+ "roundtrip": true,
+ "sectionDropped": 0,
+ "droppedItems": 0,
+ "itemTruncated": 0,
+ "entries": 239,
+ "injectedChars": 39457
+}
