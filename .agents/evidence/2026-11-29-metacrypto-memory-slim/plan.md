@@ -33,6 +33,7 @@ node ~/.agents/evidence/2026-11-29-metacrypto-memory-slim/probe.mjs <project-roo
 
 验收（每条都要现测，不看文档大小猜）：
 
+0. `sectionsFromMarkdown` 对该 `MEMORY.md` 返回四段；当前返回 `undefined`（3 行非 bullet），先按 §3 步骤 0.5 修结构。
 1. `probe.mjs` 输出 `cappedDropped 0`。
 2. 注入块里四个段落都在（`Project` 可为指针行）。
 3. `CONTEXT.md` 长度 ≤ 32,000，`hidden 0`。
@@ -42,6 +43,10 @@ node ~/.agents/evidence/2026-11-29-metacrypto-memory-slim/probe.mjs <project-roo
 ## 3 步骤（先备份，再搬，最后让插件接手）
 
 0. **冻结**：`cp -a .agents/memory /tmp/mcl-memory-before-20261129`，并 `sha256sum` 存档。
+0.5. **修结构**（必须先做）：把第 3 行 preamble 的 blockquote 移到 `## Index` 下（直接改成 `- ` 仍会被判
+   `entry before heading`），第 48–49 两段散文各加 `- `；修完 `sectionsFromMarkdown` 返回 22 / 234 / 23 / 12
+   = 291 条。最小修复集与实测见 `.agents/evidence/2026-11-29-retrieval-preflight/finding.md` §4（行号以
+   2026-11-29 的 215,717 字符版本为准，之后会漂）。
 1. **CONTEXT.md 瘦身**（152,066 → ≤32,000）：
    - 保留：`## Summary`、`## Key points（本轮新增或改写）`、最近 2–3 个 `## 上一笔：…`、
      最后一个 `## Open tasks（未修 / 待拍板 / 下一件事）`。

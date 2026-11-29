@@ -1,0 +1,59 @@
+# 预检读数 2026-11-29（HEAD lib；只读）
+## 来源
+- 本仓文档：/mnt/Data/Projects/dsh-project-context/.agents/memory/{MEMORY,CONTEXT}.md
+- 406-12 副本：/tmp/mcl-20261129（scp 自 /run/media/user/6b058d20-…/Projects/MetaCrypto-Language/.agents/memory）
+  MEMORY.md sha256 d187dd01bc80730c0a3a4962de7b28bcc6e61efb2737a9d52bbb601b6f4a31d7
+  CONTEXT.md sha256 52790494afcecefe6ac4ef67858f9d8e29c93f82bfcca0633415f89003b9686e
+- 复现：node .agents/evidence/2026-11-29-retrieval-preflight/probe.mjs <root> <cap> <label>
+
+## 406-12 文档副本（cap 48000）
+──────────────────────────────────────────────────────────────────────
+mcl  cap 48000
+mcl  MEMORY jsChars 215717 codepoints 215714 bytes 360387
+mcl  MEMORY prose lines outside bullets/fences: 3 (line 3, 48, 49)
+mcl catalog: UNPARSEABLE — sectionsFromMarkdown returned undefined
+mcl heading-level fallback: 4 heading(s): Project | Invariants | Pitfalls | Index
+mcl  loadMemory: text 45507 chars, cappedDropped 170209, source /tmp/probe-mcl/.agents/memory/MEMORY.md, damaged 0
+mcl  injected MEMORY: 40033 chars, headings [Invariants], pointer-lines 1
+mcl  injected MEMORY mentions "Project": yes
+mcl  injected MEMORY mentions "Invariants": yes
+mcl  injected MEMORY mentions "Pitfalls": no
+mcl  injected MEMORY mentions "Index": yes
+mcl  CONTEXT: file 152066 chars, slice 32000, hidden 120066, injected 31499 chars
+mcl  injected CONTEXT headings [上一笔：第九十三笔（2026-11-28，详见 `SESSION-LEDGER.md`） | 上一笔：第八十七笔（2026-11-28，详见 `SESSION-LEDGER.md`） | 上一笔：第八十六笔（2026-11-27，详见 `SESSION-LEDGER.md`） | 上一笔：第六十一笔（2026-11-24） | Key points（本轮新增或改写） | Open tasks（未修 / 待拍板 / 下一件事） | 历史轮次摘要（最新在上，逐轮追加；本轮在 `## Summary`）]
+mcl  CONTEXT spec keep ["Key points","Open tasks"] pointers ["Summary"]
+mcl  MEMORY spec keep ["Invariants","Pitfalls"] pointers ["Project","Index"]
+──────────────────────────────────────────────────────────────────────
+
+## 本仓文档（cap 54000）
+──────────────────────────────────────────────────────────────────────
+repo  cap 54000
+repo  MEMORY jsChars 53899 codepoints 53899 bytes 89694
+repo  MEMORY prose lines outside bullets/fences: 0
+repo catalog: entries with a clause boundary inside the first 80 chars 168/237
+repo catalog: index.json with 60-char clause titles 29259 bytes (vs 45631)
+repo catalog: sections {"project":32,"invariants":101,"pitfalls":80,"index":24} entries 237
+repo catalog: entries without a stored id 0 (stamped 0 new)
+repo catalog: entry chars median 188 p90 392 max 772; entries >800 chars 0
+repo catalog: titles at the 80-char cap 209
+repo catalog: index.json 45631 bytes / index.md 37086 bytes
+repo injected line: long 87 chars / short 55 chars
+repo injected line within a 400-char budget: yes
+repo find "handoff": title hits 17, body hits 38; result first-5 297 chars; full-text variant first-5 1612 chars
+repo find "cap": title hits 5, body hits 12; result first-5 307 chars; full-text variant first-5 1146 chars
+repo find "记忆": title hits 13, body hits 24; result first-5 306 chars; full-text variant first-5 895 chars
+repo find "Pitfalls": title hits 0, body hits 5; result first-5 302 chars; full-text variant first-5 1404 chars
+repo find "406-12": title hits 2, body hits 4; result first-5 237 chars; full-text variant first-5 1821 chars
+repo find "git": title hits 13, body hits 21; result first-5 294 chars; full-text variant first-5 1383 chars
+repo find "锁": title hits 1, body hits 3; result first-5 178 chars; full-text variant first-5 642 chars
+repo  loadMemory: text 53899 chars, cappedDropped 0, source /mnt/Data/Projects/dsh-project-context/.agents/memory/memory.jsonl, damaged 0
+repo  injected MEMORY: 39556 chars, headings [Invariants | Pitfalls], pointer-lines 2
+repo  injected MEMORY mentions "Project": yes
+repo  injected MEMORY mentions "Invariants": yes
+repo  injected MEMORY mentions "Pitfalls": yes
+repo  injected MEMORY mentions "Index": yes
+repo  CONTEXT: file 5075 chars, slice 5074, hidden 1, injected 3747 chars
+repo  injected CONTEXT headings [Key points | Open tasks]
+repo  CONTEXT spec keep ["Key points","Open tasks"] pointers ["Summary"]
+repo  MEMORY spec keep ["Invariants","Pitfalls"] pointers ["Project","Index"]
+──────────────────────────────────────────────────────────────────────
