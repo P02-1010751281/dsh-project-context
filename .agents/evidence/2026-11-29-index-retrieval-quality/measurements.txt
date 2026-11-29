@@ -1,0 +1,43 @@
+=== C. controls ===
+[PASS] C1 local replay reproduces the shipped top-5 on every case — 12/12
+[PASS] C2 an absent word matches no entry — state=ok total=0
+[PASS] C3 catalog entry count equals the parsed entry count — catalog=237 parsed=237
+[PASS] C4 a verbatim sentence ranks its own entry first — 916 -> 916
+
+=== A. recall on user-style queries ===
+current @ 5: 8/12  miss: 记忆撞上限怎么办@8  handoff 什么时候自动触发@13  索引文件要不要提交@44  变异怎么证明有效@9
+current @10: 10/12  miss: handoff 什么时候自动触发@13  索引文件要不要提交@44
+current @20: 11/12  miss: 索引文件要不要提交@44
+alias   @ 5: 10/12  miss: 索引文件要不要提交@23  变异怎么证明有效@9
+alias   @10: 11/12  miss: 索引文件要不要提交@23
+alias   @20: 11/12  miss: 索引文件要不要提交@23
+idf     @ 5: 8/12  miss: 超限归档瘦身@6  handoff 什么时候自动触发@6  索引文件要不要提交@37  注入是整篇还是按段@6
+idf     @10: 11/12  miss: 索引文件要不要提交@37
+idf     @20: 11/12  miss: 索引文件要不要提交@37
+
+=== B. what a hit line would show (the title) ===
+titles shorter than 12 code points: 61/237 (26%)
+title length median 25 code points, sum 7230
+  Project a43 "`cordis"
+  Project 7f4 "安装面"
+  Project 0d6 "远端 `ssh"
+  Project e76 "版本/发布"
+  Project 130 "跟踪边界"
+  Project 5e5 "第三方技能库不在本仓库"
+  Project f2d "升级 dsh 运行线"
+  Project e31 "Batch V"
+  Project 28a "`CHANGELOG"
+  Project fc3 "核心/宿主边界"
+titles ending in a backtick, slash or dot (cut inside a token): 18
+
+=== D. per-turn cost of each injection shape ===
+ 39529 chars  current (Invariants+Pitfalls inline, Project/Index pointer)
+ 22547 chars  only Invariants inline
+   249 chars  nothing inline (four pointers)
+ 53579 chars  whole document inline
+  8414 chars  whole catalog in the prompt (id·title, one line)
+   200 chars  the shipped catalog line's ceiling (it prints a count, not titles)
+   948 chars  a 20-hit answer for one query (~12 chars of receipt chrome per line)
+document 53579 chars, catalog 20833 bytes, entries 237
+
+RESULT: 0 controls failed
