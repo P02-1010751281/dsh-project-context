@@ -1,30 +1,30 @@
 # Project Context
 
-Last updated: 2026-11-29T04:04:13.285Z
+Last updated: 2026-11-29T06:41:51.842Z
 
 ## Summary
 
-本会话从 session-0c0e4741 交接续接，工作全部推送（本地 = 远端 `561cd0f`，工作树干净）。一、检索层按方案 A 条目目录 + B 关键词倒排全量落地（`b35ee06`）：新增 `src/project-memory/retrieval.ts`，从 `MEMORY.md` 四段派生 `.agents/memory/index.json`（`{version, entries:[{id,section,title,chars}]}`，id 沿用三位 hex、无时间戳、同文档同字节，标题按子句边界截到 80 字）；注入侧在目录新鲜时加一行「目录 N 条」（87 字符，硬上限 200），缺失/过期/损坏/不可解析时整行消失、提示与落地前逐字节一致；`/memory find <关键词>` 用 ASCII 词加 CJK bigram 打分、标题权重 2、正文 1、同分保持文档顺序、最多 5 行，四态各一句、中英双断言；重建点在整理 pass 落地写之后（写锁内）、`prune --apply` 与 `agent/created` 的 ensure，失败只写一行 `errors.log`。设计稿 §10 记了偏差：注入行从「超限才出现」改成「目录新鲜就出现」。二、`561cd0f` 把 `index.json` 加进 `MEMORY_GITIGNORE_LINES` 与本仓 `.agents/memory/.gitignore`（派生件不提交）。三、两个 profile 用各自记录的 pnpm 装到 `b35ee06`（0.5.0，257 文件 0 差异、锁文件 `resolution.commit` 对齐、`lib/client.js` sha256 与仓库一致）；刻意没对齐到 `origin` 的 `561cd0f`，因为包 `files` 不含 `.agents/`，两个提交装出的字节相同。四、顺带定位 `include:subagent-claude-code` enabled 未 active 的成因：profile 把它 `link:` 到 store 里不存在的路径，pnpm 装时印 `Installing a dependency from a non-existent directory`，属用户环境决策。验证：`pnpm typecheck` rc=0、`pnpm test` 846/846（新增 11）、`pnpm boundary:check` 128 文件 0 失败、`pnpm docs:check` 136 项 0 失败、`pnpm build` rc=0（`lib/client.js` 41,741 字节）；6 个变异各先编译、进 `lib/`、打红具名用例，再从哈希校验的 `/tmp` 副本还原（`src/` 128 文件哈希一致）。
+本会话从 session-0c0e4741 交接续接，接手时本地 = 远端 `d4c702a`。主线是 406-12 上 MetaCrypto-Language 项目的记忆瘦身：先按 plan.md 步骤 0.5 修结构——该 `MEMORY.md` 有 3 行非 bullet（blockquote 前言 + 两段散文），使 `sectionsFromMarkdown` 返回 `undefined`、整篇按不透明文档处理；把 blockquote 挪进 `## Index`、两段散文改成 `- ` 条目后四段可解析。随后本地用构建脚本生成瘦身结果并做逐条守恒校验（保留 ∪ 归档 = 原 235 条、无重复、每条逐字在档），再上传 406-12 原子替换 4 个文件（`MEMORY.md`、`MEMORY-ARCHIVE.md`、`CONTEXT.md`、`CONTEXT-LEDGER.md`），最后用 406-12 自己的 0.5.0 lib 复验：`cappedDropped 0`、渲染往返字节一致、注入记忆块 11,953 字符（Invariants + Pitfalls 内联、Project/Index 指针）、context 11,383 字符、`overReadCap 0`、`fitMemoryInput.clipped false`。过程中全目录备份 `/tmp/mcl-memory-before-20261129` 一度涨到 1.6G（session-logs 太大），改成只备份受影响的 4 个文件 + `MANIFEST.sha256`。推送两次因 ssh 443 代理出口失败（`请确认您有正确的访问权限并且仓库存在`），`git ls-remote` 与重试后恢复，最终远端 `e96c7aa`。另外回答了「升级是否有相关代码」：升级只是 profile 的 pin 声明式改动加 `pnpm install`，没有迁移代码；406-12 的 pin 是用户手写的 `github:`，仍停在 `v0.5.0` tag，所以那边还没有 `/memory find` 与检索目录。14:04 的记忆 pass 又重写了本仓 `MEMORY.md`/`CONTEXT.md`（已提交 `e96c7aa`），往返一致、0 丢弃，但文档仍贴着 54,000 的 cap。本会话上下文已用 404,260/1,048,576，越过 400,000 自动交接阈值。
 
 ## Key points
 
-- 本会话两笔提交已推送：`b35ee06`（`feat(memory): derive an entry catalog and add /memory find`）、`561cd0f`（`chore(memory): ignore the derived retrieval catalog`）。
-- 检索层实现是 `src/project-memory/retrieval.ts`：派生 `.agents/memory/index.json`、注入行只在目录新鲜时出现、`/memory find` 四态、重建点三处（整理 pass 写后、`prune --apply`、`agent/created` 的 ensure），套件 `test/retrieval-index.test.mjs` 11 例。
-- 设计稿 `docs/retrieval-index-design.md` §10 记录「超限才出现 → 目录新鲜就出现」的偏差，理由是 `Project`/`Index` 在任何容量下都只给指针行。
-- desktop 与 web 两个 profile 已装 0.5.0（`b35ee06`，257 文件 0 差异）；desktop 记的 `pnpm@11.28.5` 不在 store 里，用同 major 的 11.27.0 装，web 用 12.9.0；ctxdev 保持 `link:`。
-- `include:subagent-claude-code` enabled 未 active 的成因是 profile 把它 `link:` 到 store 里不存在的 `subagent-claude-code` 路径，pnpm 装时警告；要修得改 profile 依赖或重建 store（用户环境决策）。
-- 门禁现状：`pnpm test` 846 例全通过、`pnpm boundary:check` 128 文件 0 失败、`pnpm docs:check` 136 项 0 失败、`pnpm build` rc=0 且二次构建字节一致。
-- 406-12 瘦身方案补了步骤 0.5：先把它 `MEMORY.md` 的 3 行非 bullet 修成四段语法（blockquote 挪进 `Index`、两段散文改成 `- ` 项目符号），否则目录解析不出来、直接按上限渲染会丢大量条目。
-- 本仓记忆文档在本次 pass 前是 53,998/54,000（余 2 字符），本轮靠合并同义重述与按文档/技能指针化买入余量。
+- 406-12 瘦身结果：`MEMORY.md` 216,506 → 20,887 字符 / 90 条（project 22 / invariants 32 / pitfalls 23 / index 13）；`CONTEXT.md` 152,425 → 11,383 字符 / 3 段；历史逐字进 `MEMORY-ARCHIVE.md`（196,096 字符，203 条，按主题分节：语法与模块 50 / 断言与证书 63 / 解释器与生成 13 / 测试与门禁 41 / 流程与环境 7 / 类型与值 25 / 其他 4）与 `CONTEXT-LEDGER.md`（101,145 → 245,249 字符）。
+- 结构前置：该 `MEMORY.md` 有 3 行非 bullet 让 `sectionsFromMarkdown` 返回 `undefined`；修法是 blockquote 挪进 `## Index`、两段散文转 `- ` 条目后随历史归档。
+- 守恒校验：保留 ∪ 归档 = 原 235 条不变式、无重复、每条逐字在档；渲染往返字节一致，`sectionDropped`/`droppedItems`/`itemTruncated` 全 0。
+- 回滚点：406-12 的 `/tmp/mcl-memory-before-20261129/`（4 文件 + `MANIFEST.sha256`，约 1MB，sha 与瘦身前一致）。
+- 升级没有代码：只是 profile 的 pin 改动加 `pnpm install`；desktop/web 从 `234c3f8`（0.4.3）抬到 `b35ee06`（0.5.0），257 个 lib 文件 0 差异、锁文件 `resolution.commit` 对齐、`lib/client.js` sha 一致。
+- 推送失败是代理出口问题（`请确认您有正确的访问权限并且仓库存在`），`git ls-remote` 与重试后恢复；最终远端 `e96c7aa`。
+- 本仓 14:04 的记忆 pass 重写 `MEMORY.md`/`CONTEXT.md` 并退休 2 条，往返一致 0 丢弃，但文档 53,997/54,000（余 3 字符）。
 
 ## Open tasks
 
-- 用户重启 desktop 宿主后验收：`/memory find handoff` 打印命中行、下一轮提示末尾出现「目录 N 条」、`git status` 里不出现 `index.json`（客户端改动需硬刷新）。
-- 406-12 的瘦身仍未动，需用户明确同意（先做 plan.md 步骤 0.5 修四段语法，再分段搬出 Pitfalls/Index 到 `MEMORY-ARCHIVE.md` / `CONTEXT-LEDGER.md` 并做往返验证）。
-- 本仓记忆文档仍在 cap 附近：下次记账前先合并同义重述或继续指针化，动前按「加事实不丢条目」判余量。
-- 仅用户可做：从运行中宿主取 desktop 装载证据（`dsh --profile desktop --dump-config` 被 Electron 独占拒绝）、`/memory update`、活 RPC 的拒绝形状（`session/agent-busy`、`workspace/archiveSession`）。
+- 用户需在 406-12 上跑一次 `/memory update`，让插件 adopt 这次外部改写（`errors.log` 会出现 `adopted an externally edited MEMORY.md` 与 `memory regression: N …` 两行，属正常）。
+- 406-12 的 `MEMORY-ARCHIVE.md` / `CONTEXT-LEDGER.md` 是否提交进那个项目的 git 由用户定（不在插件忽略清单里）。
+- 406-12 抬 pin 到 `b35ee06` 才能有 `/memory find` 与检索目录（现在停在 `v0.5.0` tag）。
+- 本仓记忆仍贴着 54,000 cap（余 3 字符）：下次记账前先合并同义重述或继续指针化，或由用户决定抬 `maxMemoryChars`。
+- 回滚件验收后可删：本机 `/tmp/pin-backup-20261129`、406-12 `/tmp/mcl-memory-before-20261129`；待用户确认才清 406-12 的 `.bak-20261124-*` 与 `/tmp/vendor-0.4.3-tgz`。
+- 仅用户可做：desktop 装载证据（`dsh --profile desktop --dump-config` 被 Electron 独占拒绝）、`/memory update`、活 RPC 拒绝形状。
 - SH-10 接线前仍差：真实 `performHandoff`/`scheduleRetirement` 与压缩的端到端交叠、压缩后 gate 重算、自动压缩三条路径、其余五个 `ManualCompactionError` 码。
-- 待用户裁定：`--verify-only` 回落到 19387 的假失败是否写进 `docs/`；`subagent-claude-code` 的 store 路径缺失要改 profile 依赖还是重建 store。
-- P0 补强与 AOCI 可选动作 A/B 未启动；`overview-cache.v3` 里指向已删探针路径的失效键待在重启窗口决定是否清。
+- 待裁定：`--verify-only` 回落到 19387 的假失败是否写进 `docs/`；`subagent-claude-code` 的 store 路径缺失要改 profile 依赖还是重建 store。
 
-<!-- latest-session-title: 检索层 A+B 落地（b35ee06/561cd0f）、两个 profile 装到 0.5.0、subagent-claude-code 归因 -->
+<!-- latest-session-title: 406-12 记忆瘦身落地、推送恢复与本仓记忆余量 -->
