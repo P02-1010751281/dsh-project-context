@@ -1,6 +1,6 @@
 # 检索层设计（未落地）
 
-状态：2026-11-29 设计稿。没有代码、没有开关；§6 的四条裁定不拍板之前不实现。本文只描述
+状态：2026-11-29 已落地（A+B）。§7 的四条按预检读数取了默认值，实现与偏差见 §10。本文只描述
 「受注入文档超限时如何按需定位到条目」，不改写路径的权威。
 
 ## 1 现状：注入是整篇读，不是检索
@@ -58,14 +58,15 @@
 
 ## 4 三个候选
 
-**A 条目目录（推荐先做）**：从渲染文档解析条目（`sectionsFromMarkdown`
+**A 条目目录（已落地）**：从渲染文档解析条目（`sectionsFromMarkdown`
 （src/project-memory/sections.ts:459） 已经是唯一语法所有者），写出
-`.agents/memory/index.json`：每条 `{id, section, title(≤80 字), chars}`。注入侧只在文档超限时
-多出一行「目录 N 条，见 `.agents/memory/index.md`」；另给 `/memory find <关键词>` 打印命中条目
+`.agents/memory/index.json`：每条 `{id, section, title(≤80 字), chars}`。注入侧在目录新鲜时多出一行
+「目录 N 条，见 `.agents/memory/index.json`」；另给 `/memory find <关键词>` 打印命中条目
 （段 + id + 摘要）。无模型调用、无分词、字节可重建。
 
-**B 关键词倒排（第二步）**：在 A 之上建 token 倒排，排序用 BM25 或简单的词频。中文没有分词器，
-只能 CJK bigram + ASCII token；命中质量一般，但足以把「哪一条提到 X」缩到 5 条以内。
+**B 关键词倒排（已落地，不落盘）**：在 A 之上按查询现算 token 命中（中文没有分词器，只能 CJK
+bigram + ASCII token），标题命中权重 2、正文 1，同分保持文档顺序。在此规模（54 K 字符 / 239 条）
+下扫描比维护第二份工件更便宜，也不会出现两份工件不同步。
 
 **C 向量索引（不建议）**：需要 embedding 调用与一份外部模型依赖，破坏「无服务端、确定、无新依赖」
 三条约束；收益只在「同义改写也能命中」这种场景，代价是每条目都要过一遍模型。
@@ -75,7 +76,7 @@
 - **派生**：索引从受跟踪文档重建，绝不作为权威；删掉它只会让功能退化为现状。
 - **时机**：整理 pass 成功写之后重建一次；读路径只在索引 mtime 早于文档 mtime 时把索引标为
   stale 并当作不存在（不阻塞提示组装，不加锁）。
-- **预算**：注入行有硬上限（建议 ≤ 400 字符）；超限只印条目数与命令提示，不印条目本身。
+- **预算**：注入行有硬上限（200 字符；长格式实测 87，超限退短格式），只印条目数与命令提示，不印条目本身。
 - **身份**：条目 id 沿用正文 sha256 派生的三位 hex（Z8f），索引不引入第二套 id。
 - **语言**：索引与回执随会话语言，走既有的 `receiptLanguage` 入口。
 - **只对可解析的文档建目录**：目录从 `sectionsFromMarkdown` 的条目派生，解析失败时视为没有目录（退化为现状、
@@ -85,10 +86,10 @@
 ## 6 接口草案
 
 ```
-/memory find <关键词>        # 命中条目：段、id、80 字摘要；三种零（无索引 / 无命中 / 关键词为空）
+/memory find <关键词>        # 命中条目：段、id、标题；三种零（无目录 / 无命中 / 关键词为空）
 ```
 
-提示里的索引行（中文，超限时才出现）：
+提示里的索引行（中文，目录新鲜时出现；目录缺失或过期时整行消失）：
 
 ```
 ## Project Memory
@@ -103,9 +104,9 @@
 3. `/memory find` 只打印命中，还是允许它把命中条目原文一并带出（可能几千字符）？
 4. 索引重建失败时是否写 `errors.log`（建议写，且只写一行）。
 
-2026-11-29 的预检读数（`.agents/evidence/2026-11-29-retrieval-preflight/`）对四条的答复：只做 A（正文子串已能
-把命中缩到 3–38 条，B 补的是排序）；索引行预算 200（实测 87 字符，400 作硬上限）；`/memory find` 只打
-段 · id · 标题，原文交 `read`（5 条全文 0.6–1.8 KB）；重建失败写一行 `errors.log`。
+2026-11-29 的预检读数（`.agents/evidence/2026-11-29-retrieval-preflight/`）对四条的裁定：**A 与 B 同批**
+（B 只是排序：正文子串已能把命中缩到 3–38 条）；**索引行预算 200**（实测 87 字符）；**`/memory find` 只打
+段 · id · 标题**，原文交 `read`（5 条全文 0.6–1.8 KB）；**重建失败写一行 `errors.log`**。
 
 ## 8 验收
 
@@ -115,3 +116,32 @@
 - 变异：把「stale 视为不存在」删掉，必须有一条用例红；把索引行预算删掉，必须有另一条红。
 - 406-12 的真实文档作为端到端样本：建索引后提示里的索引行出现，且 `/memory find` 能命中
   「Pitfalls」里的一条。
+## 9 落地与偏差（2026-11-29）
+
+- 代码：`src/project-memory/retrieval.ts`（目录派生、序列化/解析、新鲜度、重建、注入行、CJK bigram +
+  ASCII 词元与排序）；接线在 `src/project-memory/start.ts`（注入行、`agent/created` 的 ensure、
+  `/memory find`、`prune --apply` 后重建）与 `src/project-memory/update.ts`（落地写之后按落地字节重建，
+  在写锁内）；回执在 `report.ts` 的 `memoryFindReply` / `memoryFindUsage`。
+- 索引文件：`.agents/memory/index.json`，`{version, entries:[{id, section, title, chars}]}`，无时间戳
+  （同一文档同一字节）；已加进 `MEMORY_GITIGNORE_LINES`（派生物，不提交）。
+- 注入行：**只要目录新鲜就出现**（原草案是「超限时才出现」）。理由：`Project` 与 `Index` 在任何容量下
+  都只以指针行出现，目录对它们同样有用；成本 87 字符，硬上限 200。目录缺失/过期/文档不可解析时整行
+  消失，提示与落地前逐字节一致。
+- 状态：`missing`（没有文档或没有目录）/ `stale`（目录 mtime 早于文档，或目录损坏）/ `unparseable`
+  （文档不在四段语法内——406-12 今天即此）/ `ok`。四种状态在回执里各有一句，`/memory find` 不把
+  「不可解析」报成「无命中」。
+- 验收（`test/retrieval-index.test.mjs`，11 例）：`the catalog derives one row per entry, keeping the
+  document's ids and section order`、`the same document serializes to the same bytes, and the stored
+  catalog parses back`、`a catalog older than the document is stale; a rebuild makes it fresh again`、
+  `a corrupt catalog is treated as stale rather than trusted`、`a document outside the four-section
+  grammar has no catalog at all`、`the injected line names the catalog, stays inside the budget, and
+  disappears without one`、`search ranks a title match above a body-only match and prints at most five
+  rows`、`a query is text, never a pattern, and an unmatched query is a measured zero`、`the three zero
+  states are different facts, in both languages`、`the real command registration reaches the catalog, and
+  resolves the language at the handler`、`a landed consolidation rebuilds the catalog from the bytes it
+  wrote`。
+- 变异（6 个；每个都先编译、进 `lib/`、打红具名用例，再从哈希校验的 `/tmp` 副本还原）：删 stale 判定、
+  删 80 字标题上限、删 5 行上限、把条目 id 清空、删注入行的新鲜门、把 pass 的重建去掉。
+- 残余：目录从 `MEMORY.md` 派生，而注入读 journal 折叠——journal 比渲染新的崩溃窗口里，注入行的条数
+  可能落后一次写入，直到下一次写或宿主启动；`/memory find` 与目录始终读同一份文档，所以该窗口只影响
+  提示行的计数。`CONTEXT.md` 不建目录（`## 历史轮次摘要` 这类段靠指针行读取），这是非目标。

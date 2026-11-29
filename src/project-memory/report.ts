@@ -23,6 +23,7 @@ import { entryTid } from "./retirement.js";
 import { retiresEntry } from "./entry-state.js";
 import { confirmExpiry } from "./expiry-source.js";
 import { sectionsFromMarkdown } from "./sections.js";
+import { type FindOutcome } from "./retrieval.js";
 
 export interface ConsolidateOptions {
 	force: boolean;
@@ -798,4 +799,69 @@ export function memoryAcceptReply(result: AcceptResult, tid: string, language: D
 		case "raced":
 			return { kind: "error", text: pick(language, `记忆核对：条目 ${tid} 在接受过程中被改动，因此什么都没写。再运行一次该命令。`, `Memory reconcile: entry ${tid} changed while it was being accepted, so nothing was written. Run the command again.`) };
 	}
+}
+
+/** The `/memory find` usage sentence, for a query that is only whitespace. */
+export function memoryFindUsage(language: DocumentLanguage = "en"): string {
+	return pick(
+		language,
+		"用法：/memory find <关键词>\n返回命中条目（段 · id · 标题），按标题与正文的匹配排序。",
+		"Usage: /memory find <keyword>\nPrints matching entries (section · id · title), ranked by title and body matches.",
+	);
+}
+
+/**
+ * The `/memory find <keyword>` reply.
+ *
+ * The first line carries the total, because the printed rows are capped at
+ * five rows: a reader who sees five lines must still learn that thirty more
+ * exist. The three zero states are different facts and get different sentences — no catalog, a
+ * catalog that predates the document, and a query with no hit — since the next move differs for
+ * each (run `/memory update`, run it again, or rephrase).
+ * @param outcome - the ranking, or why there is none.
+ * @param query - the user's raw query, echoed so a typo is visible.
+ * @param language - the receipt's resolved language.
+ * @returns the command result.
+ */
+export function memoryFindReply(outcome: FindOutcome, query: string, language: DocumentLanguage = "en"): { kind: "success" | "error"; text: string } {
+	if (outcome.state === "missing") {
+		return {
+			kind: "error",
+			text: pick(
+				language,
+				"记忆检索：目录尚未建立——先跑 /memory update（或重启宿主）再查。",
+				"Memory find: no catalog yet — run /memory update (or restart the host) first.",
+			),
+		};
+	}
+	if (outcome.state === "stale") {
+		return {
+			kind: "error",
+			text: pick(
+				language,
+				"记忆检索：目录已过期（MEMORY.md 比目录新，或目录损坏）——先跑 /memory update 重建。",
+				"Memory find: the catalog is stale (MEMORY.md is newer, or the catalog is corrupt) — run /memory update to rebuild it.",
+			),
+		};
+	}
+	if (outcome.state === "unparseable") {
+		return {
+			kind: "error",
+			text: pick(
+				language,
+				"记忆检索：MEMORY.md 不在四段语法内（存在非 `- ` 行），建不出目录；先把文档修成四段。",
+				"Memory find: MEMORY.md is not in the four-section grammar (it carries a non-`- ` line), so no catalog can describe it; repair the document first.",
+			),
+		};
+	}
+	if (outcome.total === 0) {
+		return { kind: "success", text: pick(language, `记忆检索：无命中「${query}」。`, `Memory find: no matches for "${query}".`) };
+	}
+	const head = pick(
+		language,
+		`记忆检索：${outcome.total} 条命中，显示前 ${outcome.hits.length} 条：`,
+		`Memory find: ${outcome.total} match(es); showing the first ${outcome.hits.length}:`,
+	);
+	const rows = outcome.hits.map((hit) => `- ${hit.section} · ${hit.id === "" ? "(no id)" : hit.id} · ${hit.title}`);
+	return { kind: "success", text: `${head}\n${rows.join("\n")}` };
 }

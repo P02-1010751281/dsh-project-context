@@ -1,0 +1,295 @@
+/**
+ * The retrieval layer: a derived entry catalog (option A) and the keyword ranking on top of it
+ * (option B).
+ *
+ * The catalog is a **derived** artifact — `.agents/memory/index.json` — rebuilt from `MEMORY.md`
+ * and never authoritative. Deleting it only degrades the prompt from "one line naming the catalog"
+ * back to today's behaviour, and `/memory find` then says the catalog is absent instead of failing
+ * the command. It carries no timestamps, so one document always serializes to the same bytes, and
+ * it is gitignored like the journal: two hosts learning the same entries must not conflict.
+ *
+ * The prompt side spends at most {@link RETRIEVAL_LINE_MAX_CHARS} characters, on one line that
+ * names the catalog. Entry bodies never enter the prompt through this module — the line is a
+ * pointer, and `read` remains how a body is fetched.
+ *
+ * Option B is the ranking `/memory find` applies. The query and each entry are tokenized the same
+ * way — ASCII words of two or more characters plus CJK bigrams, because dsh ships no tokenizer —
+ * and a term in the entry's title prefix scores higher than one in its body. The inverted map is
+ * built per query from the document rather than persisted: at this size (54 K characters, 239
+ * entries) a scan is cheaper than keeping a second artifact byte-consistent with the first.
+ *
+ * No model call, no lock, no host registration: every function here is deterministic over the
+ * document it is handed, so a test fake and the running host agree.
+ */
+
+import path from "node:path";
+import { type DocumentLanguage, pick } from "../shared/language.js";
+import { invalidateTextCache, memoryDir, memoryFile, readOptional, readTextCachedSync, writeAtomic } from "../shared/project-state.js";
+import { mtimeMs } from "./load.js";
+import { MEMORY_SECTIONS } from "./memory-schema.js";
+import { entryTid, stripEntryTid } from "./retirement.js";
+import { type MemorySections, sectionsFromMarkdown } from "./sections.js";
+
+/** The catalog file's schema version; a different version is "no catalog" rather than a guess. */
+export const RETRIEVAL_INDEX_VERSION = 1;
+
+/** The catalog lives beside the document it describes. */
+export const RETRIEVAL_INDEX_FILE = "index.json";
+
+/** The project-relative path the injected line names (the reader's `read` resolves it from any cwd). */
+export const RETRIEVAL_INDEX_PATH = ".agents/memory/index.json";
+
+/** One entry's title prefix, in code points. */
+export const RETRIEVAL_TITLE_CHARS = 80;
+
+/** How many hits `/memory find` prints; the total is always reported too. */
+export const RETRIEVAL_FIND_LIMIT = 5;
+
+/** The hard ceiling on the injected line; the long form is 90-something characters. */
+export const RETRIEVAL_LINE_MAX_CHARS = 200;
+
+/** One catalog row: the entry's identity, where it lives, and what it costs. */
+export type CatalogEntry = {
+	/** The trailing three-hex id the document carries; empty when the entry was never stamped. */
+	readonly id: string;
+	/** The `##` section heading, as the document spells it. */
+	readonly section: string;
+	/** The entry body's leading clause, at most {@link RETRIEVAL_TITLE_CHARS} code points. */
+	readonly title: string;
+	/** The body's length in code points, without the id marker. */
+	readonly chars: number;
+};
+
+/** The serialized catalog: version plus rows, in document order. */
+export type RetrievalCatalog = {
+	readonly version: number;
+	readonly entries: readonly CatalogEntry[];
+};
+
+/** Why a search could not run, or what it found. */
+export type FindOutcome =
+	| { readonly state: "missing" }
+	| { readonly state: "stale" }
+	| { readonly state: "unparseable" }
+	| { readonly state: "ok"; readonly total: number; readonly hits: readonly CatalogEntry[] };
+
+/** One searchable entry: the catalog row plus the body the ranking reads. */
+type SearchableEntry = CatalogEntry & { readonly body: string };
+
+/** A clause boundary inside a title: the first one wins, so a title is a clause and not a wall. */
+const CLAUSE_BOUNDARY = /[。．.；;：:！？!?\n]/;
+
+/** ASCII words worth indexing; one-character words are too common to rank anything. */
+const ASCII_WORD = /[a-z0-9_]{2,}/g;
+
+/** CJK runs, tokenized as bigrams (one-character runs stay whole). */
+const CJK_RUN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g;
+
+/** The catalog's path inside one project. */
+export function retrievalIndexFile(projectRoot: string): string {
+	return path.join(memoryDir(projectRoot), RETRIEVAL_INDEX_FILE);
+}
+
+/**
+ * The title prefix for one entry body: whitespace collapsed, cut at the first clause boundary
+ * inside the cap, else at the cap.
+ *
+ * A raw prefix would end mid-sentence for 88% of this repository's entries (measured 2026-11-29),
+ * and a receipt line made of half a sentence reads as a fact the entry does not state.
+ */
+export function retrievalTitle(body: string): string {
+	const flat = body.replace(/\s+/g, " ").trim();
+	const head = [...flat].slice(0, RETRIEVAL_TITLE_CHARS).join("");
+	const boundary = head.search(CLAUSE_BOUNDARY);
+	return boundary > 0 ? head.slice(0, boundary) : head;
+}
+
+/** Every non-empty entry of a parsed document, in document order. */
+function searchableEntries(sections: MemorySections): SearchableEntry[] {
+	const entries: SearchableEntry[] = [];
+	for (const spec of MEMORY_SECTIONS) {
+		const key = spec.heading.toLowerCase() as keyof MemorySections;
+		for (const entry of sections[key]) {
+			const body = stripEntryTid(entry).trim();
+			// An entry with no body has no identity and nothing to rank; the renderer drops it too.
+			if (body === "") continue;
+			entries.push({
+				id: entryTid(entry) ?? "",
+				section: spec.heading,
+				title: retrievalTitle(body),
+				chars: [...body].length,
+				body,
+			});
+		}
+	}
+	return entries;
+}
+
+/**
+ * Derive the catalog from one document, or `undefined` when the document is not this extension's
+ * four-section bullet shape.
+ *
+ * The parser is the single owner of the document grammar, so a document the write path would refuse
+ * cannot acquire a catalog that describes it.
+ */
+export function catalogFromDocument(text: string): RetrievalCatalog | undefined {
+	const sections = sectionsFromMarkdown(text);
+	if (sections === undefined) return undefined;
+	return {
+		version: RETRIEVAL_INDEX_VERSION,
+		entries: searchableEntries(sections).map(({ id, section, title, chars }) => ({ id, section, title, chars })),
+	};
+}
+
+/** Serialize a catalog deterministically: fixed key order, document order, one trailing newline. */
+export function serializeCatalog(catalog: RetrievalCatalog): string {
+	return `${JSON.stringify({ version: catalog.version, entries: catalog.entries })}\n`;
+}
+
+/** Parse a stored catalog, or `undefined` for anything that is not exactly this schema. */
+export function parseCatalog(text: string): RetrievalCatalog | undefined {
+	let value: unknown;
+	try {
+		value = JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+	if (typeof value !== "object" || value === null) return undefined;
+	const { version, entries } = value as { version?: unknown; entries?: unknown };
+	if (version !== RETRIEVAL_INDEX_VERSION || !Array.isArray(entries)) return undefined;
+	const rows: CatalogEntry[] = [];
+	for (const raw of entries) {
+		if (typeof raw !== "object" || raw === null) return undefined;
+		const { id, section, title, chars } = raw as Record<string, unknown>;
+		if (typeof id !== "string" || typeof section !== "string" || typeof title !== "string" || typeof chars !== "number") return undefined;
+		rows.push({ id, section, title, chars });
+	}
+	return { version: RETRIEVAL_INDEX_VERSION, entries: rows };
+}
+
+/**
+ * Whether the catalog on disk describes the document on disk.
+ *
+ * "Stale" folds in "corrupt": both mean the artifact must be rebuilt before it may be trusted, and
+ * neither may fail prompt assembly or the command. A document older than its catalog is fresh —
+ * only a document *newer* than the catalog proves the artifact predates the bytes.
+ */
+export function catalogStateSync(projectRoot: string): "ok" | "missing" | "stale" | "unparseable" {
+	const documentMtime = mtimeMs(memoryFile(projectRoot));
+	if (documentMtime === 0) return "missing";
+	const indexMtime = mtimeMs(retrievalIndexFile(projectRoot));
+	if (indexMtime === 0) return "missing";
+	if (indexMtime < documentMtime) return "stale";
+	if (parseCatalog(readTextCachedSync(retrievalIndexFile(projectRoot))) === undefined) return "stale";
+	if (sectionsFromMarkdown(readTextCachedSync(memoryFile(projectRoot))) === undefined) return "unparseable";
+	return "ok";
+}
+
+/** The fresh catalog, or `undefined` when there is none, it is stale, or the document is opaque. */
+export function freshCatalogSync(projectRoot: string): RetrievalCatalog | undefined {
+	if (catalogStateSync(projectRoot) !== "ok") return undefined;
+	return parseCatalog(readTextCachedSync(retrievalIndexFile(projectRoot)));
+}
+
+/**
+ * Rebuild the catalog from `MEMORY.md`.
+ *
+ * Best-effort by contract: the caller decides whether a failure is worth a log line (the pass does;
+ * prompt assembly must never throw). Returns `false` when the document is absent or not in this
+ * extension's shape — writing a catalog for a document that cannot be described would be a second
+ * truth.
+ * @param projectRoot - the project root.
+ * @returns whether a catalog was written.
+ */
+export async function rebuildCatalog(projectRoot: string): Promise<boolean> {
+	const document = await readOptional(memoryFile(projectRoot));
+	const catalog = catalogFromDocument(document);
+	if (catalog === undefined) return false;
+	const file = retrievalIndexFile(projectRoot);
+	await writeAtomic(file, serializeCatalog(catalog));
+	invalidateTextCache(file);
+	return true;
+}
+
+/** Rebuild only when the stored catalog does not describe the document; `true` when it was rebuilt. */
+export async function ensureCatalog(projectRoot: string): Promise<boolean> {
+	if (catalogStateSync(projectRoot) === "ok") return false;
+	return rebuildCatalog(projectRoot);
+}
+
+/**
+ * The one injected line, or `""` when there is no fresh catalog.
+ *
+ * It names the artifact and the command that searches it, and nothing else: entry bodies stay out of
+ * the prompt, and the line is dropped entirely when the catalog cannot be trusted, so a broken
+ * artifact degrades to today's prompt instead of describing a document that is no longer there.
+ * @param projectRoot - the project root.
+ * @param language - the document's own language, so the line reads like its neighbours.
+ * @returns the line, at most {@link RETRIEVAL_LINE_MAX_CHARS} characters.
+ */
+export function retrievalLineSync(projectRoot: string, language: DocumentLanguage): string {
+	const catalog = freshCatalogSync(projectRoot);
+	if (catalog === undefined) return "";
+	const count = catalog.entries.length;
+	const long = pick(
+		language,
+		`目录：\`${RETRIEVAL_INDEX_PATH}\`（${count} 条，\`/memory find <关键词>\` 可查）。`,
+		`Catalog: \`${RETRIEVAL_INDEX_PATH}\` (${count} entries; search with \`/memory find <keyword>\`).`,
+	);
+	if ([...long].length <= RETRIEVAL_LINE_MAX_CHARS) return long;
+	const short = pick(language, `目录：\`${RETRIEVAL_INDEX_PATH}\`（${count} 条）。`, `Catalog: \`${RETRIEVAL_INDEX_PATH}\` (${count} entries).`);
+	return short;
+}
+
+/**
+ * Tokenize text for the ranking: ASCII words of two or more characters, plus CJK bigrams (a
+ * one-character run stays whole). Lowercased and deduplicated so a repeated word cannot outrank a
+ * distinct one.
+ * @param text - any text; the title and the body are tokenized by the same rule.
+ * @returns the distinct tokens, in first-seen order.
+ */
+export function retrievalTokens(text: string): string[] {
+	const lower = text.toLowerCase();
+	const tokens = new Set<string>();
+	for (const word of lower.match(ASCII_WORD) ?? []) tokens.add(word);
+	for (const run of lower.match(CJK_RUN) ?? []) {
+		const characters = [...run];
+		if (characters.length === 1) tokens.add(characters[0]);
+		else for (let index = 0; index < characters.length - 1; index += 1) tokens.add(characters[index] + characters[index + 1]);
+	}
+	return [...tokens];
+}
+
+/**
+ * Search the document for a query.
+ *
+ * A term in the entry's title prefix scores 2, one only in the body scores 1, and the sum ranks the
+ * entries; ties keep document order, so the same document and query always print the same lines.
+ * @param projectRoot - the project root.
+ * @param query - the user's raw query; tokenized, never interpreted as a pattern.
+ * @returns the ranking, or why there is none.
+ */
+export async function searchMemory(projectRoot: string, query: string): Promise<FindOutcome> {
+	const state = catalogStateSync(projectRoot);
+	if (state !== "ok") return { state };
+	const sections = sectionsFromMarkdown(await readOptional(memoryFile(projectRoot)));
+	if (sections === undefined) return { state: "unparseable" };
+	const wanted = retrievalTokens(query);
+	const ranked: (SearchableEntry & { readonly score: number; readonly order: number })[] = [];
+	for (const entry of searchableEntries(sections)) {
+		const title = new Set(retrievalTokens(entry.title));
+		const body = new Set(retrievalTokens(entry.body));
+		let score = 0;
+		for (const token of wanted) {
+			if (title.has(token)) score += 2;
+			else if (body.has(token)) score += 1;
+		}
+		if (score > 0) ranked.push({ ...entry, score, order: ranked.length });
+	}
+	ranked.sort((left, right) => right.score - left.score || left.order - right.order);
+	return {
+		state: "ok",
+		total: ranked.length,
+		hits: ranked.slice(0, RETRIEVAL_FIND_LIMIT).map(({ id, section, title, chars }) => ({ id, section, title, chars })),
+	};
+}

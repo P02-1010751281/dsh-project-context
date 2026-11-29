@@ -10,6 +10,29 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**记忆检索（条目目录 + `/memory find`）**
+
+- 新增 `src/project-memory/retrieval.ts`：派生条目目录从 `MEMORY.md` 的四个 `##` 段解析条目（id 沿用 Z8f 的
+  三位 hex），写出 `.agents/memory/index.json`（`{version, entries:[{id, section, title, chars}]}`，无时间戳、
+  同一文档同一字节），并给注入侧一行「目录 N 条」。目录缺失、过期（mtime 早于文档）、损坏或文档不在四段语法内
+  时整行消失，提示回到落地前的字节。
+- `/memory find <关键词>`：ASCII 词 + CJK bigram 现算命中，标题权重 2、正文 1，同分保持文档顺序；首行报未
+  截断的总数，最多打印 5 行；四种状态（`missing` / `stale` / `unparseable` / `ok`）各一句，中英双断言。
+- 重建点：整理 pass 落地写之后（写锁内）、`/memory prune --apply`、`agent/created` 的 ensure；重建失败只写一行
+  `errors.log`，不让命令或提示组装失败。
+- 新增 `test/retrieval-index.test.mjs`（11 例）：`the catalog derives one row per entry, keeping the
+  document's ids and section order`、`the same document serializes to the same bytes, and the stored
+  catalog parses back`、`a catalog older than the document is stale; a rebuild makes it fresh again`、
+  `a corrupt catalog is treated as stale rather than trusted`、`a document outside the four-section
+  grammar has no catalog at all`、`the injected line names the catalog, stays inside the budget, and
+  disappears without one`、`search ranks a title match above a body-only match and prints at most five
+  rows`、`a query is text, never a pattern, and an unmatched query is a measured zero`、`the three zero
+  states are different facts, in both languages`、`the real command registration reaches the catalog, and
+  resolves the language at the handler`、`a landed consolidation rebuilds the catalog from the bytes it
+  wrote`。
+- 变异（6 个）：删 stale 判定、删 80 字标题上限、删 5 行上限、清空条目 id、删注入行的新鲜门、去掉 pass 的
+  重建——每个都先编译、进 `lib/`、打红上面的具名用例，再从哈希校验的副本还原。
+
 **宿主契约（服务视图进契约、事件时序写进契约）**
 
 - `HostServices` 进 `src/host/contract.ts`：一个视图一个方法（profile 没有该服务时为

@@ -14,6 +14,7 @@ import { type StalenessFacts } from "./staleness.js";
 import { type DocumentLanguage } from "../shared/language.js";
 import { type PruneOutcome } from "./prune.js";
 import { loadMemory } from "./memory-store.js";
+import { type FindOutcome } from "./retrieval.js";
 export interface ConsolidateOptions {
     force: boolean;
     silent: boolean;
@@ -281,6 +282,25 @@ export declare function memoryReconcileReply(states: MemoryStates, context: {
  * @returns the command result.
  */
 export declare function memoryAcceptReply(result: AcceptResult, tid: string, language?: DocumentLanguage): {
+    kind: "success" | "error";
+    text: string;
+};
+/** The `/memory find` usage sentence, for a query that is only whitespace. */
+export declare function memoryFindUsage(language?: DocumentLanguage): string;
+/**
+ * The `/memory find <keyword>` reply.
+ *
+ * The first line carries the total, because the printed rows are capped at
+ * five rows: a reader who sees five lines must still learn that thirty more
+ * exist. The three zero states are different facts and get different sentences — no catalog, a
+ * catalog that predates the document, and a query with no hit — since the next move differs for
+ * each (run `/memory update`, run it again, or rephrase).
+ * @param outcome - the ranking, or why there is none.
+ * @param query - the user's raw query, echoed so a typo is visible.
+ * @param language - the receipt's resolved language.
+ * @returns the command result.
+ */
+export declare function memoryFindReply(outcome: FindOutcome, query: string, language?: DocumentLanguage): {
     kind: "success" | "error";
     text: string;
 };

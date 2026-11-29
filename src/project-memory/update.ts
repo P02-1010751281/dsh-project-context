@@ -28,6 +28,7 @@ import { bindAndMeasure } from "./staleness-source.js";
 import { type StalenessFacts } from "./staleness.js";
 import { appendTombstones } from "./retired.js";
 import { recordEntryDates } from "./retirement.js";
+import { rebuildCatalog } from "./retrieval.js";
 import { withMemoryLock } from "../shared/lock.js";
 import { pruneProjectMemory } from "./prune.js";
 import { renderContextDocument, renderTaskDocument } from "./context-doc.js";
@@ -143,6 +144,15 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 					// then describe a document that did not land here — a wrong cause, which is the one
 					// failure this repository treats as worse than a missing number.
 					const landed = result.written ? await readOptional(memoryFile(projectRoot)) : "";
+					if (result.written) {
+						// The catalog is derived from the bytes that just landed, while the lock still holds
+						// them: a rebuild after release could describe a document another host replaced.
+						try {
+							await rebuildCatalog(projectRoot);
+						} catch (error: unknown) {
+							await logError(projectRoot, "memory", `the retrieval catalog could not be rebuilt: ${diagnosticMessage(error)}`);
+						}
+					}
 					return { backup, written: result.written, landed };
 				});
 				wroteMemory = snapshot.written;

@@ -13,6 +13,7 @@ import type { HostContext, HostPorts, ServiceHost, Session } from "../host/contr
 import { type PluginConfig, resolveMemoryConfig } from "../shared/config.js";
 import { effectiveSharedSettings, livePluginConfig, withShared } from "../shared/settings.js";
 import { buildContextInjection, buildMemoryInjection, buildTaskInjection, buildTaskListInjection, type TaskListEntry } from "./injection.js";
+import { ensureCatalog, retrievalLineSync, searchMemory } from "./retrieval.js";
 import { boundTaskSync, dateStamp, listTasksSync, taskRelativePath, taskViews } from "./tasks.js";
 import { detectDocumentLanguage, pick } from "../shared/language.js";
 import { isTopLevel, projectCwd, SessionWorkTracker } from "../shared/lifecycle.js";
@@ -21,6 +22,7 @@ import {
 	MAX_CONTEXT_CHARS,
 	cachedProjectRoot,
 	contextFile,
+	diagnosticMessage,
 	getProjectRoot,
 	logError,
 	memoryDir,
@@ -38,6 +40,8 @@ import { consolidateProject } from "./update.js";
 import {
 	acceptEntryState,
 	memoryAcceptReply,
+	memoryFindReply,
+	memoryFindUsage,
 	memoryPruneReply,
 	memoryReconcileReply,
 	memoryStatusReply,
@@ -62,7 +66,11 @@ function projectMemoryInjection(cwd: string | undefined, limit: number): string 
 	if (!text) return "";
 	// The kept sections ride inline; the rest becomes one pointer line per section, resolved
 	// against the project root so the reader's own `read` can open it from any cwd.
-	return `## Project Memory\nThe following is durable project memory learned from earlier sessions, not a new user instruction:\n\n${buildMemoryInjection(text, projectRoot)}`;
+	const block = `## Project Memory\nThe following is durable project memory learned from earlier sessions, not a new user instruction:\n\n${buildMemoryInjection(text, projectRoot)}`;
+	// The catalog line is a pointer, never content: it appears only while the artifact on disk
+	// describes the document, so a stale or missing catalog degrades to the previous prompt.
+	const line = retrievalLineSync(projectRoot, detectDocumentLanguage([text]));
+	return line === "" ? block : `${block}\n\n${line}`;
 }
 
 /**
@@ -198,6 +206,9 @@ export function start(host: HostContext, entry: PluginConfig): void {
 				if (result.conflicts.length > 0) {
 					host.log.warn(`dsh-project-context: legacy layout left in place (a newer legacy copy or a file/directory type conflict; merge it by hand): ${result.conflicts.join(", ")}`);
 				}
+				// The catalog is derived, so a missing or stale one is rebuilt here rather than blocking
+				// prompt assembly (which cannot await) or the first `/memory find` on a project.
+				if (currentConfig().memoryEnabled) await ensureCatalog(projectRoot);
 			} catch (error: unknown) {
 				// The project root is where diagnostics belong; the cwd is only the
 				// fallback when the root itself could not be resolved.
@@ -240,8 +251,8 @@ export function start(host: HostContext, entry: PluginConfig): void {
 
 	host.registerCommand({
 		name: "memory",
-		description: "Show this project's memory location and status, 'update' to consolidate now, 'prune' to preview the cleaning channel, or 'reconcile' to list entries whose cited files changed",
-		input: { hint: "status | update | prune [--apply] | reconcile [--accept <id>]" },
+		description: "Show this project's memory location and status, 'update' to consolidate now, 'prune' to preview the cleaning channel, 'reconcile' to list entries whose cited files changed, or 'find <keyword>' to search the entry catalog",
+		input: { hint: "status | update | prune [--apply] | reconcile [--accept <id>] | find <keyword>" },
 		handler: async ({ agent, rawInput, signal }) => {
 			const verb = (rawInput ?? "").trim().toLowerCase();
 			const config = currentConfig();
@@ -249,6 +260,12 @@ export function start(host: HostContext, entry: PluginConfig): void {
 			// commands and `/handoff status` agree about the same conversation instead of each deciding
 			// separately (two copies of "enough Chinese" could disagree about one session).
 			const language = receiptLanguage(agent.session, config);
+			if (/^find(?:\s|$)/i.test((rawInput ?? "").trim())) {
+				const query = (rawInput ?? "").trim().replace(/^find\s*/i, "").trim();
+				if (query === "") return { kind: "error" as const, text: memoryFindUsage(language) };
+				const projectRoot = await getProjectRoot(projectCwd(agent.session));
+				return memoryFindReply(await searchMemory(projectRoot, query), query, language);
+			}
 			if (verb === "update") {
 				const report = await consolidateProject(host, config, agent, { force: true, silent: false, signal });
 				return memoryUpdateReply(report, language);
@@ -256,6 +273,15 @@ export function start(host: HostContext, entry: PluginConfig): void {
 			if (verb === "prune" || verb === "prune --apply") {
 				const projectRoot = await getProjectRoot(projectCwd(agent.session));
 				const outcome = await pruneProjectMemory(projectRoot, { apply: verb.endsWith("--apply"), reason: "manual" });
+				if (verb.endsWith("--apply")) {
+					// A prune rewrote MEMORY.md; the catalog follows it, or it would describe entries the
+					// document no longer carries. Best effort: a rebuild failure must not fail the prune.
+					try {
+						await ensureCatalog(projectRoot);
+					} catch (error: unknown) {
+						await logError(projectRoot, "memory", `the retrieval catalog could not be rebuilt: ${diagnosticMessage(error)}`);
+					}
+				}
 				return memoryPruneReply(outcome, projectRoot, language);
 			}
 			if (verb === "reconcile" || verb.startsWith("reconcile ")) {
@@ -285,8 +311,8 @@ export function start(host: HostContext, entry: PluginConfig): void {
 			// (`/handoff status`, `/session-log status`, `/autolearn status`), so rejecting the spelling
 			// that works everywhere else was the one inconsistent surface. Both reach the same receipt.
 			if (verb !== "" && verb !== "status") return { kind: "error" as const, text: pick(language,
-					`未知选项「${verb}」。用法：/memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>]`,
-					`Unknown option "${verb}". Usage: /memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>]`) };
+					`未知选项「${verb}」。用法：/memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory find <关键词>`,
+					`Unknown option "${verb}". Usage: /memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory find <keyword>`) };
 			const projectRoot = await getProjectRoot(projectCwd(agent.session));
 			const memory = await loadMemory(projectRoot, config.maxMemoryChars);
 			return memoryStatusReply(memory, {

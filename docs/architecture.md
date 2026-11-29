@@ -8,7 +8,7 @@
 
 ```
 src/project-context/   ① 归档：turn/end 追加、idle/disposed 落盘、/context、/session-log
-src/project-memory/    ② 整理：整理 pass、/memory、/memory update、todo 机械行、退休与侧车
+src/project-memory/    ② 整理：整理 pass、/memory、/memory update、检索目录与 `/memory find`、todo 机械行、退休与侧车
 src/project-autolearn/ ③ 沉淀：低频 pass、/autolearn、候选与受管技能
 src/project-handoff/   ④ 交接：turn/end 评估、/handoff、种子与子会话
 src/host/              宿主适配层：contract.ts（公开面，不命名宿主包）+ dsh/（类型、服务、日志、模型、生命周期视图）
@@ -94,6 +94,7 @@ docs/                  机制文档、规格与索引（docs/README.md）
   CONTEXT.md                  工作态：摘要 / 关键点 / Open tasks
   tasks/<slug>.md             绑定任务的上下文文档
   entries.json                侧车：条目 id → 日期 / 确认
+  index.json                  派生条目目录（`/memory find` 与注入行；可删可重建，被 .gitignore 忽略）
   HANDOFF.md                  最近一次交接的种子记录（含种子 id）
   autolearn-state.json        沉淀闸门（本地件，被 .gitignore 忽略）
   skill-candidates/<name>.md  候选
@@ -108,6 +109,7 @@ docs/                  机制文档、规格与索引（docs/README.md）
 
 - 权威：journal 是记忆唯一的权威，`MEMORY.md` 是派生（`src/project-memory/load.ts:151`；损坏行跳过并计数，整份不可读时 fail closed）。
 - 归档权威：`session.jsonl`；`INDEX.md` 由 `reconcileSessionIndexOnce`（`src/project-context/session-index.ts:495`）按目录重建，无行数截断。
+- 派生目录：`index.json` 从 `MEMORY.md` 重建（整理 pass 落地写之后、`/memory prune --apply`、`agent/created` 的 ensure）；目录 mtime 早于文档或目录损坏时视为不存在，注入行与 `/memory find` 一起退化为「无目录」，不阻塞提示组装。
 - 忽略规则在 `src/shared/gitignore.ts:25`。
 
 ## 9 外部服务
@@ -128,7 +130,7 @@ docs/                  机制文档、规格与索引（docs/README.md）
    （判定 `src/project-memory/consolidate.ts:482` 的 `memoryLossyRefused`，回执行 `memoryUpdateReply`（`src/project-memory/report.ts:309`））。
 7. 回填闸：tier C 与退休之后补回措辞级丢失（`src/project-memory/lost-entry-repair.ts:119`），`no-room` 时不写。
 8. 渲染：`renderMemoryDocument` 只在到 cap 时丢整条目（`src/project-memory/sections.ts:173`）。
-9. 落盘：`withMemoryLock`（`src/shared/lock.ts:213`）→ `backupMemoryBeforeWrite`（`src/project-memory/backup.ts:33`）→ `recordMemoryDocument`（`src/project-memory/record.ts:97`，基线变了就拒绝 `src/project-memory/record.ts:116`）→ `writeAtomic`（`src/shared/files.ts:68`）→ 上下文文档（`contextPath`，`src/project-memory/update.ts:282`）。
+9. 落盘：`withMemoryLock`（`src/shared/lock.ts:213`）→ `backupMemoryBeforeWrite`（`src/project-memory/backup.ts:33`）→ `recordMemoryDocument`（`src/project-memory/record.ts:97`，基线变了就拒绝 `src/project-memory/record.ts:116`）→ `writeAtomic`（`src/shared/files.ts:68`）→ 锁内重建检索目录（`rebuildCatalog`，`src/project-memory/retrieval.ts`）→ 上下文文档（`contextPath`，`src/project-memory/update.ts:282`）。
 10. 回执只报真正落地部分；每次拒绝或裁剪另写一行到 `errors.log`。
 - 失败分支：tier C 拒绝（零写入）、输出上限拒绝（`cut off by the model output limit`）、基线变化拒绝、回填 `no-room`、输出预算装不下两份文档（`fit-capped-refused`）。
 
