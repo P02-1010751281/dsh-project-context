@@ -1,0 +1,234 @@
+916	dsh-project-context 四个插件的分工
+a43	cordis.patch.yml 插件入口映射
+7f4	各 profile 的安装方式与更新生效条件
+0d6	仓库改名后旧 pin URL 是否要换
+509	pnpm test 与裸跑测试的幽灵用例
+e76	当前版本、发布标签与变更日志在哪查
+7aa	如何判断发版跨度与迁移成本
+130	哪些记忆、技能和构建产物要进 Git
+742	并发会话如何只提交自己的文件
+5e5	第三方技能库归属与 skillFolderHash
+f2d	dsh 升级的 peer 与 API 兼容探针
+a16	开发依赖为何钉在 peer 下限
+efb	project-memory 整理与回执代码在哪
+623	v0.5.0 批次 Z、AC 与 pin 复用
+e31	引用文件变更如何触发 stale 标记
+054	批次 AA 状态核与残余落地记录
+605	406-12 插件升级、记忆瘦身与回滚点
+0aa	同类记忆系统调研与源绑定想法出处
+28a	技能过期与 confirmed 换机边界
+5d1	四张设置卡的键归属与错卡报错
+8a8	免登录核对浏览器收到的插件 bundle
+afc	治理文档分工与源码冲突时以谁为准
+6d8	docs:check 检查范围与语义盲区
+587	治理文档对抗审查原文与缺失段落
+b45	现行文档对源码审计的勘误记录
+05e	HostServices 核心与宿主依赖边界
+487	boundary:check 八条规则的范围
+7a3	宿主品牌类型转换的正负编译夹具
+453	宿主边界 2a–2d 迁移结果
+3e5	onDispose 与持久写入跟踪的区别
+a44	记忆提示注入哪些段、哪些只给指针
+c48	会话日志占磁盘，哪些读取才花 token
+29f	/memory status 与命令别名规则
+064	发版时如何归档未发布日志而不重切标签
+81a	四段记忆预算如何影响每轮注入成本
+2a2	记忆段落如何借用其他段的空余预算
+151	为什么不能只保留记忆条目的首句
+036	sectionsFromMarkdown 接受的格式
+c8d	空标题骨架不能覆盖已有记忆
+146	工具调用缺终止事件或 max-tokens 时重试
+3a3	maxMemoryChars 默认值与裁剪回退
+bac	maxOutputTokens 如何影响整理输入
+9f2	SCNet 辅助调用为何不能关闭推理
+77b	turnOpenNow 如何排除继承的回合
+d77	隐藏字符数与 clipped 状态的区别
+d67	lossy-refused 重试与拒写条件
+40c	Tier C 重试失败、取消与缓存判定
+fdd	推理重试余量与未落地的通知
+7f8	opencode 的 MissingSessionID
+3cb	读时同尺寸替换检测与拒绝后不发布
+097	交接横幅如何区分尾部保留、裁剪与缺失
+63c	decideAutoHandoff 的宿主输入边界
+da6	低于阈值为何仍计算 handoffSplit
+c81	isTopLevel 如何排除子代理会话
+d7c	SessionHeader.origin 的唯一写入者
+3c0	followup 播种且不计作真人发言
+58f	handoff-seed 哈希能证明什么
+29a	tools/pre-execute 如何拒绝工具调用
+603	交接重构风险：勿拆 performHandoff
+ed4	resolveThreshold 的质量与容量公式
+145	交接质量膝点为何在 157K 附近饱和
+d38	measuredContext 的开销测量来源
+13f	contextBreakdown 按字符除四估算
+b43	近期尾部预算何时触发 quality-knee
+11a	两个 profile 共用记忆时哪个上限先裁
+c95	/handoff threshold 的三种写法
+13b	自动质量上限不能静默覆盖显式设置
+da9	fixedFloorAdvice 如何给出可用比例
+9f6	qualityLimit 的上游可用输入从哪来
+e08	Codex 自动压缩阈值与窗口上限公式
+2d3	不同失败都返回 undefined 导致误归因
+439	代码基线、功能基线与上游源码取证
+4d6	哪些内容不进记忆，未完成工作放哪里
+c70	用户会话只读调查与临时探针隔离
+72d	宿主重启与 /memory update 由谁执行
+73b	用驻留模块源码验证实际加载版本
+2fe	profile 换包用哪个 pnpm、如何卸干净
+6fc	profile pin 的 tag 与 SHA 等效核验
+f80	评审发现先复现，变异还原后重建
+970	队友未结束时交接为何会丢工作
+29d	subagent 启动后为何不能发消息或中断
+5d2	共享 lib 构建产物为何只允许一个写手
+cde	提示注入何时刷新，切目录为何不换记忆
+6df	旧会话迁移漏索引与会话树重建
+41f	主目录会话为何混用同一份 Open tasks
+ef4	errors.log 为空不代表交接顺畅
+82a	dsh 同名技能的加载优先级
+5a0	运行时技能正文校验与 todo 空值语义
+ade	运行时技能注册、命名空间与持久化
+268	任务绑定如何跨归档与交接保留
+fea	todos 如何同步到 Open tasks
+4d2	entries.json 日期为何不能判断条目新旧
+606	四位条目 ID 迁三位如何保留身份与日期
+caf	记忆系统的写入纪律与检索缺口
+85b	dsh 原生压缩的自动与手动触发条件
+6ad	GenericCommandCard 首行折叠规则
+767	subagent-codex 的模型 pin 在哪改
+392	async_compaction 必须是布尔值
+c40	Missing literals 为何只报告不拒写
+9ed	AOCI 借鉴了什么，为何不作运行时依赖
+373	entryStateOf 如何统一裁定七种状态
+427	retiresEntry 退役与确认的分工
+4fb	任务归档与版本发布如何触发条目过期
+681	记忆达到 85% 后何时允许改写正文
+774	会话日志七态为何只派生不写回
+544	技能回执分母为何包含手写技能
+006	anchorCandidates 的跨插件共享位置
+58a	bindableAnchors 跳过哪些路径
+4f7	sessionSettledDays 与技能过期移出
+780	新增设置键要同步哪些卡片与测试
+b53	上游设置表单与紧凑卡片的行高差异
+bb3	丢失条目回填的字面量判据与例外
+087	治理规则的可运行判据与术语豁免
+679	docs(rules) 独立提交允许哪些路径
+52e	跨插件 import 白名单如何逐项核验
+9fc	宿主与客户端实际有哪些运行时值依赖
+a00	哪些路径会自动改写受跟踪文件
+a22	900 行上限只管哪些源文件
+f84	命令处理器用 receiptLanguage 选语言
+27e	中英文回执的括号与引号
+556	回执行内状态和拒因如何翻译
+240	回执 i18n 对应哪次提交
+f96	状态枚举与回执中文对照表
+750	存档与归档、已漂移与锚点漂移
+39f	回执本地化要一次做全
+6d1	SettingsPort 现读与三级回退
+547	compactNow 挂载与 busy 避让
+241	四张设置卡的键归属与 volatile
+06e	HostPorts 与 HostContext 分工
+389	rebuildCatalog 为何在写锁内运行
+b78	defineTool 注册与宿主工具端口
+34e	retrievalTitle 如何处理点号与冒号
+51c	记忆写入的五个丢失点与模型漏条
+e7f	记忆撞上限：段落预算还是模型截断
+273	记忆超读上限后为何无法自动压缩
+825	字面量消失是否真的丢了事实
+fb6	哪些计数和预算必须按现配置重测
+57f	历史截断标记与本次读裁剪
+98f	tsc 编译后如何定位模板变异
+7f7	会话日志命中技能名不等于调用
+6a5	同形包名如何按字节辨别
+eaf	按行首时间戳过滤多行堆栈
+1cd	重启时如何辨认旧实例与路由报错
+ed9	模型调用 502 后怎么查记忆有没有丢
+5a1	交接状态数字属于哪个工作区和会话
+628	dsh 与 pi 的截断原因：max-tokens
+43d	交接摘要器退役后还需要模型吗
+666	子代理 activity 是驻留还是在工作
+dd3	自动交接为什么过了阈值还不触发
+45d	桌面重启验收失败该查哪个宿主
+485	记忆 mtime 变新但工作树干净
+6bd	卡片保存为何覆盖手改的配置
+060	卡片真渲染测试需要补哪些依赖
+fe0	本会话费用为何显示两行
+26b	用负控制验证探针真的会失败
+c3a	长行替换后为何留下重复尾巴
+228	如何按链接目标核对会话索引
+efa	配置键改名后如何迁移两个 profile
+6f0	手改记忆后的逐条裁剪与字节往返检查
+d65	能否追溯被拒记忆请求的输入版本
+e71	探针 --expect 要填模块名后缀
+f1a	inspect_skill 未读正文为何被拒
+0f3	dsh 升级指南与废弃键的实际行为
+991	段落占用探针应匹配不带井号的标题
+921	测试全绿为何仍漏掉活配置分支
+6cf	如何证明插件辅助调用真的发出
+ecd	删除计数前用 stripEntryTid 去章
+9fd	Project 和 Index 也会被退役吗
+bb6	如何给记忆腾空间而不丢唯一字面量
+88d	合并记忆条目如何避免新增悬空引用
+b4f	厂商文档抓取失败时如何留证
+187	workspace-write 无沙箱后端
+faf	源码已更新但宿主仍跑旧 pin
+1f5	逐行抽取反引号避免误报丢失
+78b	renderMemoryDocument 的数字上限参数
+8cb	record_memory 畸形回复的无工具重试
+cf3	六篇日志的字面量丢失统计口径
+d42	INDEX 对账能否识别 stranded 行
+0a7	changed under read 是否说明并发写
+1a8	entryTid 测试夹具要用十六进制
+63a	什么才算有效变异和具名回归用例
+0a6	模块搬家后测试仍导入旧路径
+53a	用注入时钟和固定 mtime 测 stale
+08f	SegmentedTabs 为何不接受 size
+89a	手工恢复记忆后为何报 regression
+242	没有 openssl 怎么算 tgz 完整性
+22e	406-12 哈希校验退出码与 fish 陷阱
+924	9230 Inspector 归属与设置读取
+a74	git+ssh 失败时如何核实远端提交
+f1c	浏览器是否拿到新版客户端 bundle
+2df	文档符号锚点应指向定义行
+31c	交接模型、子会话留档与索引上限勘误
+cfd	如何用 numstat 看提交净增长
+321	如何核实索引自动改写的全部入口
+86c	CHANGELOG 如何对应真实用例名
+4db	链接检查如何排除代码示例假死链
+dfe	projectionsOf 同名包装自递归
+408	宿主兼容探针误用仓库依赖
+f37	desktop 独占时如何检查插件装载
+8cc	命令路由测试漏扫 host.registerCommand
+5c8	宿主迁移后假 ctx 与假会话要补什么
+564	contextBreakdown 投影键的类型扩充
+44e	回执首行变更要同步哪些断言和夹具
+132	documentHeadings 如何跳过围栏内标题
+37d	测试包装器插断 import 或自递归
+bd7	发布时如何无损搬移未发布日志
+39b	archiveEnabled 关闭后仍写什么
+b37	RPC 参数形状为何要查运行中方法
+cf6	审计子代理的无法核实项如何复验
+d7f	只改 .agents 是否需要抬 pin
+ea7	subagent-claude-code 链接失效
+07d	模型如何从注入提示查记忆索引
+eea	文档总索引、版本行与发布日志在哪
+c0a	跨宿主接口登记与剩余 SH-2、SH-3
+5ac	四个插件与宿主适配层的源码分工
+805	辅助模型调用入口与 track 边界
+6d6	记忆离线探针与测量记录在哪
+a4e	检索目录能否替代内联 Pitfalls
+42f	检索目录测试与变异证据放在哪
+341	记忆整理拒绝与落地分别查什么日志
+b5a	如何安全清理委派子会话归档
+ee2	兄弟仓库的编辑边界与约定
+dd1	magpie 路由日志怎么看调用与缓存用量
+a47	四插件维护该从哪个技能开始
+583	回执、配置、发布与状态核流程技能索引
+396	/memory reconcile 的确认与拒绝规则
+efe	purge.log 不增长是否清理过
+dcf	替换 profile 的 tgz 前查哪份溯源记录
+e8d	compactNow 源码与压缩兜底条件在哪
+e96	/session-log status 状态核与读盘入口
+063	autolearn 六态与技能命令入口
+f41	skill-bindings.json 技能指纹基线
+e10	四张设置卡共用的渲染入口与行表
+202	重启后如何验驻留模块和客户端 rev

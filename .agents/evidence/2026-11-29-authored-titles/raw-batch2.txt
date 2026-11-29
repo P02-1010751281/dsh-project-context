@@ -1,0 +1,86 @@
+916	四插件包布局与职责
+a43	cordis.patch.yml插件映射
+7f4	各Profile安装与加载方式
+0d6	Git远端与仓库改名兼容
+509	pnpm test与幽灵用例
+e76	版本查询与发布文档格式
+7aa	发布跨度评估与产物要求
+130	受跟踪文件与新技能漏暂存
+742	多会话按路径提交
+5e5	第三方技能库与来源哈希
+f2d	dsh运行线升级兼容探针
+a16	开发依赖停在peer下限
+efb	project-memory模块分工
+623	v0.5.0批次与lib一致性
+e31	Batch V事实源哈希失效标记
+054	Batch AA状态机落地记录
+605	406-12安装配置与瘦身回滚
+0aa	同类系统与论文调研证据
+28a	技能过期与confirmed设计边界
+5d1	设置拆分解析器与错卡键拒绝
+8a8	插件资源公开路由取包比对
+afc	治理文档职责与事实优先级
+6d8	docs:check覆盖范围
+587	治理文档对抗审查归档
+b45	现行文档源码语义审计
+05e	HostServices核心宿主边界
+487	boundary:check八条规则
+7a3	宿主品牌类型构造与编译夹具
+453	核心宿主边界移植完成记录
+3e5	onDispose与持久化追踪区别
+a44	记忆注入段选择与硬截断
+c48	会话日志磁盘占用与提示成本
+29f	斜杠命令命名与别名边界
+064	CHANGELOG发布目录与标题层级
+81a	记忆分段预算与注入成本
+2a2	Batch N分段余量借用
+151	首句压缩丢失字面量
+036	sectionsFromMarkdown语法
+c8d	record_memory空骨架拒绝
+146	工具调用截断与缺终止重试
+3a3	maxMemoryChars默认值统一
+bac	maxOutputTokens输入适配
+9f2	辅助调用最低非off推理档位
+77b	turnOpenNow回合边界判定
+d77	输入隐藏字符数与拒绝口径
+d67	Tier C有损重试与拒写
+40c	Tier C重试失败与缓存上限
+fdd	Batch R重试余量与通知残余
+7f8	MissingSessionID辅助调用修复
+3cb	读时替换检测与拒绝产物隔离
+097	交接横幅尾部携带状态
+63c	decideAutoHandoff纯决策核
+da6	交接输入预读顺序与成本
+c81	isTopLevel四插件门禁
+d7c	SessionHeader.origin封闭值
+3c0	交接播种followup与用户轮过滤
+58f	handoff-seed指纹与完整性边界
+29a	tools/pre-execute拒绝工具
+603	performHandoff拆分禁区
+ed4	resolveThreshold阈值公式
+145	MRCR膝点与保守交接阈值
+d38	contextBreakdown测量基准
+13f	dsh字符除四估算与阈值基准
+b43	quality-knee触发与设置建议
+11a	Profile记忆预算与交接默认值
+c95	handoffThreshold三种写法
+13b	显式阈值与质量上限告警
+da9	交接回执建议必须可执行
+9f6	qualityLimit上游输入接线点
+e08	Codex上下文与压缩上限公式
+2d3	失败误归因与启发式误分类
+439	代码基线与上游源码取证
+4d6	记忆内容边界与未完成工作
+c70	用户会话保护与临时探针
+72d	宿主重启与memory update归属
+73b	驻留模块源码证明生效
+2fe	Profile固定pnpm与卸载流程
+6fc	Profile Pin形态与安全判据
+f80	修复复现与变异还原流程
+970	队友生命周期与交接禁忌
+29d	subagent不可寻址与写树归属
+5d2	Agent Team单写手约束
+cde	同步注入刷新与项目根绑定
+6df	旧归档迁移与session-log tree
+41f	主目录会话共享Open tasks
+ef4	交接摩擦不能靠errors.log验收

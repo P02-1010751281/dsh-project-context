@@ -1,0 +1,43 @@
+control 1 — replica vs shipped /memory find: 0 mismatch(es) over 21 queries
+control 2 — an absent word ("qqzjxw") finds nothing: true
+
+== A. fixed query set (same 11 as the prefix experiment): 11/11 located ==
+  [记忆撞上限怎么办] e7f: derived #14 -> authored #3 (query tokens missing from body: 5/7; of those, the authored title supplies 0)
+  [超限归档瘦身] bb6: derived #99 -> authored #99 (query tokens missing from body: 5/5; of those, the authored title supplies 0)
+  [handoff 什么时候自动触发] dd3: derived #4 -> authored #1 (query tokens missing from body: 6/8; of those, the authored title supplies 1)
+  [变异怎么证明有效] 63a: derived #11 -> authored #5 (query tokens missing from body: 6/7; of those, the authored title supplies 0)
+  [profile 的 pin 怎么抬] 6fc: derived #4 -> authored #2 (query tokens missing from body: 3/5; of those, the authored title supplies 0)
+  [模型能不能自己查记忆] 07d: derived #1 -> authored #1 (query tokens missing from body: 2/9; of those, the authored title supplies 0)
+  [注入是整篇还是按段] a44: derived #2 -> authored #1 (query tokens missing from body: 7/8; of those, the authored title supplies 0)
+  [工作树干净但文件 mtime 很新] 485: derived #1 -> authored #1 (query tokens missing from body: 6/9; of those, the authored title supplies 0)
+  [子代理会不会被交接掉] c81: derived #1 -> authored #2 (query tokens missing from body: 5/9; of those, the authored title supplies 0)
+  [归档会话的索引行怎么补] 6df: derived #3 -> authored #1 (query tokens missing from body: 6/10; of those, the authored title supplies 0)
+  [配置键改名会怎样] efa: derived #1 -> authored #1 (query tokens missing from body: 3/7; of those, the authored title supplies 0)
+top-5 hit: derived 8/11, authored 10/11; top-10: derived 8, authored 10
+
+== B. blind query set (written without seeing the titles): 10/10 located ==
+  [这包包含哪些插件] 916: derived #2 -> authored #1 (query tokens missing from body: 6/7; of those, the authored title supplies 0)
+  [插件脚本要登录吗] 8a8: derived #1 -> authored #1 (query tokens missing from body: 4/7; of those, the authored title supplies 0)
+  [开发依赖该用哪版] a16: derived #99 -> authored #1 (query tokens missing from body: 7/7; of those, the authored title supplies 3)
+  [四十万交接怎么设] c95: derived #99 -> authored #99 (query tokens missing from body: 7/7; of those, the authored title supplies 0)
+  [同名技能谁优先] 82a: derived #5 -> authored #1 (query tokens missing from body: 5/6; of those, the authored title supplies 1)
+  [子代理模型在哪改] 767: derived #99 -> authored #8 (query tokens missing from body: 7/7; of those, the authored title supplies 1)
+  [9230是谁开的] 924: derived #2 -> authored #5 (query tokens missing from body: 3/4; of those, the authored title supplies 0)
+  [移植后超长不重试] 628: derived #1 -> authored #7 (query tokens missing from body: 5/7; of those, the authored title supplies 0)
+  [辅助请求从哪里发] 805: derived #8 -> authored #4 (query tokens missing from body: 6/7; of those, the authored title supplies 0)
+  [设置页面入口在哪] e10: derived #2 -> authored #3 (query tokens missing from body: 5/7; of those, the authored title supplies 0)
+top-5 hit: derived 6/10, authored 7/10; top-10: derived 7, authored 9
+
+== D. weight sweep, derived titles only (top-5 / top-10 over 21 queries) ==
+  title weight 1: 12/21 top-5, 14/21 top-10
+  title weight 2: 14/21 top-5, 15/21 top-10
+  title weight 3: 14/21 top-5, 15/21 top-10
+  title weight 4: 14/21 top-5, 15/21 top-10
+
+== E. derived salient tokens as the title (no storage, no pass change) ==
+  4 salient tokens: 12/21 top-5, 14/21 top-10 (sample: npm 内含 含四 话归)
+  6 salient tokens: 12/21 top-5, 14/21 top-10 (sample: npm 内含 含四 话归 流水 水线)
+  8 salient tokens: 12/21 top-5, 14/21 top-10 (sample: npm 内含 含四 话归 流水 水线 与布 局的)
+
+== C. cost ==
+{"entries":234,"documentChars":53910,"avgAuthoredTitle":"11.7","authoredShortest":6,"catalogLineAuthored":3913,"catalogLineDerivedCap80":18609,"inDocumentAddedChars":2978,"derivedTitleChars":17674,"headroom":90}
