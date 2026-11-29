@@ -20,16 +20,13 @@ const { entryTid, stripEntryTid } = await lib("project-memory/retirement.js");
 const { MEMORY_SECTIONS } = await lib("project-memory/memory-schema.js");
 const cp = (text) => [...text].length;
 
-const doc = fs.readFileSync(path.join(root, ".agents/memory/MEMORY.md"), "utf8");
-const sections = sectionsFromMarkdown(doc);
-const entries = [];
-for (const spec of MEMORY_SECTIONS) {
-	for (const raw of sections[spec.heading.toLowerCase()]) {
-		const body = stripEntryTid(raw).trim();
-		if (!body) continue;
-		entries.push({ id: entryTid(raw) ?? "", body });
-	}
-}
+// Frozen corpus, like `probe.mjs`: a consolidation pass rewrites MEMORY.md, so joining frozen labels
+// to the live file crashes on the ids it no longer has (the review reproduced that exit 1).
+const snapshot = JSON.parse(fs.readFileSync(path.join(here, "snapshot.json"), "utf8"));
+const entries = fs.readFileSync(path.join(here, "entries.tsv"), "utf8").split("\n").filter(Boolean).map((line) => {
+	const [id, ...rest] = line.split("\t");
+	return { id, body: rest.join("\t") };
+});
 
 const authored = new Map(
 	fs.readFileSync(path.join(here, "authored-titles.tsv"), "utf8").split("\n").filter(Boolean).map((line) => {
@@ -100,10 +97,10 @@ for (const size of [undefined, 24, 16, 12, 8]) {
 	const result = recall(rows);
 	const added = rows.reduce((sum, row) => sum + cp(row.label) + 1, 0);
 	const avgLabel = (rows.reduce((sum, row) => sum + cp(row.label), 0) / rows.length).toFixed(1);
-	console.log(`  label-first, label cap ${String(size ?? "none").padEnd(4)}  ${result.five}/${result.total} top-5, ${result.ten}/${result.total} top-10 (avg label ${avgLabel} chars, +${added} chars prepended; doc would be ${cp(doc) + added}, cap 54000)`);
+	console.log(`  label-first, label cap ${String(size ?? "none").padEnd(4)}  ${result.five}/${result.total} top-5, ${result.ten}/${result.total} top-10 (avg label ${avgLabel} chars, +${added} chars prepended; doc would be ${snapshot.documentChars + added}, cap 54000)`);
 }
 
 console.log("\n== where the characters sit ==");
 const labelChars = entries.reduce((sum, entry) => sum + cp(authored.get(entry.id)), 0);
 const firstSentenceChars = entries.reduce((sum, entry) => sum + cp(retrievalTitle(entry.body)), 0);
-console.log(JSON.stringify({ authoredLabelChars: labelChars, derivedTitleCharsCap80: firstSentenceChars, documentChars: cp(doc), headroom: 54000 - cp(doc), labels: entries.length }));
+console.log(JSON.stringify({ authoredLabelChars: labelChars, derivedTitleCharsCap80: firstSentenceChars, documentChars: snapshot.documentChars, headroom: snapshot.cap - snapshot.documentChars, labels: entries.length }));

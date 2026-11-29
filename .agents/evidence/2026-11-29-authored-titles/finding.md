@@ -183,3 +183,25 @@
 
 机械校验覆盖不到的东西也说清楚：探针只查反引号 token 与数字，散文层面的措辞压缩（如「买记忆余量」→「买余量」）
 不会被它发现，这一层要靠人工读一遍这 10 条 diff。
+
+## 11 强模型复核（`auto/gpt-6.1-sol`, medium, read-only, 143,777 tokens）
+
+结论：**有条件同意**「首句就是标签」，条件是先做一次真 pass 的验收。
+
+它给的、我核实过的四条：
+
+1. **杠杆选对了**：`searchMemory` 会重新解析正文再派生标题（`retrieval.ts:297`），所以只改目录/旁路的标题
+   不改检索；存标题要新权威存储加读取路径，成本更高。
+2. **身份与损失**：`tidFor` 只对**未盖章**条目按正文哈希铸 id（`retirement.ts:87`），已盖章的由
+   `stampEntryIds` 保留（`:106`）——所以改写必须保留 `（id）`，否则未盖章条目的身份会换。`missing-literals`
+   是**观测不是拒绝闸**（`update.ts:168` 落地后报），`lost-entry-repair` 只管 Invariants/Pitfalls
+   （`lost-entry-repair.ts:84`），两者都不证明事实保住。
+3. **一条诊断噪声**：`removedSectionEntries` 按规范化文本比（`reply.ts:238`），所以合法的开头改写会被计成
+   「删除的 Invariants/Pitfalls 条目」——这轮改写的回执会带这类计数，不得当丢失读。
+4. **两处探针缺陷（已修）**：`probe-label-first.mjs` 读现盘条目、却按 id 拼快照标签，靠 pass 改写过的
+   文档会以 exit 1 崩（`text is not iterable`）；`probe.mjs` 的 control 1 在快照与现盘不等时跳过。前者已改为
+   读 `entries.tsv` 快照并复现 234/234 读回与 17/21。
+
+它要求的落地件（本轮已写进 diff）：提示词只加一条规则、并与 `MEMORY_SURVIVAL_CAPTION`「不得为腾地方缩短仍
+成立的措辞」显式和解；验收探针 `scripts/check-memory-labels.mjs`（`pnpm check:memory-labels`，
+`--self-test` 自证），对存量 231 条返回 1；不做 schema、渲染器与检索改动。
