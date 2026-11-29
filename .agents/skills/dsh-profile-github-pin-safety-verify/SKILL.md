@@ -19,6 +19,8 @@ grep -n 'dsh-project-context' ~/.dsh/profiles/<profile>/package.json
 
 Grep the dependency key, never a line number (shifts on every settings save). Record the exact form: `link:` (live tree), `file:` tgz, `git+ssh://…#<sha>`, `github:owner/repo`, `github:owner/repo#<sha>`, `github:owner/repo#<tag>`.
 
+The four forms, spelled exactly as they appear in a `package.json`: `git+ssh://…git#<sha>`, `github:<owner>/<repo>[#<sha>]` (the `#<sha>` half is optional; `#sha` is the ordinary shorthand for it), a bare `link:` to a live tree, and a tag spec such as `#v0.5.0`.
+
 A tag is a fourth pin form, and pnpm resolves it to the peeled commit before writing the lock — so it installs exactly what a sha pin would — measured 2026-11: `v0.5.0` peels from `f6164c7` to `28d2459`, and the lock's `resolution:` block then reads the same `{commit, repo, type: git}` whichever spec form you installed from (a git dependency carries **no** `integrity:` hash — compare `resolution.commit`, not hashes), while `specifier:` keeps the tag name. Prefer it for readability when the repo's convention is that released tags are never re-cut; prefer a sha when you need immutability that survives someone moving the tag, because a fresh resolve re-reads whatever the tag points at then.
 
 ## 2. Read what the lockfile actually installs
@@ -45,6 +47,8 @@ grep -n 'commit' pnpm-lock.yaml
 rm -rf node_modules pnpm-lock.yaml
 pnpm add --lockfile-only 'github:<owner>/<repo>'
 grep -n 'commit' pnpm-lock.yaml
+# to resolve the spec ALREADY written in a package.json without editing it, use
+pnpm install --lockfile-only
 ```
 
 Then compare the bare form's resolved commit with the branch head at the same moment:
@@ -73,8 +77,18 @@ Expect `200` for each. Then compare with the `git+ssh://` alternative: `git ls-r
 For every file that matters (`lib/**`, `client` bundle entry), compare the installed artifact to the pinned commit:
 
 ```bash
+# per file
 git show <sha>:lib/<path> | sha256sum
 sha256sum ~/.dsh/profiles/<profile>/node_modules/dsh-project-context/lib/<path>
+# or loop the whole tree: `git show <sha>:lib/…` with the path substituted per file
+inst=~/.dsh/profiles/<profile>/node_modules/dsh-project-context
+bad=0
+while IFS= read -r rel; do
+  a=$(git show "<sha>:$rel" | sha256sum | cut -d' ' -f1)
+  b=$(sha256sum "$inst/$rel" | cut -d' ' -f1)
+  [ "$a" = "$b" ] || { echo "DIFF $rel"; bad=$((bad+1)); }
+done < <(cd "$inst" && find lib -name '*.js')
+echo "mismatched files: $bad"   # 0 means the pin is byte-honest
 ```
 
 `package.json` may be compared semantically only. If the installed tree equals the commit, the pin is honest even when the pin string is not what you would have written.
