@@ -45,6 +45,19 @@
   把「有 JSONL、缺 Markdown」的目录判为未完成导入并补渲染；但这条路径同时按原字节重写 canonical 文件并刷新
   索引行，所以「只重渲染一个会话」目前没有独立命令。
 
+**记忆条目标签（2026-11-29）**
+
+- 改：整理 pass 的提示词加一条写路径纪律 `MEMORY_LABEL_RULE`——每条正文第一句写成 `主题·结论。`（≤20 字符），
+  `/memory find` 与目录的派生标题就是它。依据：`.agents/evidence/2026-11-29-authored-titles/`（作者标签把前 5
+  命中从 14/21 抬到 17/21，十个真实改写净 −4 字符）。用例
+  `the entry label rule is in the prompt and states the shape the deriver relies on` 与
+  `a label-first opening derives as the label, which is what the write-path rule asks for`；变异：从规则数组删掉该条、
+  或把正文里的 20 改成 40，前者红。
+- 新增：`scripts/check-memory-labels.mjs`（`pnpm check:memory-labels`）——按四段解析落地文档，逐条判
+  `主题·结论。` 形状、≤20 字符、非空细节、`retrievalTitle(body) === 标签`，打 `compliant/total` 与违规清单；
+  `--self-test` 用一条合规、一条无分隔符、一条超长的合成文档自证两向。对存量文档返回 1（231 条 0 合规），
+  是预期的测量值。变异：把 `LABEL_MAX_CHARS` 改成 40，自检红。
+
 **记忆检索（条目目录 + `/memory find`）**
 
 - 新增 `src/project-memory/retrieval.ts`：派生条目目录从 `MEMORY.md` 的四个 `##` 段解析条目（id 沿用 Z8f 的

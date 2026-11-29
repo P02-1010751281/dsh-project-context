@@ -31,6 +31,20 @@ export const FOREIGN_STATE_RULE =
 export const CONVERSATION_CAPTION = "[This session's working state. It may quote other projects and their numbers; those are not memory material — write only durable facts about this project.]";
 
 /**
+ * The entry-label discipline (2026-11-29).
+ *
+ * The display and retrieval title is the entry's first sentence, derived at read time by
+ * `retrievalTitle`; a stored title field would be a second source of truth for the same words and a
+ * schema change the journal does not need. Measured on this store: 232/234 derived titles were
+ * truncated fragments, because the opening sentence runs 100+ characters. Authoring the opening as a
+ * label lifts `/memory find` top-5 from 14/21 to 17/21 and top-10 from 15/21 to 19/21; ten real
+ * rewrites came out net -4 characters, so the label replaces the opening rather than adding to it.
+ * Evidence: `.agents/evidence/2026-11-29-authored-titles/finding.md`.
+ */
+export const MEMORY_LABEL_RULE =
+	"Open every entry with a label sentence — `<subject>·<the point>`, at most 20 characters, no inner period, closed by `。` — and put the detail after it. The label is the entry's first line in `/memory find` and the first thing a reader scans, so it names the conclusion or the action, never a topic category: `记忆超限·改指针段省钱。…`, not `记忆分段预算与注入成本。…`. When you rewrite a still-true entry, replace its opening with the label instead of putting the label in front of it, so the entry does not grow. That recast is the one wording change this rule allows: it is not licence to shorten a still-true entry elsewhere to buy room, and every fact, literal and stamped id must survive it.";
+
+/**
  * The fixed instructions of the consolidation prompt. Exported so a test can assert the shape
  * contract the model is actually given: naming the `context` keys without their types is what let
  * a mis-shaped reply hollow out CONTEXT.md silently.
@@ -40,6 +54,7 @@ export const CONSOLIDATION_PROMPT_RULES: readonly string[] = [
 	`Prefer calling the ${RECORD_MEMORY_TOOL.name} tool exactly once, at the end of this pass, with the memory sections and the context as its arguments.`,
 	"If you cannot call that tool, return exactly one JSON object with keys memory_markdown and context instead. Do not use a Markdown code fence.",
 	"memory_markdown must be updated durable project memory.",
+	MEMORY_LABEL_RULE,
 	"context must contain title, summary, key_points, and open_tasks for the current session and project.",
 	"context.summary is a required string; context.title is a string; context.key_points and context.open_tasks are arrays of strings. A context whose shape is wrong is discarded and CONTEXT.md is left unchanged.",
 	// The layout and the per-section budgets come from the renderer's own table, so the prompt

@@ -94,6 +94,10 @@ node scripts/import-archives.mjs --project . --replace --no-md archives/   # 覆
   `Handoff from session …` 之后：`isHandoffContinuationText` 靠这个开头把种子识别成生成消息，
   挪到前面会让种子被当成用户发言（影响轮数、标题与自动学习闸门）。数字来自切分本身
   （`handoffSplit` 的 `tailMessages` / `olderMessages`），不在渲染时重算。
+- **条目标签**：每条正文的第一句是 `主题·结论。` 形式的标签（≤20 字符，`·` 分隔主体与结论，句号收尾），
+  `/memory find` 与目录行显示的标题就是它——这是写路径纪律（`MEMORY_LABEL_RULE`，整理 pass 的提示词），
+  不是新字段，id 仍由正文派生、随 `（id）` 盖章保留。落地后 `pnpm check:memory-labels` 打 `compliant/total`
+  并逐条报违规（`--self-test` 自证正负两向）；对存量文档它是红的（231 条无标签），那是测量值，不是探针坏了。
 - **`/memory` 裸命令**：字符数 / 上限（含百分比）、四节条目数、`stale N`（引用的文件在条目写入后被改过；
   只标不删，四态 fresh / stale / missing / unverifiable）、journal 行数与字节、备份数、归档会话数、
   `errors.log` 行数——每一项都能由文件系统复算。文档不是四节形状时写「无法解析」而不是 0；

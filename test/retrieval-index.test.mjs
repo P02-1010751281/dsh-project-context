@@ -29,6 +29,7 @@ import {
 	RETRIEVAL_FIND_LIMIT,
 	RETRIEVAL_INDEX_PATH,
 	RETRIEVAL_LINE_MAX_CHARS,
+	RETRIEVAL_TITLE_CHARS,
 	catalogFromDocument,
 	catalogStateSync,
 	ensureCatalog,
@@ -77,6 +78,15 @@ async function ageCatalogBehindDocument(root) {
 	const past = new Date(Date.now() - 5_000);
 	await utimes(retrievalIndexFile(root), past, past);
 }
+
+test("a label-first opening derives as the label, which is what the write-path rule asks for", () => {
+	// The rule asks every entry to open with `<subject>·<point>。`; the derived title has to be exactly
+	// that label, so the deriver stops at the label's own full stop instead of running into the detail.
+	assert.equal(retrievalTitle("记忆超限·改指针段省钱。正文从第二句开始，含 `maxMemoryChars` 与指针段。"), "记忆超限·改指针段省钱");
+	// The 20-character shape is the discipline; the 80-code-point cap stays the mechanical bound for a
+	// label that ignores it.
+	assert.equal([...retrievalTitle(`${"长".repeat(90)}。正文`)].length, RETRIEVAL_TITLE_CHARS);
+});
 
 test("the catalog derives one row per entry, keeping the document's ids and section order", async () => {
 	const root = await project(renderMemoryDocument(stamped(), CAP).text);

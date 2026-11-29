@@ -23,6 +23,18 @@ export declare const FOREIGN_STATE_RULE = "Write only durable facts about this p
  */
 export declare const CONVERSATION_CAPTION = "[This session's working state. It may quote other projects and their numbers; those are not memory material \u2014 write only durable facts about this project.]";
 /**
+ * The entry-label discipline (2026-11-29).
+ *
+ * The display and retrieval title is the entry's first sentence, derived at read time by
+ * `retrievalTitle`; a stored title field would be a second source of truth for the same words and a
+ * schema change the journal does not need. Measured on this store: 232/234 derived titles were
+ * truncated fragments, because the opening sentence runs 100+ characters. Authoring the opening as a
+ * label lifts `/memory find` top-5 from 14/21 to 17/21 and top-10 from 15/21 to 19/21; ten real
+ * rewrites came out net -4 characters, so the label replaces the opening rather than adding to it.
+ * Evidence: `.agents/evidence/2026-11-29-authored-titles/finding.md`.
+ */
+export declare const MEMORY_LABEL_RULE = "Open every entry with a label sentence \u2014 `<subject>\u00B7<the point>`, at most 20 characters, no inner period, closed by `\u3002` \u2014 and put the detail after it. The label is the entry's first line in `/memory find` and the first thing a reader scans, so it names the conclusion or the action, never a topic category: `\u8BB0\u5FC6\u8D85\u9650\u00B7\u6539\u6307\u9488\u6BB5\u7701\u94B1\u3002\u2026`, not `\u8BB0\u5FC6\u5206\u6BB5\u9884\u7B97\u4E0E\u6CE8\u5165\u6210\u672C\u3002\u2026`. When you rewrite a still-true entry, replace its opening with the label instead of putting the label in front of it, so the entry does not grow. That recast is the one wording change this rule allows: it is not licence to shorten a still-true entry elsewhere to buy room, and every fact, literal and stamped id must survive it.";
+/**
  * The fixed instructions of the consolidation prompt. Exported so a test can assert the shape
  * contract the model is actually given: naming the `context` keys without their types is what let
  * a mis-shaped reply hollow out CONTEXT.md silently.

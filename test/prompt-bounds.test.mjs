@@ -56,6 +56,22 @@ test("no consolidation rule states a word count", () => {
 	assert.doesNotMatch(CONSOLIDATION_PROMPT_RULES.join("\n"), /6000 words/);
 });
 
+test("the entry label rule is in the prompt and states the shape the deriver relies on", () => {
+	// The title `/memory find` shows is the entry's first sentence, so the write path has to say what
+	// that sentence must be. Each anchor is a clause whose removal changes behaviour: the cap, the
+	// closing `。` (without it `retrievalTitle` keeps reading into the detail), the point-not-topic ask
+	// (what the measurement improved), and the forbid-appending clause (prepending is what grows the
+	// document — the ten measured rewrites replaced the opening instead, at net -4 characters).
+	const prompt = CONSOLIDATION_PROMPT_RULES.join("\n");
+	assert.match(prompt, /at most 20 characters/);
+	assert.match(prompt, /closed by `。`/);
+	assert.match(prompt, /never a topic category/);
+	assert.match(prompt, /replace its opening with the label/);
+	// The recast has to say it is not a licence to buy room by shortening elsewhere:
+	// `MEMORY_SURVIVAL_CAPTION` forbids exactly that, and two rules that disagree are read as one.
+	assert.match(prompt, /not licence to shorten a still-true entry elsewhere to buy room/);
+});
+
 test("both autolearn prompts state the enforced body and description caps", () => {
 	const prompts = [
 		basePrompt("/tmp/p", "# Project Memory", "# Project Context", "", "(none)"),
