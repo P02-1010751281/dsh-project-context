@@ -34,7 +34,8 @@ Last updated: 2026-11-30T12:30:16.000Z
 - 文案口径不一致待修：`threshold.ts:229-230` 仍把 `MIN_DROP_TOKENS` 称作 "summarize minimum"，改前先确认不打破精确文本断言的套件。
 - 备份清理（确认无碍后）：`/tmp/pin-backup-1924/`、`/tmp/pin-backup-1849/`、`/tmp/pin-backup-1827/`、`/tmp/skill-candidates-20261130-1752/`、`/tmp/mem-headroom-20261129`、`/tmp/pin-backup-20261129`、406-12 的 `/tmp/mcl-memory-before-20261129`、`.bak-20261124-*`、`/tmp/vendor-0.4.3-tgz`、四个 `*.bak-20261130-1100-pin2a231d7`、`/tmp/prompt-label-rule.patch`、`/tmp/restore-memory*.py`、`/tmp/write-memory.mjs`、`/tmp/mem-fixed.md`。
 - 406-12：该机 `cordis.patch.yml` 仍是 `maxMemoryChars: 48000`，宿主重启后需在同机跑一次 `/memory update` 让插件 adopt 外部改写，再验 `/memory find handoff` 与提示末尾目录行。
-- cap 与形态待裁定：MEMORY.md 现测 59,810 字符、上限 60,000（余量不足 200，判据是裸 `/memory` 首行），下一个整理 pass 很可能是 `lossy-refused`；先指针化（注入几乎全来自 Invariants + Pitfalls）还是抬 cap 属用户裁定，全指针化的前置是检索质量。
+- 记忆机制（Batch AD）：用户判断「上限根本不会够用」成立，诊断与提案已写进 `docs/batch-ad-memory-mechanism-spec.md`——一个 `maxMemoryChars` 同时绑注入/写入/存储三笔预算，上限自 10-04 抬六次（32K→60K）仍被吃满，一天净增 10,485 字符；提案拆成核心/档案/增量写（AD1 条目化增量写 + AD2 核心档案与两个预算同切，AD3 检索、AD4 升降级规则）；§6 五点待用户裁定，无 `src/` 改动。
+- cap 与形态待裁定（旧口径，已被 Batch AD 取代）：MEMORY.md 现测 59,810 字符、上限 60,000，下一个整理 pass 很可能是 `lossy-refused`——这正是 AD 要解决的失败模式，取值问题见上一条。
 - subagent-codex 的 pin 失效（`auto/claude-opus-5-5` 不在网关目录），是否改钉属用户决定，按 `- id: subagent-codex` 键定位。
 - SH-10 接线前仍差：真实 performHandoff/scheduleRetirement 与压缩的端到端交叠、压缩后 gate 重算、自动压缩三条路径、其余五个 ManualCompactionError 码。
 - 待裁定的小项：`--verify-only` 回落到 19387 的假失败是否写进 docs/；`subagent-claude-code` 的 store 路径缺失改 profile 还是重建 store；406-12 的 `MEMORY-ARCHIVE.md`/`CONTEXT-LEDGER.md` 是否进那个项目的 git。
