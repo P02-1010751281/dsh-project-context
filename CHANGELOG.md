@@ -10,6 +10,25 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**记忆：`/memory doubt <id>` 撤销一条确认（2026-11-30）**
+
+- 新增：`/memory doubt <id>` 撤销该条目在 `entries.json` v3 `confirmed` 里的**全部**确认
+  （`withdrawConfirmations`，`src/project-memory/expiry-source.ts`）。这是 `--accept` 的头一次可撤销：
+  此前 `task-closed` / `version-shipped` / `age-unconfirmed` 一旦被确认就再没有回头路，只能等正文改写换一个 id。
+- 语义边界：只删人给的确认标记；正文、条目 id、`entries` 年龄与 `sources` 指纹基线都不动，回执明说
+  「下一次 `/memory reconcile` 会重新上报这些状态」。没有确认可撤销时回 `nothing-confirmed` 并报当前态，
+  不假装成功；侧车或文档读不出来、id 不在文档里各是一句不同的拒绝。
+- 结构：`report.ts` 因新增这一簇越到 942 行（`RULES.md` 3.2 的 900 行线），把「接受 / 质疑」连同三条回执
+  拆到 `src/project-memory/reconcile.ts`（275 行），`report.ts` 回到 678 行；`docs/architecture.md` 的
+  `memoryUpdateReply` 锚点随行号同步。
+- 用例：`a doubt withdraws the confirmation, and the state comes back`（含「文档字节不变」与「另一条的确认
+  不被带走」两条控制）、`the doubt receipt names what it took back, in both languages`、
+  `the registered /memory command routes 'doubt', and the usage line names it`；`test/receipt-layout.test.mjs`
+  增加该回执的 80 列首行断言。
+- 变异：让撤销恒空（`known = undefined`，可编译）→ 前两条用例红；让「没有可撤销」分支恒假 → 判断用例红。
+- 未覆盖：没有 `/memory retire <id>` 手动退休入口（退休仍由规则自动判定）；「质疑」只撤销人给的确认，
+  对从未确认过的条目它只能报当前态。
+
 **技能术语：术语表禁止的异名在写入前被拒（2026-11-30）**
 
 - 新增：`BANNED_SYNONYMS` 与 `bannedSynonyms(text)`（`src/project-autolearn/skill.ts`）——`docs/GLOSSARY.md`

@@ -125,6 +125,9 @@
 ## 11 未决
 
 - **7.3 的超时**：`src/shared/model-call.ts` 目前只透传 `signal`，没有插件内 timeout。需裁定「由宿主网关保证」还是插件自加 `AbortSignal.timeout`；2026-12-31 复查。
-- **3.2 的超限文件（已清空，2026-11-23）**：`src/project-memory/index.ts` 2026-11-22 从 1236 行拆到 301 行（报告层 → `report.ts`，整理 pass → `update.ts`）；`src/project-memory/consolidate.ts` 2026-11-23 从 1241 行拆到 617 行（提示词 → `prompt.ts`，回复解析/损失 → `reply.ts`，共享类型 → `consolidate-types.ts`）。最大的**源文件**现为 801 行（`src/project-memory/report.ts`），`src/` 与 `client/` 下无 >900 行文件（测试与文档不受本节约束）；2026-12-31 复核是否有新源文件越线。
+- **3.2 的超限文件（已清空，2026-11-23）**：`src/project-memory/index.ts` 2026-11-22 从 1236 行拆到 301 行（报告层 → `report.ts`，整理 pass → `update.ts`）；`src/project-memory/consolidate.ts` 2026-11-23 从 1241 行拆到 617 行（提示词 → `prompt.ts`，回复解析/损失 → `reply.ts`，共享类型 → `consolidate-types.ts`）；`src/project-memory/report.ts` 2026-11-30 因新增 `/memory doubt` 越到 942 行，
+把「接受 / 质疑」这一簇（`acceptEntryState`、`doubtEntryState` 与三条回执）拆到 `reconcile.ts`（275 行），
+`report.ts` 回到 678 行。最大的**源文件**现为 678 行（`src/project-memory/report.ts`），`src/` 与 `client/` 下
+无 >900 行文件（测试与文档不受本节约束）；2026-12-31 复核是否有新源文件越线。
 - **3.7 的历史回改**：`6458173`、`06a5d12`、`f0ac43e` 在规则冻结前改过 evidence 正文，已在
   v0.5.0 发布时随整段移入 `docs/changelog/v0.5.0.md`、不再回改；2026-12-31 复核规则是否需要「冻结前豁免」的明文。
