@@ -57,8 +57,14 @@
   `the tracked skill corpus passes the style gate`。
 - 变异：把结构规则改成 `false &&`（可编译）→ 结构用例与共享谓词用例变红；删掉模糊措辞规则 → 该用例变红；
   把上限改回 1024 → 上限用例变红。
-- 未覆盖：文风里「白话、术语按 `docs/GLOSSARY.md`」只能写进提示词，探针不判定；族入口技能（分层）与
-  `references/` 渐进式披露未做——后者要改 `record_skill` 的契约与候选写路径。
+- 改：`check-skill-style` 现在也判两条结构——首个 `##` 小节必须是 `When to use`、正文至少有一个步骤列表
+  或表格（`firstSectionHeading` / `hasStepList`，`src/project-autolearn/skill.ts` 单一实现）。语料实测
+  52/52 两条都满足；唯一的表格型技能是 `dsh-project-context-maintenance`，所以这条判定接受表格而不强求
+  编号。
+- 改：提示词把「步骤必须编号」放宽成「按顺序时编号、矩阵型可用表格」，与探针口径一致——改前 23 个技能的
+  步骤用的是项目符号或表格，规则与语料本来就不一致。
+- 未覆盖：文风里「白话、术语按 `docs/GLOSSARY.md`」只能写进提示词，探针不判定（可判定的是描述长度、
+  结构、模糊措辞与长句占比）；族入口技能（分层）未做；`references/` 渐进式披露在本节后面的条目里落地。
 
 **会话存档：渲染改为按需（2026-11-29）**
 
