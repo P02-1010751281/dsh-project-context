@@ -10,6 +10,24 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**记忆：`/memory retire <id>` 手动退休一条（2026-11-30）**
+
+- 新增：`/memory retire <id>` 把一条记忆移出文档，并在 `retired.md` 记一条墓碑（`retireEntry`，
+  `src/project-memory/reconcile.ts`）。这是「删除某条记忆」的落地形态：**可恢复**（正文仍在
+  `memory.jsonl` 的历史里）、**有记录**（墓碑进提示，防止同一事实被写回来）、并且只经
+  `recordMemoryDocument` + `withMemoryLock` + 备份，绝不直接改文档。
+- 三条拒绝：文档移出这条后渲染放不下其余条目（段落预算或条目上限）→ `no-room`，什么都不写（一次退休
+  只移一条，删哪条不是命令的决定）；文档在读取之后被别处改过 → `refused-write`，再运行一次；id 不在
+  文档里 → `unknown-entry`。
+- 用例：`a retire removes one entry, leaves a tombstone, and keeps the rest`（含「同一 id 再退休写零字节」
+  与「另一条仍在文档里」两条控制）、`the retire receipt says where the text still lives, in both languages`、
+  `the registered /memory command routes 'retire', and the usage line names it`；`test/receipt-layout.test.mjs`
+  加了这个回执的 80 列首行断言。
+- 变异：让过滤变成恒等（`next[key] = sections[key]`，可编译）→ 用例与接线用例红；把墓碑参数换成空数组
+  （可编译）→ 只有用例红。
+- 顺带：上一轮记忆 pass 写下的 `reconcile·实现在reconcile.ts` 标签 25 字符、越过 ≤20 的限制，已改短为
+  `reconcile·回执与实现` 并经 `loadMemory` + `renderMemoryDocument` 往返复验（4 段、字节相同、0 丢条）。
+
 **记忆：`/memory doubt <id>` 撤销一条确认（2026-11-30）**
 
 - 新增：`/memory doubt <id>` 撤销该条目在 `entries.json` v3 `confirmed` 里的**全部**确认
