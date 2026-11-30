@@ -142,6 +142,7 @@
 - 缺失字面量报告里的多数是假丢失：引号风格改动与指针化改写都会让上一版的反引号字面量「消失」——逐条按 token 抽验，只有源码里仍存在而文档里彻底不见的符号才算丢事实。（825）
 - 写死的数字（闸门计数、占用率百分比、历史测量、卡片形态）都会过期，判据一律现测：跑 `pnpm typecheck`/`pnpm build`/`pnpm test`/`pnpm docs:check` 读最新计数，`lib/client.js` 大小取自构建输出、期望 0 变异残留，各段占用经构建后的 `share-fit.mjs` 重测；`fitMemoryInput` 的 `clipped` 由两份文档实际大小决定，不能写「cap ≥ N 就不裁」；卡片形态的判据是现读 `DEFAULT_CONFIG` 键数与四份 `Config` 导出；zstd 会话日志别按「每次 append 一批一帧」定位坏帧，用 `zstd -l` 数；codex `features list` 的行数随 store 版本变。（fb6）
 - `removedSectionEntries` 按规范化文本比（`src/project-memory/reply.ts`），所以合法的开头改写（如换成标签首句）会被计成「删除的条目」——真跑整理 pass 后这个计数要当噪声读；判丢失看 `missing-literals`、`lost-entry-repair` 与逐条 token 抽验，而前者只观测不拒绝、后者只覆盖 Invariants/Pitfalls，所以损失闸不能当验收，验收读 `pnpm check:memory-labels` 与字节往返。（e46）
+- 标签渗透·模型只标新写条目不标保留条目。首个真实读数 6/239：86 条规范化正文完全相同被原样抄回、开头未动，153 条改写或新增里也只有 6 条带标签（都是本次会话从零写的），`MEMORY_KEEP_RULE` 与标签规则并置时前者赢，按每轮约 2.5% 的渗透不会自然铺满——要么把标签写成硬格式要求并补一条「保留的条目也要重标开头」的用例，要么整篇改写（须先补回丢掉的字面量），选择属用户。（695）
 - 已加载记忆的陷阱：`loadMemory` 可能返回已带截断标记的文档，而状态对象仍报 `damaged: 0`、`poisoned: false`；标记的 `dropped` 是规范化长度减保留前缀长度，不是原长减保留——绝不靠算术验证，也绝不 grep 该标记；自 `8ffb70f` 起 `/memory` 回执把历史截断标记（`Note:`）与真实读裁剪（`Warning:`）分开。（1a8, fea, 57f）（159）
 - `tsc` 把带标签模板输出成 `String.raw` 加一个空格再加模板，所以在模板内 `grep -cF` 一个标记返回 0；用 `grep -n '<NAME> = `'` 在 `lib/` 里定位变异。（98f）
 - 从会话日志按名字数调用或数输出不可用：日志回显 agent 自己的命令输出，system-reminder 也把技能目录的 `description` 播进 `session.jsonl`（40 次 `gated-review` 命中里真实调用 0）；判现场行为用只读接口（`cordis_inspect_query` 的 `Config`/`Service`、投影缓存）。（7f7）
