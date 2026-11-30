@@ -35,12 +35,14 @@
 - 会话日志·不进提示。`.agents/memory/session-logs/` 是磁盘大头但不进提示：整仓只有三个 `addPromptContext`（`project-memory` 两个 + `project-handoff` 一个，`project-context` 没有）；`session.md` 渲染改为按需、只有 `/session-log write` 写它，`INDEX.md` 每条链接指向 `session.jsonl`，`/session-log find` 只读最近 20 个会话（`DEFAULT_RECENT_SESSIONS`，`search-source.ts:69`）。（675）
 - cap史·60000是11-30抬的。本机 web 侧 32,000（10-04）→40,000→45,000（11-07）→52,000（11-21）→54,000（11-24）→60,000（2026-11-30，desktop 对齐），库默认 `MAX_MEMORY_CHARS` 仍 40,000；每次抬都因为真实内容量在长，cap 本身只触发拒（`lossy-refused`、库字节不变），真正丢细节的是段目标。（1e1）
 - 注入成本·只算内联两段。2026-11-30 在 55,862 字符、243 条的布局下实测四段 Project 8,671 / Invariants 22,625 / Pitfalls 19,000 / Index 5,499，注入 41,892 字符 ≈ 10,473 token（字符除 4），其中 99% 是两个内联段；Project 与 Index 已是指针面，全指针化上界约 10–11K，抬 cap 每轮等比例抬注入。（）（8a2）
+- 技能语料·无references通道。52 个技能平铺、平均正文 5,543 字节，`RECORD_SKILL_TOOL` 的 schema 只有 `body` 一个字段、`approveCandidate` 只写一个文件，所以没有任何技能带 `references/` 子文件——做渐进式披露要先改工具契约与候选格式；路由成本就是目录里每条 description 的全量（现测合计 15,749 字符 ≈ 3,937 token、最长 490 字符），autolearn 每次 pass 再把同一份清单带一遍。（057）
 
 ## Invariants
 - 命名·既定命令集。既定命名（B/D/E）：`record_memory`/`record_skill` 工具与 `/memory update`（原 `/context-update`，无别名）、`autolearn-generated` 标记（`/autolearn approve` 是唯一取代路径）、每个事实一个名字（`/handoff threshold auto|<ratio>`、`/handoff budget summary|recent <tokens>`、裸 `/session-log` 读、`write` 写）；裸 `/memory` 与 `/memory status` 同一份回执（`e6df50d` 起接受显式 `status`），其余缩写被拒 `Unknown option`，`/memory find` 是只读查询面。（29f）
 - 发布·整段搬未发布。发布提交把整个 `未发布` 正文原样移进 `docs/changelog/v<version>.md`（文件名带 `v`），加一行 `## 版本目录`，并重开空 `## 未发布（`<new tag>` 之后）`；节标题是 h2——2026-11-26 起 `RULES.md` 2.2/8.2 与三个引用它的技能同步由 `###` 改成 `##`；缺这段就补一个标后文档提交，已发布的 tag 绝不重写或重切。（064）
 - 预算·schema一处定义。四段 schema 只在 `src/project-memory/memory-schema.ts` 定义一次（`MEMORY_SECTIONS`、裸标题、`memorySchemaOverheadChars()`、`memorySectionBudgets(cap)`、`MEMORY_SECTION_PROMPT_SHARE`），份额是目标不是上限——空闲余量可汇聚、超配额段落借用超出部分，只有整篇达到 `maxMemoryChars` 才丢条目；内联段（Invariants、Pitfalls）字符数就是每轮注入成本，抬 `maxMemoryChars` 会等比例抬高注入，要省注入只能把规则段改成指针；「内联段绝对预算 + 指针段弹性预算」的拆法尚未裁定。（81a）
 - 标签纪律·保留条目也要重标。`MEMORY_LABEL_RULE`（`src/project-memory/prompt.ts`，`3cb2c75` 起、`2a231d7` 收紧）要求每条以 `主题·结论` 标签句开头、≤20 字符、句内无句点、以 `。` 收尾，适用于回执里每一条含原样保留的条目（保留的是事实、字面量与 id，不是当前开头，`MEMORY_KEEP_RULE` 同步改为「保事实不保字节」）；显示与检索标题是读时由 `retrievalTitle` 从正文首句派生，不引入标题字段（会成第二份真相并改 journal schema）；改写仍成立的条目时用标签替换开头而不是前置，这是唯一允许的措辞改动、不得据此缩短别处；验收探针 `scripts/check-memory-labels.mjs`（`pnpm check:memory-labels`，`--self-test` 两向自证），用例在 `test/prompt-bounds.test.mjs` 与 `test/retrieval-index.test.mjs`。（fc5）
+- 标签长度·20字符保持不动。2026-11-30 实测 243 条：最短 6、中位 12、最长 20，16 条顶到 20，0 重名；`/memory find` 最宽行 39 显示列（回执一行上限 80 列、CJK 计 2），所以显示不是约束；顶到 20 的几乎都是标识符开头的条目（`ProjectionKey`、`registerCommand`、`archiveEnabled`、`2c-1·SettingsPort`），收紧到 16 只省几百字符；标签总量约 2.9K 字符（整篇 5%、注入 7%），判形状靠 `pnpm check:memory-labels` 而不是改数字。（d0f）
 - 文档语法·sections.ts所有。`src/project-memory/sections.ts` 拥有文档语法：`sectionsFromMarkdown` 只接受纯四 `##` 段、`- ` 项目符号的文档，子行、缩进或 front-matter 会让整篇变成不透明并原样保留，标记必须落在项目符号正文内；该模块还带 `renderMemoryDocument`、`normalizeMemoryEntry`、`sectionsFromToolCall`、`sectionsSemanticallyEmpty` 与 `RECORD_MEMORY_TOOL`。（036）
 - 空骨架门·两半都判。空骨架门：两半都用 `replyIsSemanticallyEmpty` 判渲染后的文档；截断守卫：finish 为 `max-tokens` 或为空（没有终止流事件）的工具调用不可信，两种情况都重试。（c8d, 146）（4ac）
 - 默认cap·唯一来源。`MAX_MEMORY_CHARS` 40000、`MIN_MEMORY_CHARS` 4000、上限 200000，经 `maxMemoryChars` 配置，该默认值的唯一来源（`DEFAULT_CONFIG.maxMemoryChars` 加每个回退 `limit`）；只抬配置字段会留下两个默认值，让省掉 limit 的调用点静默裁剪。（3a3）
@@ -136,6 +138,7 @@
 - 检索重建·锁内做。整理 pass 在写落地之后、仍持 `withMemoryLock` 时重建检索目录（`update.ts` 的 `rebuildCatalog`），重建失败只写一行 `errors.log`、不让 pass 失败——锁外重建会描述另一个宿主换掉的文档。（389）
 - 工具注册·tools端口缺。dsh 插件给模型注册工具的唯一样式是 `ctx.tools.register(defineTool({ name, description, parameters }))`（`@deepseek-ai/dsh-tools` 的 `defineTool`，参照 `@deepseek-ai/dsh-plugin-market` 的 `plugin_market`，常用 `ctx.inject([服务名], …)` 守在服务挂载后才注册）；本仓 `HostPorts`/`HostContext` 都没有 `tools` 端口，所以新增一个会话工具要同时改 `src/host/contract.ts`、`src/host/dsh/` 适配器、`scripts/check-boundary.mjs` 白名单与 `docs/architecture.md` 第 2 节表，并每轮多付一份工具 schema token。（b78）
 - 断句·标题三条规则。`retrievalTitle`（`src/project-memory/retrieval.ts`）的断句规则是不在行内代码内断、ASCII 句点只在后跟空白时结句、冒号不结句（CJK `。；！？` 仍断句），修好后本仓短于 12 码点的标题 63→1；三条用例在 `test/retrieval-index.test.mjs`。（34e）
+- 技能文风·用户要短句白话。用户要求 autolearn 产出的技能正文满足短句、白话书面语、标准术语、结构化、简洁无歧义；而 `src/project-autolearn/prompt.ts` 的 `skillRules()` 只有 `a concise description` 与 `self-contained procedural body` 加两条字符上限，没有任何文风约束——加强度前先用探针量出全量基线再上规则（标签规则 `2a231d7` 的教训）。（cc5）
 
 ## Pitfalls
 - 丢失点·五个都在写前写时。记忆丢失发生在写之前或写时，所以干净重渲染与 tier C 的 0 都证明不了什么：五个丢失点是 `fitMemoryInput` 首尾裁剪、`renderMemoryDocument` 按段落预算丢条目、存储的上下文在适配前被切成 `MAX_CONTEXT_CHARS`、`renderContextDocument` 裁段、`normalizeMemoryDocument` 写时封顶，`ConsolidateReport` 带六个丢失计数加 `memoryWritten`/`contextWritten`；模型在渲染前整条省掉一个事实时 tier C 与整篇重写闸都报 0、状态仍 `updated`，恢复只能手工并经插件自己的 `renderMemoryDocument` 做字节相同往返证明（`032d4a2` 补回 19 个仍成立的字面量）；2026-11-21 同一条 pitfall 一天内被删两次才补上批次 AC 的回填闸。（51c）
@@ -225,6 +228,8 @@
 - 还原脚本·必须串联。两次批量写回 `MEMORY.md` 的还原脚本并行跑时，第二个覆盖第一个的结果、只落 3 条；改成第二个读第一个的输出后 39 条才对得齐——多步改写的文本传递一律串行。（d2a）
 - 补字面量·逐条对HEAD判。补回上一 pass 丢掉的字面量要逐条现读 HEAD 或上游源码：仍成立的补回、上游已变形的按现状改写、记错的不补（2026-11-30 的 39 条是 36 / 3 / 2），并经插件自己的 `recordMemoryDocument` + `withMemoryLock` 写回而不是手改文件；整条丢失的条目要先按 id 集合差异识别（只缺 `dd3`），补回时给旧正文加标签句、同一笔缩短超 20 字符的标签，复测 243/243 合规且对 HEAD 0 丢失（`1817aef`）。（f30）
 - 装好的模块·导入会缺宿主包。profile 的 `node_modules` 只有 peer 依赖（`@deepseek-ai/schemastery`），所以用 `node` 导入已装 `lib/**` 里 import 宿主包的模块（如 `lib/host/dsh/types.js` 的 `@deepseek-ai/dsh-session`）会 `ERR_MODULE_NOT_FOUND`；核对已装内容改读文件字节，或只导入无宿主 import 的模块（`lib/project-memory/prompt.js` 可以直读其中的 `MEMORY_LABEL_RULE`/`NO_OP_RULE`）。（a69）
+- 检索探针·返回state与hits。`searchMemory`（`src/project-memory/retrieval.ts:297`）返回 `{state, total, hits}`、没有 `entries`：探针里写 `r.entries ?? r` 去迭代会以 `TypeError: … is not iterable` 崩。（94b）
+- 候选拒绝·无账本。`rejectCandidate`（`src/project-autolearn/candidate.ts`）只 `rm` 候选文件、不写任何拒绝记录，所以被拒的主题下次还会被重新提议；候选队列里都是 `candidate=true`、单证据的提案（正常技能要至少两条不同已验证 session id 的证据），2026-11-30 经插件路径一次拒掉积压的全部 34 个（备份 `/tmp/skill-candidates-20261130-1752/`），留下的正是这个残余。（637）
 
 ## Index
 - 文档面·README加docs索引。`README.md`/`CHANGELOG.md` 描述当前行为；已发布正文在 `docs/changelog/<version>.md`；`docs/README.md` 是唯一文档索引（长机制文档、`harness/`、`research/`、代码与测试仍引用的各批 spec、放每批简报的 `docs/archive/`），其头部是 `AGENTS.md`/`RULES.md` 的入口；README 是 `package.json` 之外唯一写版本行的地方。（eea）
@@ -240,6 +245,7 @@
 - 路由日志·唯一复盘面。`~/.config/magpie/*.jsonl` 的路由日志（往日压缩）记每一次路由调用的 provider/model 配对、状态与 effort——重启后判断辅助调用是否发出的唯一办法；其 `in`/`out` 只数未缓存输入输出，所以一整轮 codex 可能记 `in=4` 而真实提示大小在 `up_bytes`、`up_parts.system`/`tools`、`cache_write` 里；网关的模型目录是 `~/.codex/magpie-models.json`。（dd1）
 - 维护技能·先加载它。`.agents/skills/dsh-project-context-maintenance/SKILL.md` 把记忆、归档、交接与 autolearn 维护路由到对应命令、文件或流程技能；先加载它再进具体流程。（a47）
 - 受跟踪技能·各管一流程。细节在各自 `SKILL.md`：`dsh-command-receipt-render-verify`（回执设计）、`dsh-plugin-settings-card-key-wiring`（配置键到四张设置卡）、`dsh-profile-sha-pin-lib-parity-verify`（SHA pin 与逐文件 sha256）、`dsh-batch-residual-closure`（收口一批残余）、`dsh-readme-doc-split-loss-proof`（README 拆手册）、`dsh-readonly-state-core-extension`（状态核加态）。（583）
+- 验收技能·prompt重写pass。`.agents/skills/dsh-memory-prompt-rewrite-pass-acceptance/SKILL.md`（`33ee475` 激活、autolearn 派生）拥有改 `src/project-memory/prompt.ts` 规则后的验收：按行为证 liveness（合规数 7/243 → 230/243，而不是看进程启动时间）、用条目 id 集合差分判丢条、经插件写路径补回；它如实记着 `MEMORY_KEEP_RULE` 的措辞没有用例覆盖（变异全绿）。（a9b）
 - reconcile·spec拥有分派。`/memory reconcile` 与 `--accept <id>` 的分派、回执形状与 id 规则（三或四位小写十六进制；`--accept` 对可退役三态拒绝并指向 `/memory update`，其余写侧车 v3 的 `confirmed`）由 `docs/batch-aa2-reconcile-spec.md` 拥有，实现与回执在 `src/project-memory/{index,report}.ts`，状态机在 `entry-state.ts` + `entry-states.ts`。（396）
 - purge.log·只在真删时写。`.agents/memory/purge.log` 只在清理 pass 真删了东西时写一行（`reason=auto removed=N … trash=trash/<date>.tar result=ok`），所以 `/memory update` 后行数不变说明什么都没清。（efe）
 - provenance·动profile前。每份 `vendor/dsh-project-context-0.4.3.tgz.provenance.txt` 记着来源提交、三步替换、逐文件校验和、回滚路径与生效时机——动别人的 profile 前先读。（dcf）
@@ -250,3 +256,4 @@
 - 设置卡·渲染入口。`client/settings-card.tsx` 是设置卡渲染入口（批次 AC 起无页签，一套组件按传入的行表服务四张卡包 `SettingsForm`；此前三个页签的面板都留在 DOM 只切可见性，所以切换不丢已暂存编辑、底部仍是一次保存一次原子写 `bfea9cd`），行与分组在 `client/card-fields.ts`（`ROWS`/`SECTIONS`），几何在 `client/styles.ts`（`dshPcRow`）；套件 `test/settings-form.test.mjs` 与 `test/card-render.test.mjs`。（36b）
 - 重启验收·证据目录。`.agents/evidence/2026-11-21-post-restart-acceptance/README.md` 记着重启后验收：驻留模块 sha256、client bundle 的 `rev` 复算与负控制（`lib/client.js` 在宿主 isolate 里 `not loaded`）。（202）
 - 压缩与标签·两类取证。`.agents/evidence/2026-11-29-memory-shorten/`（`1-candidates.mjs`/`2-shorten.mjs`/`3-verify.mjs`/`measurements.txt`/`finding.md`，全指针化实测）与 `.agents/evidence/2026-11-29-label-rule-prepass-fit/probe.mjs`（标签规则上线前写路径预检，rc=0）。（5f8）
+- autolearn布局·注入与候选。`src/project-autolearn/` 的 pass 面：`pass.ts`（前进与回溯两轮 pass）、`inventory.ts`（`<existing-skills>` 清单行与 `learnedBodies`）、`prompt.ts`（`skillRules()` 九条与 `RECORD_SKILL_TOOL` 提示）、`candidate.ts`（`approveCandidate`/`rejectCandidate` 与候选门）、`schema.ts`（工具 schema）、`reasons.ts`（拒绝码本地化）。（1dd）
