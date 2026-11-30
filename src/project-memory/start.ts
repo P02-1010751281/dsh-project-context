@@ -43,6 +43,8 @@ import {
 	memoryAcceptReply,
 	memoryDoubtReply,
 	memoryReconcileReply,
+	memoryRetireReply,
+	retireEntry,
 } from "./reconcile.js";
 import {
 	memoryFindReply,
@@ -255,8 +257,8 @@ export function start(host: HostContext, entry: PluginConfig): void {
 
 	host.registerCommand({
 		name: "memory",
-		description: "Show this project's memory location and status, 'update' to consolidate now, 'prune' to preview the cleaning channel, 'reconcile' to list entries whose cited files changed, 'doubt <id>' to withdraw a confirmation you no longer stand behind, or 'find <keyword>' to search the entry catalog",
-		input: { hint: "status | update | prune [--apply] | reconcile [--accept <id>] | doubt <id> | find <keyword>" },
+		description: "Show this project's memory location and status, 'update' to consolidate now, 'prune' to preview the cleaning channel, 'reconcile' to list entries whose cited files changed, 'doubt <id>' to withdraw a confirmation you no longer stand behind, 'retire <id>' to move an entry out of the document and leave a tombstone, or 'find <keyword>' to search the entry catalog",
+		input: { hint: "status | update | prune [--apply] | reconcile [--accept <id>] | doubt <id> | retire <id> | find <keyword>" },
 		handler: async ({ agent, rawInput, signal }) => {
 			const verb = (rawInput ?? "").trim().toLowerCase();
 			const config = currentConfig();
@@ -324,12 +326,25 @@ export function start(host: HostContext, entry: PluginConfig): void {
 				const states = await memoryEntryStates(projectRoot, memory.text, config, language);
 				return memoryDoubtReply(await doubtEntryState(projectRoot, memory.text, states, tid), tid, language);
 			}
+			if (verb === "retire" || verb.startsWith("retire ")) {
+				const projectRoot = await getProjectRoot(projectCwd(agent.session));
+				const tid = verb.slice("retire".length).trim();
+				if (!/^[0-9a-f]{3,4}$/.test(tid)) {
+					return { kind: "error" as const, text: pick(language,
+						"用法：/memory retire <id>\n条目 id 是三个或四个小写十六进制字符，/memory reconcile 会显示它们。",
+						"Usage: /memory retire <id>\nAn entry id is three or four lower-case hex characters, as shown by /memory reconcile.") };
+				}
+				// Retiring writes the document, so the id has to be the one this read carries: the same cap
+				// the reconcile and doubt verbs use keeps a read-cut entry from reading as unknown.
+				const memory = await loadMemory(projectRoot, config.maxMemoryChars);
+				return memoryRetireReply(await retireEntry(projectRoot, memory.text, tid, config.maxMemoryChars), tid, language);
+			}
 			// `status` is a word here, not only the bare form: every sibling command spells it out
 			// (`/handoff status`, `/session-log status`, `/autolearn status`), so rejecting the spelling
 			// that works everywhere else was the one inconsistent surface. Both reach the same receipt.
 			if (verb !== "" && verb !== "status") return { kind: "error" as const, text: pick(language,
-					`未知选项「${verb}」。用法：/memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory doubt <id> | /memory find <关键词>`,
-					`Unknown option "${verb}". Usage: /memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory doubt <id> | /memory find <keyword>`) };
+					`未知选项「${verb}」。用法：/memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory doubt <id> | /memory retire <id> | /memory find <关键词>`,
+					`Unknown option "${verb}". Usage: /memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory doubt <id> | /memory retire <id> | /memory find <keyword>`) };
 			const projectRoot = await getProjectRoot(projectCwd(agent.session));
 			const memory = await loadMemory(projectRoot, config.maxMemoryChars);
 			return memoryStatusReply(memory, {

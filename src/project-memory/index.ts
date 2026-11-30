@@ -21,7 +21,7 @@ import { start } from "./start.js";
 // The public surface of this entry stayed where it was: the report layer lives in `report.ts` and
 // the pass in `update.ts`, so the symbols other modules and the test suite import from `index.js`
 // are re-exported here verbatim.
-export { acceptEntryState, doubtEntryState, memoryAcceptReply, memoryDoubtReply, memoryReconcileReply } from "./reconcile.js";
+export { acceptEntryState, doubtEntryState, memoryAcceptReply, memoryDoubtReply, memoryReconcileReply, memoryRetireReply, retireEntry } from "./reconcile.js";
 export { memoryPruneReply, memoryStatusReply, memoryUpdateReply } from "./report.js";
 export type { ConsolidateReport, ConsolidateStatus, RefusedLoss } from "./report.js";
 export { consolidateProject } from "./update.js";

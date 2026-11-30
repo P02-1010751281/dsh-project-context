@@ -18,7 +18,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { acceptEntryState, apply as applyMemory, doubtEntryState, memoryAcceptReply, memoryDoubtReply, memoryReconcileReply } from "../lib/project-memory/index.js";
+import { acceptEntryState, apply as applyMemory, doubtEntryState, memoryAcceptReply, memoryDoubtReply, memoryReconcileReply, memoryRetireReply, retireEntry } from "../lib/project-memory/index.js";
 import { memoryEntryStates } from "../lib/project-memory/entry-states.js";
 import { sectionsFromMarkdown } from "../lib/project-memory/sections.js";
 import { memoryExpiryRule } from "../lib/project-memory/consolidate.js";
@@ -405,6 +405,47 @@ test("the doubt receipt names what it took back, in both languages", () => {
 });
 
 // ---------------------------------------------------------------------------------------------------
+// The manual retirement: one entry out, one tombstone in
+// ---------------------------------------------------------------------------------------------------
+
+test("a retire removes one entry, leaves a tombstone, and keeps the rest", async () => {
+	const root = await projectDir();
+	const sections = { project: ["keep this one（aaa）", "retire this one（bbb）"] };
+	await writeMemory(root, sections);
+	const memoryFile = path.join(root, ".agents", "memory", "MEMORY.md");
+
+	const result = await retireEntry(root, doc(sections), "bbb", 60_000);
+	assert.equal(result.kind, "retired");
+	assert.match(result.title, /retire this one/);
+	assert.equal(result.tombstoned, true, "a first retirement must write the tombstone");
+
+	const after = await readFile(memoryFile, "utf8");
+	assert.doesNotMatch(after, /retire this one/, "the retired entry must leave the document");
+	assert.match(after, /keep this one/, "the other entries must stay");
+	const tombstones = await readFile(path.join(root, ".agents", "memory", "retired.md"), "utf8");
+	assert.match(tombstones, /retire this one/, "the fact stays readable in the tombstone list");
+
+	// A second retire of the same id has nothing to remove and must not touch the document.
+	const again = await retireEntry(root, after, "bbb", 60_000);
+	assert.equal(again.kind, "unknown-entry", "the id is gone from the document, so it is unknown, not silently redone");
+	assert.equal(await readFile(memoryFile, "utf8"), after, "a refused retire writes nothing");
+});
+
+test("the retire receipt says where the text still lives, in both languages", () => {
+	const zh = memoryRetireReply({ kind: "retired", title: "retire this one", tombstoned: true }, "bbb", "zh");
+	assert.equal(zh.kind, "success");
+	assert.match(zh.text, /^记忆退休 bbb：已移出文档，墓碑已记。/);
+	assert.match(zh.text, /memory\.jsonl 的历史/, "an undo path must be named, or the command reads as a delete");
+	const en = memoryRetireReply({ kind: "retired", title: "keep this one", tombstoned: false }, "bbb", "en");
+	assert.match(en.text, /^Memory retire bbb: removed from the document, tombstone already present\./);
+	assert.equal(memoryRetireReply({ kind: "no-room" }, "bbb", "en").kind, "error");
+	assert.match(memoryRetireReply({ kind: "no-room" }, "bbb", "en").text, /section budget or item cap/);
+	assert.match(memoryRetireReply({ kind: "refused-write" }, "bbb", "en").text, /changed after it was read/);
+	assert.match(memoryRetireReply({ kind: "unknown-entry" }, "fff", "en").text, /no entry fff/);
+	assert.match(memoryRetireReply({ kind: "unreadable-store" }, "bbb", "en").text, /nothing was changed/);
+});
+
+// ---------------------------------------------------------------------------------------------------
 // Wiring: the command the host registers really routes to it
 // ---------------------------------------------------------------------------------------------------
 
@@ -481,4 +522,32 @@ test("the registered /memory command routes 'doubt', and the usage line names it
 	// The unknown-verb line must list every verb the command now accepts.
 	const unknown = await handler({ agent, rawInput: "nonsense", signal: undefined });
 	assert.match(unknown.text, /\/memory doubt <id>/, "the usage line must not hide a verb the command accepts");
+});
+
+test("the registered /memory command routes 'retire', and the usage line names it", async () => {
+	const root = await projectDir();
+	await writeMemory(root, { project: ["keep this one（aaa）", "retire this one（bbb）"] });
+	let handler;
+	applyMemory(
+		{
+			logger: { info() {}, warn() {} },
+			systemPrompt: { context: () => undefined },
+			on: () => () => undefined,
+			commands: { register: (registration) => { handler = registration.handler; } },
+		},
+		{ memoryEnabled: true },
+	);
+	const agent = { session: { header: { cwd: root }, deriveMessages: () => [], snapshotEvents: () => [] } };
+
+	const receipt = await handler({ agent, rawInput: "retire bbb", signal: undefined });
+	assert.equal(receipt.kind, "success", receipt.text);
+	assert.match(receipt.text, /Memory retire bbb: removed from the document/);
+	assert.doesNotMatch(await readFile(path.join(root, ".agents", "memory", "MEMORY.md"), "utf8"), /retire this one/);
+
+	// A malformed id is a usage error, and the unknown-verb line lists every verb the command takes.
+	const bad = await handler({ agent, rawInput: "retire zz", signal: undefined });
+	assert.equal(bad.kind, "error");
+	assert.match(bad.text, /\/memory retire <id>/);
+	const unknown = await handler({ agent, rawInput: "nonsense", signal: undefined });
+	assert.match(unknown.text, /\/memory retire <id>/, "the usage line must not hide a verb the command accepts");
 });

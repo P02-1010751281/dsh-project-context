@@ -12,7 +12,7 @@
  * The body is `start.ts`: this file is the cordis entry and nothing else.
  */
 import type { Context } from "../host/contract.js";
-export { acceptEntryState, doubtEntryState, memoryAcceptReply, memoryDoubtReply, memoryReconcileReply } from "./reconcile.js";
+export { acceptEntryState, doubtEntryState, memoryAcceptReply, memoryDoubtReply, memoryReconcileReply, memoryRetireReply, retireEntry } from "./reconcile.js";
 export { memoryPruneReply, memoryStatusReply, memoryUpdateReply } from "./report.js";
 export type { ConsolidateReport, ConsolidateStatus, RefusedLoss } from "./report.js";
 export { consolidateProject } from "./update.js";

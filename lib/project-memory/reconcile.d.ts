@@ -112,4 +112,49 @@ export declare function memoryDoubtReply(result: DoubtResult, tid: string, langu
     kind: "success" | "error";
     text: string;
 };
+/** What one manual retirement did. */
+type RetireResult = {
+    readonly kind: "retired";
+    readonly title: string;
+    readonly tombstoned: boolean;
+} | {
+    readonly kind: "unknown-entry";
+} | {
+    readonly kind: "unreadable-store";
+} | {
+    readonly kind: "no-room";
+} | {
+    readonly kind: "refused-write";
+};
+/**
+ * Move one entry out of the document and leave a tombstone: the manual form of what a pass does by rule.
+ *
+ * The rules are the pass's, reused rather than re-implemented: the write goes through
+ * `recordMemoryDocument` under `withMemoryLock` after a backup (so the journal stays the authority and
+ * the render is a projection of it), the sidecar is pruned to the ids that landed, and the tombstone is
+ * the prompt block that stops the fact from being written back. Two refusals are load-bearing: a render
+ * that would drop a *different* entry is `no-room` (a retire removes exactly one entry), and a journal
+ * that changed under the read is `refused-write` (the newer document wins).
+ * @param projectRoot - the project whose memory is written.
+ * @param text - the loaded memory document.
+ * @param tid - the entry id to retire.
+ * @param limit - the character cap, the project's `maxMemoryChars`.
+ * @returns what happened, for the receipt.
+ */
+export declare function retireEntry(projectRoot: string, text: string, tid: string, limit: number): Promise<RetireResult>;
+/**
+ * The `/memory retire <id>` reply.
+ *
+ * The first line carries the payload — the id and whether the tombstone is new — because the client
+ * folds a command card to one line. The last sentence always names where the text still lives: a retire
+ * that a reader cannot undo reads as a delete.
+ * @param result - what the retirement did.
+ * @param tid - the entry id the user named.
+ * @param language - the receipt's resolved language.
+ * @returns the command result.
+ */
+export declare function memoryRetireReply(result: RetireResult, tid: string, language?: DocumentLanguage): {
+    kind: "success" | "error";
+    text: string;
+};
 export {};
