@@ -19,6 +19,7 @@
 | [batch-v-memory-staleness-spec.md](./batch-v-memory-staleness-spec.md) | 记忆条目的内容漂移（Batch V 规格）：源绑定、四态判定、只标不删；预检证据在 `.agents/evidence/2026-11-20-batch-v-preflight/` |
 | [memory-rewrite-loss-gate-spec.md](./memory-rewrite-loss-gate-spec.md) | 记忆整篇重写会静默概括（规格）：tier C 的盲区、标识符存活校验、首版只报不拒 |
 | [retrieval-index-design.md](./retrieval-index-design.md) | 检索层（已落地，A+B）：条目目录 `index.json` + `/memory find` 关键词排序、四种状态与退化路径；406-12 的实测瘦身方案在 `.agents/evidence/2026-11-29-metacrypto-memory-slim/` |
+| [batch-ad-memory-mechanism-spec.md](./batch-ad-memory-mechanism-spec.md) | 记忆机制的诊断与提案（Batch AD）：一个 cap 绑住注入/写入/存储三笔预算、上限被吃满的实测，拆成核心/档案/增量写四个批次；**待裁定**，无代码改动 |
 | [batch-aa-state-machines-spec.md](./batch-aa-state-machines-spec.md) | 批次 AA 规格（2026-11-21）：三个核的状态机、两只过期探测器、碎片整理与核心间咬合；§7/§11 是裁定与落地状态，§12–§14 已落地 AA3（会话日志状态判定）、AA4（技能核）、AA6（两个设置项） |
 | [batch-aa2-reconcile-spec.md](./batch-aa2-reconcile-spec.md) | AA2 规格：内容漂移 → **七态状态机**。实测 25 条有绑定、6 条已漂移（精度 1/6，故不自动退役）；§12 是最终形状（七态、五类事实、谁能点转移、每个状态必须有出口），AA2a–AA2e 已落地；会话日志状态判定（AA3）见批次 AA 规格 §12 |
 | [batch-ac-settings-split-spec.md](./batch-ac-settings-split-spec.md) | 设置卡片拆分的规格（四份 schema / 四个命名空间 / 四张卡）；含 6 个待拍板点。**已落地**（`fc414cf`，随 v0.5.0 发布），本文件保留当时的设计与裁定 |
