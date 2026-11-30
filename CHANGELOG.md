@@ -10,6 +10,26 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**技能术语：术语表禁止的异名在写入前被拒（2026-11-30）**
+
+- 新增：`BANNED_SYNONYMS` 与 `bannedSynonyms(text)`（`src/project-autolearn/skill.ts`）——`docs/GLOSSARY.md`
+  § 禁止的同义异名 的 13 条异名，匹配前先抹掉围栏与行内代码，所以命令自己的字面量不算。`shapeRejection`
+  以新码 `banned-synonym` 拒绝带异名的提案，**路由线与正文都算**（描述每轮进系统提示，正文每次打开都被读）。
+- 为什么现在才做：改前这条口径只存在于提示词（「术语按 `docs/GLOSSARY.md`」），没有任何判定；现读 52 个
+  技能对 13 条异名是 0 命中，所以这是一条零误报的门，不是一次批量重写。
+- 两条异名是规范词的前缀（`设置卡` ⊂ `设置卡片`、`清洗` ⊂ `清洗通道`），裸匹配会连该写的词一起拒掉，
+  所以 `CANONICAL_SUFFIX` 用负向先行断言排掉。
+- 改：`scripts/check-skill-style.mjs` 增加第四项判定（术语），自证里补一条异名样本；提示词与 `record_skill`
+  的 schema 各自写明这条门。
+- 单一所有者加漂移守门：列表在 `skill.ts`，`test/skill-style.test.mjs` 解析术语表那一节并断言两个集合相等，
+  文档改了词表而代码没跟上会直接变红。
+- 用例：`a banned synonym is refused, and the canonical term is not`、
+  `the banned-synonym list is the glossary's banned-synonym table`。
+- 变异：让匹配恒空（`filter(() => false && …)`，可编译）→ 前一条用例与探针自证变红；从列表删掉 `尾标`
+  → 只有漂移用例变红。
+- 未覆盖：「白话书面语」仍只写在提示词里，没有判定；`banned-synonym` 的拒因文案不点具体哪个词（拒因目前
+  只带 code，不带载荷）。
+
 **技能分层：`references/` 渐进式披露（2026-11-30）**
 
 - 新增：技能正文可以用末尾的 `## Reference: <kebab-name>` 小节携带细节（长表格、字面量清单、长例子），
