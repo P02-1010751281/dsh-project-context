@@ -42,6 +42,53 @@ export declare function vagueDirectives(body: string): string[];
  * asks for `## When to use` first, but only this predicate is load-bearing.
  */
 export declare function bodyHasSection(body: string): boolean;
+/** At most this many reference files per skill: enough to move tables and literal lists out. */
+export declare const MAX_SKILL_REFERENCES = 8;
+/** A reference file is read the same way as a body, so it gets the same budget. */
+export declare const MAX_SKILL_REFERENCE_CHARS = 20000;
+/** A reason a body cannot become a skill plus reference files. */
+export type SkillSplitProblem = "reference-misplaced" | "reference-invalid-name" | "reference-duplicate" | "reference-too-long" | "too-many-references";
+/** One reference file: the slug in its path, the text that becomes the file. */
+export interface SkillReference {
+    readonly slug: string;
+    readonly text: string;
+}
+/** Where a reference file lives, relative to the skill's own directory. */
+export declare function referencePath(slug: string): string;
+/**
+ * Split the model's one document into the `SKILL.md` body and its reference files.
+ *
+ * Progressive disclosure is a *layout* of the same document, not a second field the model has to
+ * fill: everything from the first `## Reference: <slug>` heading to the end becomes a file under
+ * `references/`, and the body keeps the routing line and the steps. The rule that makes it parseable
+ * is that the reference block is trailing — a normal heading after the first reference heading is
+ * `reference-misplaced` rather than silently folded into a file.
+ *
+ * A body with no reference heading splits into itself and no files, which is the shape every skill
+ * had before this existed.
+ */
+export declare function splitSkillReferences(body: string): {
+    body: string;
+    references: SkillReference[];
+    problems: SkillSplitProblem[];
+};
+/**
+ * The pointer block a split skill carries instead of the detail: the model that loads the skill has
+ * to know the files exist, and a skill whose body silently lost a table would read as complete.
+ */
+export declare function referenceIndex(references: readonly SkillReference[]): string;
+/**
+ * The files a live skill becomes: the `SKILL.md` with the pointer block, and one file per reference.
+ * A candidate stays one document (see `skillDocument`), because it has to be approved before it may
+ * write anything beyond its own staging file.
+ */
+export declare function skillDocuments(skill: ProposedSkill): {
+    main: string;
+    files: {
+        path: string;
+        text: string;
+    }[];
+};
 /** True when this `SKILL.md` carries the pipeline's provenance marker (frontmatter or body). */
 export declare function autolearnProvenance(raw: string): boolean;
 /** The body with the marker stripped, so a merge prompt never carries pipeline metadata. */

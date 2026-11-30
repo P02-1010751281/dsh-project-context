@@ -12,7 +12,7 @@ import { evidenceOfDocument, readEvidenceCorpus, withEvidenceFrontmatter } from 
 import { collectSkillInventory, type SkillInventory } from "./inventory.js";
 import { rejectedText, type AutolearnRejection } from "./reasons.js";
 import { bindSkills } from "./skill-state-source.js";
-import { MAX_SKILL_DESCRIPTION_CHARS, type ProposedSkill, autolearnProvenance, bodyHasSection, promotedDocument, skillBody, skillBodyUnsafe, skillDescription, skillDocument, vagueDirectives } from "./skill.js";
+import { MAX_SKILL_DESCRIPTION_CHARS, type ProposedSkill, autolearnProvenance, bodyHasSection, promotedDocument, referenceIndex, skillBody, skillBodyUnsafe, skillDescription, skillDocument, skillDocuments, splitSkillReferences, vagueDirectives } from "./skill.js";
 
 /** A live skill must be grounded in at least two archived sessions; a candidate in one. */
 const MIN_SKILL_SESSIONS = 2;
@@ -28,6 +28,21 @@ function candidatesDir(projectRoot: string): string {
 
 function candidateFile(projectRoot: string, name: string): string {
 	return path.join(candidatesDir(projectRoot), `${name}.md`);
+}
+
+/**
+ * Write a skill directory: the `SKILL.md` plus every reference file the body split into.
+ *
+ * The `references/` directory is replaced, not merged: an update rewrites the whole body, so a file
+ * that the new body no longer names has to go, or the skill would keep a stale document that reads as
+ * current. Only the pipeline's own skills reach this path — the live path refuses an existing name
+ * and the approve path refuses a document without the provenance marker.
+ */
+async function writeSkillDirectory(projectRoot: string, name: string, documents: { main: string; files: { path: string; text: string }[] }): Promise<void> {
+	const directory = path.join(skillsDir(projectRoot), name);
+	await writeAtomic(path.join(directory, "SKILL.md"), documents.main);
+	await rm(path.join(directory, "references"), { recursive: true, force: true });
+	for (const file of documents.files) await writeAtomic(path.join(directory, file.path), file.text);
 }
 
 function candidateBody(raw: string): string {
@@ -57,6 +72,11 @@ export function shapeRejection(description: string, body: string): AutolearnReje
 	// one module the prompt, the probe and this predicate read.
 	if (!bodyHasSection(body)) return { code: "body-not-structured" };
 	if (vagueDirectives(body).length > 0) return { code: "vague-directive" };
+	// A `## Reference:` block becomes files on the live path, so a block that cannot become files is
+	// refused here rather than discovered by the write. The report is the first problem, in a stable
+	// order, so a fixed proposal reports the same thing twice.
+	const split = splitSkillReferences(body);
+	if (split.problems.length > 0) return { code: split.problems[0] };
 	return undefined;
 }
 
@@ -137,7 +157,8 @@ export async function saveProposedSkill(
 	// The publish path keeps its blanket refusal, whatever the destination carries: it is the belt to
 	// the approve path's braces, so a model that asks for a direct supersede cannot bypass the gate.
 	if (replaced) return { rejected: { code: "skill-exists", name: skill.name } };
-	await writeAtomic(destination, withEvidenceFrontmatter(skillDocument(skill), verifiedEvidence(skill.evidence, archived)));
+	const documents = skillDocuments(skill);
+	await writeSkillDirectory(projectRoot, skill.name, { main: withEvidenceFrontmatter(documents.main, verifiedEvidence(skill.evidence, archived)), files: documents.files });
 	return "live";
 }
 
@@ -208,7 +229,13 @@ export async function approveCandidate(projectRoot: string, name: string | undef
 	// The candidate's own name owns the destination, so its previous body is not a conflict with itself.
 	const corpus = await readEvidenceCorpus(projectRoot, { exclude: name });
 	const conflicts = conflictFindings({ name, text: body }, corpus.skills, corpus.memory, language);
-	await writeAtomic(destination, withEvidenceFrontmatter(promotedDocument(name, description, body), evidence));
+	const split = splitSkillReferences(body);
+	// The candidate staged the references inline (one file has to survive until a human decides);
+	// approval is what turns the layout into files.
+	const documents = split.references.length === 0
+		? { main: promotedDocument(name, description, body), files: [] as { path: string; text: string }[] }
+		: { main: promotedDocument(name, description, `${split.body}\n\n${referenceIndex(split.references)}`), files: split.references.map((reference) => ({ path: `references/${reference.slug}.md`, text: `${reference.text}\n` })) };
+	await writeSkillDirectory(projectRoot, name, { main: withEvidenceFrontmatter(documents.main, evidence), files: documents.files });
 	// The baseline is taken here, once, from the document that actually landed: a skill approved today
 	// must not be judged against a body it never had, and a later refresh would erase drift.
 	await bindSkills(projectRoot, [name]);

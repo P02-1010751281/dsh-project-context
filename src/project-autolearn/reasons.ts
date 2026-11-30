@@ -26,6 +26,11 @@ export type AutolearnRejection =
 	| { readonly code: "injection" }
 	| { readonly code: "body-not-structured" }
 	| { readonly code: "vague-directive" }
+	| { readonly code: "reference-misplaced" }
+	| { readonly code: "reference-invalid-name" }
+	| { readonly code: "reference-duplicate" }
+	| { readonly code: "reference-too-long" }
+	| { readonly code: "too-many-references" }
 	| { readonly code: "needs-candidate-evidence" }
 	| { readonly code: "needs-two-sessions" }
 	| { readonly code: "skill-exists"; readonly name: string }
@@ -65,6 +70,16 @@ export function rejectedText(reason: AutolearnRejection, language: DocumentLangu
 			return pick(language, "正文没有小节标题（缺少 `##` 段）", "body has no section heading");
 		case "vague-directive":
 			return pick(language, "正文用了模糊措辞（如 as needed / appropriate / 酌情）", "body leaves the choice open (as needed / appropriate / etc.)");
+		case "reference-misplaced":
+			return pick(language, "参考段之后还有别的小节（参考段必须在末尾）", "a heading follows the reference block (references go last)");
+		case "reference-invalid-name":
+			return pick(language, "参考段的文件名不是 kebab-case 或超过 40 字符", "reference file name is not kebab-case or is over 40 characters");
+		case "reference-duplicate":
+			return pick(language, "参考段文件名重复", "two reference sections share a name");
+		case "reference-too-long":
+			return pick(language, "参考段超过正文字符上限", "a reference section is over the body limit");
+		case "too-many-references":
+			return pick(language, "参考段过多", "too many reference sections");
 		case "needs-candidate-evidence":
 			return pick(language, "需要一个已核对的会话 id", "needs at least one verified session id");
 		case "needs-two-sessions":

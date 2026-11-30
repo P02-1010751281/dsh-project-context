@@ -43,7 +43,7 @@ export const RECORD_SKILL_TOOL: PluginTool = {
 					},
 					body: {
 						type: "string",
-						description: `Markdown procedure: \`## When to use\` first, then numbered steps with exact commands and paths, at most ${MAX_SKILL_BODY_CHARS} characters. A body with no \`##\` section or with a vague directive ("as needed", "appropriate", "etc.") is refused.`,
+						description: `Markdown procedure: \`## When to use\` first, then numbered steps with exact commands and paths, at most ${MAX_SKILL_BODY_CHARS} characters. Long tables and literal lists go last, under \`## Reference: <kebab-name>\` headings: code stores each as \`references/<name>.md\` and leaves a pointer in the body. A body with no \`##\` section, a vague directive ("as needed", "appropriate", "etc."), or a heading after the reference block is refused.`,
 					},
 					evidence: {
 						type: "array",

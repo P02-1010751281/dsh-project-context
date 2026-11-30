@@ -32,6 +32,16 @@ export type AutolearnRejection = {
 } | {
     readonly code: "vague-directive";
 } | {
+    readonly code: "reference-misplaced";
+} | {
+    readonly code: "reference-invalid-name";
+} | {
+    readonly code: "reference-duplicate";
+} | {
+    readonly code: "reference-too-long";
+} | {
+    readonly code: "too-many-references";
+} | {
     readonly code: "needs-candidate-evidence";
 } | {
     readonly code: "needs-two-sessions";

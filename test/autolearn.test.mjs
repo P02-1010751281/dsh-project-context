@@ -1502,6 +1502,11 @@ test("every admission refusal and every skip has a Chinese sentence, and the Eng
 		{ code: "injection" },
 		{ code: "body-not-structured" },
 		{ code: "vague-directive" },
+		{ code: "reference-misplaced" },
+		{ code: "reference-invalid-name" },
+		{ code: "reference-duplicate" },
+		{ code: "reference-too-long" },
+		{ code: "too-many-references" },
 		{ code: "needs-candidate-evidence" },
 		{ code: "needs-two-sessions" },
 		{ code: "skill-exists", name: "alpha" },
@@ -1521,4 +1526,43 @@ test("every admission refusal and every skip has a Chinese sentence, and the Eng
 	assert.equal(rejectedText({ code: "skill-exists", name: "alpha" }), 'skill "alpha" already exists');
 	assert.equal(skippedText({ code: "no-material" }), "the project has no memory or context to learn from; no model call was made");
 	assert.match(rejectedText({ code: "skill-exists", name: "alpha" }, "zh"), /^技能「alpha」已存在$/);
+});
+
+
+const REFERENCE_TABLE = ["## Reference: host-matrix", "", "| host | port |", "|---|---|", "| 406-12 | 22 |", ""].join("\n");
+
+test("a trailing reference block becomes files, and the body keeps only a pointer", async () => {
+	const root = await project({ sessions: ["session-a", "session-b"], index: ["session-a", "session-b"] });
+	const body = `${BODY}\n${REFERENCE_TABLE}`;
+	const outcome = await saveProposedSkill(root, { name: "release-refs", description: "cut a release", body, evidence: ["session-a", "session-b"], candidate: false, reason: "" }, new Set(["session-a", "session-b"]));
+	assert.equal(outcome, "live");
+	const main = await readFile(path.join(skillsDir(root), "release-refs", "SKILL.md"), "utf8");
+	assert.match(main, /## Reference files\n\n- `references\/host-matrix\.md`/, "the body names the file it no longer carries");
+	assert.ok(!main.includes("| 406-12 | 22 |"), "the table left the body");
+	assert.equal(await readFile(path.join(skillsDir(root), "release-refs", "references", "host-matrix.md"), "utf8"), `${REFERENCE_TABLE.split("\n").slice(1).join("\n").trim()}\n`);
+});
+
+test("approval turns a candidate's inline reference block into files", async () => {
+	const root = await project({ sessions: ["session-a"], index: ["session-a"] });
+	await mkdir(path.join(memoryDir(root), "skill-candidates"), { recursive: true });
+	const body = `${BODY}\n${REFERENCE_TABLE}`;
+	assert.equal(await saveProposedSkill(root, { name: "draft-refs", description: "a draft", body, evidence: ["session-a"], candidate: true, reason: "" }, new Set(["session-a"])), "candidate");
+	const staged = await readOptional(path.join(memoryDir(root), "skill-candidates", "draft-refs.md"));
+	assert.ok(staged.includes("| 406-12 | 22 |"), "a candidate stages the reference inline: one file has to survive until a human decides");
+	const approved = await approveCandidate(root, "draft-refs");
+	assert.equal(approved.ok, true, approved.message);
+	const main = await readFile(path.join(skillsDir(root), "draft-refs", "SKILL.md"), "utf8");
+	assert.match(main, /- `references\/host-matrix\.md`/);
+	assert.ok((await readFile(path.join(skillsDir(root), "draft-refs", "references", "host-matrix.md"), "utf8")).includes("| 406-12 | 22 |"));
+	assert.equal(await readOptional(path.join(memoryDir(root), "skill-candidates", "draft-refs.md")), "", "the staged candidate is consumed");
+});
+
+test("a reference block that cannot become files is refused, and an ordinary heading is not", () => {
+	const withHeadingAfter = `${BODY}\n${REFERENCE_TABLE}\n## Steps\n\n1. More.\n`;
+	assert.deepEqual(shapeRejection("a workflow", withHeadingAfter), { code: "reference-misplaced" });
+	assert.deepEqual(shapeRejection("a workflow", `${BODY}\n## Reference: Not-Kebab\n\ntext\n`), { code: "reference-invalid-name" });
+	assert.deepEqual(shapeRejection("a workflow", `${BODY}\n## Reference: a\n\none\n\n## Reference: a\n\ntwo\n`), { code: "reference-duplicate" });
+	// The control: the same body without a reference heading still passes, so the rule is not a gate on
+	// "must have references".
+	assert.equal(shapeRejection("a workflow", BODY), undefined);
 });
