@@ -10,6 +10,34 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**技能语料：路由式描述与分节正文（2026-11-30）**
+
+- 改：`MAX_SKILL_DESCRIPTION_CHARS` 从 1024 收到 120（`src/project-autolearn/skill.ts`）。description 是
+  路由线、不是文档：它每轮进系统提示、每个 autolearn pass 又带一份全量清单。改前现读：52 个技能合计
+  15,749 字符（中位 305、最长 490），最长的几条把自己的正文复述了一遍；改后 4,705 字符。
+- 改：写入路径开始拒绝两种正文形状——没有 `##` 小节的正文（`body-not-structured`）与带模糊措辞的正文
+  （`vague-directive`：as needed / appropriate / if necessary / etc. / 适当 / 尽量 / 酌情 / 视情况）。
+  判定前先把围栏与行内代码抹掉，所以命令自己的字面量不算模糊措辞。拒因两语言句子在 `reasons.ts`，
+  `test/autolearn.test.mjs` 的「每个拒因都有中文句子」用例同时纳入这两个码。
+- 改：`SKILL_STYLE_RULES`（`prompt.ts`）把同一套规则写进两个提示词，`record_skill` 的 schema 同步说明
+  「路由线 + `## When to use` 开头」的形状，模型在写的地方就能读到约束。
+- 新增：`scripts/check-skill-style.mjs`（`pnpm check:skill-style`）量语料：描述长度、有无 `## 小节、
+  模糊措辞、以及正文里超过 40 词的散文句占比（上限一成；表格行、列表、引用与注释不计入，围栏与行内代码
+  先抹掉）。`--self-test` 两个方向自证。
+- 改：52 个技能全部重写——描述 15,749 → 4,705 字符、有 `##` 小节的从 40 个到 52 个、超长句按占比
+  100 句 → 0 违规。旧描述里没被正文覆盖的 43 句被搬进 `## When to use` 而不是删掉；对 `HEAD` 做 6 词
+  滑窗比对，54 句旧描述句全部仍在新文件里。唯一例外 `dsh-project-context-maintenance`：它的正文是
+  3,000 字符的路由表预算，所以描述按新语义改写而不是搬移，四个块与「按行加载技能」的指示留在开头。
+- 用例：`a body with no section heading is refused, and a sectioned one is not`、
+  `a vague directive is refused, and a command's own words are not one`、
+  `the catalog line is a routing sentence, and the cap may not grow back`、
+  `the style probe reports both verdicts and fails a corpus that breaks the contract`、
+  `the tracked skill corpus passes the style gate`。
+- 变异：把结构规则改成 `false &&`（可编译）→ 结构用例与共享谓词用例变红；删掉模糊措辞规则 → 该用例变红；
+  把上限改回 1024 → 上限用例变红。
+- 未覆盖：文风里「白话、术语按 `docs/GLOSSARY.md`」只能写进提示词，探针不判定；族入口技能（分层）与
+  `references/` 渐进式披露未做——后者要改 `record_skill` 的契约与候选写路径。
+
 **会话存档：渲染改为按需（2026-11-29）**
 
 - 改：自动归档的四个写入点都不再写 `session.md`——`turn/end`、`agent/status`（idle）、`agent/disposed`
