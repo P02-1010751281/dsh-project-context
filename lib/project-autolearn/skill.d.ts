@@ -42,6 +42,22 @@ export declare function vagueDirectives(body: string): string[];
  * asks for `## When to use` first, but only this predicate is load-bearing.
  */
 export declare function bodyHasSection(body: string): boolean;
+/**
+ * The body's first `##` heading, trimmed; `undefined` when it has none.
+ *
+ * The corpus contract is that this is `When to use`: a skill is opened for its trigger, and a body
+ * that opens with anything else makes the reader find the trigger first. It is measured rather than
+ * refused here because a proposal that ignores it is still a usable document; `check-skill-style`
+ * holds the corpus to it.
+ */
+export declare function firstSectionHeading(body: string): string | undefined;
+/**
+ * True when the body carries steps in a shape a reader can execute: a list item or a table row.
+ *
+ * Numbered steps are preferred for an ordered procedure, but a matrix skill is a table with no steps
+ * at all, so this predicate asks for the shape and not for the numbering.
+ */
+export declare function hasStepList(body: string): boolean;
 /** At most this many reference files per skill: enough to move tables and literal lists out. */
 export declare const MAX_SKILL_REFERENCES = 8;
 /** A reference file is read the same way as a body, so it gets the same budget. */

@@ -12,7 +12,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { shapeRejection } from "../lib/project-autolearn/candidate.js";
-import { MAX_SKILL_DESCRIPTION_CHARS, bodyHasSection, vagueDirectives } from "../lib/project-autolearn/skill.js";
+import { MAX_SKILL_DESCRIPTION_CHARS, bodyHasSection, firstSectionHeading, hasStepList, vagueDirectives } from "../lib/project-autolearn/skill.js";
 
 const SCRIPT = path.resolve("scripts/check-skill-style.mjs");
 const prose = "Run the release checklist and record every step in the log before it moves on. ".repeat(4);
@@ -31,6 +31,19 @@ test("a vague directive is refused, and a command's own words are not one", () =
   // The discriminator: the same words inside a code span belong to a command, not to the instruction.
   assert.deepEqual(vagueDirectives("## Steps\n\n1. Run `tool --as-needed`\n"), []);
   assert.equal(vagueDirectives("## Steps\n\n1. Run it if necessary.\n").length, 1);
+});
+
+test("the body opens with its trigger and carries executable steps", () => {
+	// The corpus contract, measured rather than refused at write time: a body opened for its trigger,
+	// and steps in a shape a reader can follow (a table counts for a matrix skill).
+	assert.equal(firstSectionHeading("## Steps\n\n- run\n"), "Steps");
+	assert.equal(firstSectionHeading("## When to use\n\n- trigger\n"), "When to use");
+	assert.equal(firstSectionHeading("no headings"), undefined);
+	assert.equal(hasStepList("## Steps\n\n1. Run it.\n"), true);
+	assert.equal(hasStepList("## Matrix\n\n| a | b |\n|---|---|\n"), true);
+	assert.equal(hasStepList("## Notes\n\nplain prose only.\n"), false);
+	// A code fence's contents are not a step list: a command block must not satisfy the rule by itself.
+	assert.equal(hasStepList("## Notes\n\n```\n- not a step\n```\n"), false);
 });
 
 test("the catalog line is a routing sentence, and the cap may not grow back", () => {

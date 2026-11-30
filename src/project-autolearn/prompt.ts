@@ -18,8 +18,8 @@ import { MAX_SKILL_DESCRIPTION_CHARS } from "./skill.js";
  */
 export const SKILL_STYLE_RULES = [
 	"The description is the routing line, not the procedure: one sentence saying what the skill does and when to use it. It is injected into the catalog on every turn, so it must stay short.",
-	"Start the body with `## When to use`: the trigger in one or two sentences, plus what the skill is not for when that is not obvious.",
-	"Then one `##` section per phase, and steps as a numbered list: one action per line, imperative.",
+	"Start the body with `## When to use` (an optional `# Title` line may come first): the trigger in one or two sentences, plus what the skill is not for when that is not obvious.",
+	"Then one `##` section per phase, and the steps as a list: one action per line, imperative, numbered when the order matters. A matrix skill may use a table instead of steps.",
 	"Keep sentences short — at most one sentence in ten may run past 40 words.",
 	"Write plain written English (or the project's own language): no metaphors, slogans, self-praise, or conversational filler.",
 	"Use the project's terms as `docs/GLOSSARY.md` spells them; do not coin a synonym for a term that already exists.",
