@@ -8,11 +8,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { shapeRejection } from "../lib/project-autolearn/candidate.js";
-import { MAX_SKILL_DESCRIPTION_CHARS, bodyHasSection, firstSectionHeading, hasStepList, vagueDirectives } from "../lib/project-autolearn/skill.js";
+import { BANNED_SYNONYMS, MAX_SKILL_DESCRIPTION_CHARS, bannedSynonyms, bodyHasSection, firstSectionHeading, hasStepList, vagueDirectives } from "../lib/project-autolearn/skill.js";
 
 const SCRIPT = path.resolve("scripts/check-skill-style.mjs");
 const prose = "Run the release checklist and record every step in the log before it moves on. ".repeat(4);
@@ -31,6 +31,29 @@ test("a vague directive is refused, and a command's own words are not one", () =
   // The discriminator: the same words inside a code span belong to a command, not to the instruction.
   assert.deepEqual(vagueDirectives("## Steps\n\n1. Run `tool --as-needed`\n"), []);
   assert.equal(vagueDirectives("## Steps\n\n1. Run it if necessary.\n").length, 1);
+});
+
+test("a banned synonym is refused, and the canonical term is not", () => {
+  // A body that passes every other rule, with one word the glossary bans in place of the real one.
+  assert.deepEqual(shapeRejection("a workflow", sectioned(`${prose}然后整合日志。`)), { code: "banned-synonym" });
+  // Two banned forms prefix their canonical term, so a bare match would refuse the word the reader is
+  // told to write: 设置卡片 contains 设置卡, 清洗通道 contains 清洗.
+  assert.deepEqual(bannedSynonyms("在 设置卡片 上保存，再由 清洗通道 清掉。"), []);
+  assert.deepEqual(bannedSynonyms("打开 设置卡"), [{ word: "设置卡", canonical: "设置卡片" }]);
+  // A command's own words are not the skill's wording, exactly as for the vague directives.
+  assert.deepEqual(bannedSynonyms("运行 `git log --grep 整合`"), []);
+});
+
+test("the banned-synonym list is the glossary's banned-synonym table", () => {
+  const glossary = readFileSync(path.resolve("docs/GLOSSARY.md"), "utf8");
+  const section = glossary.slice(glossary.indexOf("## 禁止的同义异名"));
+  const body = section.slice(0, section.indexOf("\n## ", 1));
+  const listed = body
+    .split("\n")
+    .filter((line) => line.startsWith("- "))
+    .flatMap((line) => line.slice(2).split("→")[0].split("/").map((word) => word.trim()).filter(Boolean));
+  assert.ok(listed.length >= 10, `parsed only ${listed.length} banned form(s) from docs/GLOSSARY.md`);
+  assert.deepEqual(BANNED_SYNONYMS.map((entry) => entry.word).sort(), [...new Set(listed)].sort());
 });
 
 test("the body opens with its trigger and carries executable steps", () => {

@@ -37,6 +37,26 @@ export declare const VAGUE_DIRECTIVE_PATTERNS: readonly RegExp[];
 /** The vague directives a body carries, deduplicated and lowercased; empty means none. */
 export declare function vagueDirectives(body: string): string[];
 /**
+ * The glossary's banned synonyms: `[banned form, the term to write instead]`.
+ *
+ * `docs/GLOSSARY.md` § 禁止的同义异名 owns the list. This copy exists because the write path must
+ * refuse the words without reading a document on every proposal, and `test/skill-style.test.mjs`
+ * parses the table and compares it to this array, so the two cannot drift apart silently.
+ *
+ * Two banned forms are prefixes of the canonical one (`设置卡` of `设置卡片`, `清洗` of `清洗通道`),
+ * so matching them bare would fire on the correct word too; `CANONICAL_SUFFIX` carries the character
+ * that must not follow.
+ */
+export declare const BANNED_SYNONYMS: readonly {
+    readonly word: string;
+    readonly canonical: string;
+}[];
+/** The banned synonyms a skill text carries, deduplicated in list order; empty means none. */
+export declare function bannedSynonyms(text: string): {
+    word: string;
+    canonical: string;
+}[];
+/**
  * True when the body has at least one `##` section. A procedure written as one undivided block of
  * prose cannot be scanned for the step being executed, so the write path refuses it — the prompt
  * asks for `## When to use` first, but only this predicate is load-bearing.

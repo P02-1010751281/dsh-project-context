@@ -32,6 +32,8 @@ export type AutolearnRejection = {
 } | {
     readonly code: "vague-directive";
 } | {
+    readonly code: "banned-synonym";
+} | {
     readonly code: "reference-misplaced";
 } | {
     readonly code: "reference-invalid-name";

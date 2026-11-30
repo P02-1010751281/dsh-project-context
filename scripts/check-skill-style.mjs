@@ -9,7 +9,8 @@
  *
  * 1. routing line — `description` fits `MAX_SKILL_DESCRIPTION_CHARS`;
  * 2. headings — the body has at least one `##` section (`bodyHasSection`);
- * 3. vague directives — none (`vagueDirectives`).
+ * 3. vague directives — none (`vagueDirectives`);
+ * 4. terminology — no form the glossary bans (`bannedSynonyms`).
  *
  * It adds one measurement the validator cannot make cheaply: how many prose sentences run past 40
  * words (`LONG_SENTENCE_SHARE`). Code spans and fenced blocks are removed before counting, and CJK
@@ -105,6 +106,7 @@ function measureSkill(raw, rules) {
 	const long = sentences.filter((sentence) => words(sentence) > LONG_SENTENCE_WORDS).length;
 	const share = sentences.length === 0 ? 0 : long / sentences.length;
 	const vague = rules.vagueDirectives(body);
+	const banned = rules.bannedSynonyms(`${description}\n${body}`);
 	const headings = (body.match(/^##\s+\S/gm) ?? []).length;
 	const numbered = (body.match(/^\s*\d+\.\s+\S/gm) ?? []).length;
 	const violations = [];
@@ -114,6 +116,7 @@ function measureSkill(raw, rules) {
 	if (!rules.hasStepList(body)) violations.push("no step list and no table");
 	if (share > LONG_SENTENCE_SHARE) violations.push(`${long}/${sentences.length} sentences over ${LONG_SENTENCE_WORDS} words`);
 	if (vague.length > 0) violations.push(`vague directive: ${vague.join(", ")}`);
+	if (banned.length > 0) violations.push(`banned synonym: ${banned.map((entry) => `${entry.word} → ${entry.canonical}`).join(", ")}`);
 	return {
 		descriptionChars: description.length,
 		bodyChars: body.length,
@@ -123,12 +126,13 @@ function measureSkill(raw, rules) {
 		headings,
 		numberedSteps: numbered,
 		vague,
+		banned,
 		violations,
 	};
 }
 
 async function selfTest() {
-	const rules = await lib("project-autolearn/skill.js").then((module) => ({ cap: module.MAX_SKILL_DESCRIPTION_CHARS, vagueDirectives: module.vagueDirectives, bodyHasSection: module.bodyHasSection, firstSectionHeading: module.firstSectionHeading, hasStepList: module.hasStepList }));
+	const rules = await lib("project-autolearn/skill.js").then((module) => ({ cap: module.MAX_SKILL_DESCRIPTION_CHARS, vagueDirectives: module.vagueDirectives, bannedSynonyms: module.bannedSynonyms, bodyHasSection: module.bodyHasSection, firstSectionHeading: module.firstSectionHeading, hasStepList: module.hasStepList }));
 	const clean = [
 		"---",
 		"name: clean-skill",
@@ -151,7 +155,7 @@ async function selfTest() {
 		`description: "${"x".repeat(rules.cap + 1)}"`,
 		"---",
 		"",
-		`No heading here. ${"This sentence keeps going and going until it is far too long to read quickly in one pass and still keeps going well past the fortieth word of the run on and on and on and on and on and on."} Use the appropriate command as needed.`,
+		`No heading here. ${"This sentence keeps going and going until it is far too long to read quickly in one pass and still keeps going well past the fortieth word of the run on and on and on and on and on and on."} Use the appropriate command as needed. Then 整合 the log.`,
 		"",
 	].join("\n");
 	// Every branch needs a reachable failure: a body that has a section but opens with the wrong one,
@@ -162,13 +166,14 @@ async function selfTest() {
 	const fired = bad.violations.join(" | ");
 	const ok =
 		good.violations.length === 0 &&
-		bad.violations.length === 5 &&
+		bad.violations.length === 6 &&
 		/description \d+ > \d+ chars/.test(fired) &&
 		fired.includes("no ## section") &&
 		fired.includes("no step list and no table") &&
 		wrongFirst.violations.join(" | ").includes('first section is "Steps", not "When to use"') &&
 		/sentences over 40 words/.test(fired) &&
-		fired.includes("vague directive: appropriate, as needed");
+		fired.includes("vague directive: appropriate, as needed") &&
+		fired.includes("banned synonym: 整合 → 整理");
 	console.log(
 		JSON.stringify({
 			clean: { violations: good.violations, headings: good.headings, numbered: good.numberedSteps },
@@ -194,7 +199,7 @@ if (args.includes("--self-test")) {
 	process.exit(await selfTest());
 }
 const skillModule = await lib("project-autolearn/skill.js");
-const rules = { cap: skillModule.MAX_SKILL_DESCRIPTION_CHARS, vagueDirectives: skillModule.vagueDirectives, bodyHasSection: skillModule.bodyHasSection, firstSectionHeading: skillModule.firstSectionHeading, hasStepList: skillModule.hasStepList };
+const rules = { cap: skillModule.MAX_SKILL_DESCRIPTION_CHARS, vagueDirectives: skillModule.vagueDirectives, bannedSynonyms: skillModule.bannedSynonyms, bodyHasSection: skillModule.bodyHasSection, firstSectionHeading: skillModule.firstSectionHeading, hasStepList: skillModule.hasStepList };
 const project = path.resolve(args.find((arg) => !arg.startsWith("-")) ?? root);
 const skillsDir = path.join(project, ".agents", "skills");
 let skills;

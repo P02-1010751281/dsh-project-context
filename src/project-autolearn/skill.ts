@@ -70,6 +70,46 @@ export function vagueDirectives(body: string): string[] {
 }
 
 /**
+ * The glossary's banned synonyms: `[banned form, the term to write instead]`.
+ *
+ * `docs/GLOSSARY.md` § 禁止的同义异名 owns the list. This copy exists because the write path must
+ * refuse the words without reading a document on every proposal, and `test/skill-style.test.mjs`
+ * parses the table and compares it to this array, so the two cannot drift apart silently.
+ *
+ * Two banned forms are prefixes of the canonical one (`设置卡` of `设置卡片`, `清洗` of `清洗通道`),
+ * so matching them bare would fire on the correct word too; `CANONICAL_SUFFIX` carries the character
+ * that must not follow.
+ */
+export const BANNED_SYNONYMS: readonly { readonly word: string; readonly canonical: string }[] = [
+	{ word: "设置卡", canonical: "设置卡片" },
+	{ word: "设置面板", canonical: "设置卡片" },
+	{ word: "npm 包", canonical: "插件包" },
+	{ word: "包体", canonical: "插件包" },
+	{ word: "记忆整理", canonical: "整理" },
+	{ word: "整合", canonical: "整理" },
+	{ word: "技能沉淀", canonical: "沉淀" },
+	{ word: "学习", canonical: "沉淀" },
+	{ word: "交接摘要", canonical: "交接" },
+	{ word: "摘要器", canonical: "交接" },
+	{ word: "尾标", canonical: "条目 id" },
+	{ word: "清理", canonical: "退休" },
+	{ word: "清洗", canonical: "退休" },
+];
+
+/** The text that may not follow a banned form, for the forms that prefix their canonical term. */
+const CANONICAL_SUFFIX: Readonly<Record<string, string>> = { 设置卡: "片", 清洗: "通道" };
+
+/** The banned synonyms a skill text carries, deduplicated in list order; empty means none. */
+export function bannedSynonyms(text: string): { word: string; canonical: string }[] {
+	const plain = withoutCode(text);
+	return BANNED_SYNONYMS.filter(({ word }) => {
+		const suffix = CANONICAL_SUFFIX[word];
+		const pattern = suffix ? new RegExp(`${word.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?!${suffix})`) : undefined;
+		return pattern ? pattern.test(plain) : plain.includes(word);
+	}).map(({ word, canonical }) => ({ word, canonical }));
+}
+
+/**
  * True when the body has at least one `##` section. A procedure written as one undivided block of
  * prose cannot be scanned for the step being executed, so the write path refuses it — the prompt
  * asks for `## When to use` first, but only this predicate is load-bearing.

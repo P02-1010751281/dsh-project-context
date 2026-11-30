@@ -12,7 +12,7 @@ import { evidenceOfDocument, readEvidenceCorpus, withEvidenceFrontmatter } from 
 import { collectSkillInventory, type SkillInventory } from "./inventory.js";
 import { rejectedText, type AutolearnRejection } from "./reasons.js";
 import { bindSkills } from "./skill-state-source.js";
-import { MAX_SKILL_DESCRIPTION_CHARS, type ProposedSkill, autolearnProvenance, bodyHasSection, promotedDocument, referenceIndex, skillBody, skillBodyUnsafe, skillDescription, skillDocument, skillDocuments, splitSkillReferences, vagueDirectives } from "./skill.js";
+import { MAX_SKILL_DESCRIPTION_CHARS, type ProposedSkill, autolearnProvenance, bannedSynonyms, bodyHasSection, promotedDocument, referenceIndex, skillBody, skillBodyUnsafe, skillDescription, skillDocument, skillDocuments, splitSkillReferences, vagueDirectives } from "./skill.js";
 
 /** A live skill must be grounded in at least two archived sessions; a candidate in one. */
 const MIN_SKILL_SESSIONS = 2;
@@ -72,6 +72,9 @@ export function shapeRejection(description: string, body: string): AutolearnReje
 	// one module the prompt, the probe and this predicate read.
 	if (!bodyHasSection(body)) return { code: "body-not-structured" };
 	if (vagueDirectives(body).length > 0) return { code: "vague-directive" };
+	// The routing line is read on every turn and the body on every open, so a banned synonym is
+	// refused wherever it appears in the text the reader ends up with.
+	if (bannedSynonyms(`${description}\n${body}`).length > 0) return { code: "banned-synonym" };
 	// A `## Reference:` block becomes files on the live path, so a block that cannot become files is
 	// refused here rather than discovered by the write. The report is the first problem, in a stable
 	// order, so a fixed proposal reports the same thing twice.

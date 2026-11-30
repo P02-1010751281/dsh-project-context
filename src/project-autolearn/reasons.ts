@@ -26,6 +26,7 @@ export type AutolearnRejection =
 	| { readonly code: "injection" }
 	| { readonly code: "body-not-structured" }
 	| { readonly code: "vague-directive" }
+	| { readonly code: "banned-synonym" }
 	| { readonly code: "reference-misplaced" }
 	| { readonly code: "reference-invalid-name" }
 	| { readonly code: "reference-duplicate" }
@@ -70,6 +71,8 @@ export function rejectedText(reason: AutolearnRejection, language: DocumentLangu
 			return pick(language, "正文没有小节标题（缺少 `##` 段）", "body has no section heading");
 		case "vague-directive":
 			return pick(language, "正文用了模糊措辞（如 as needed / appropriate / 酌情）", "body leaves the choice open (as needed / appropriate / etc.)");
+		case "banned-synonym":
+			return pick(language, "正文用了术语表禁止的异名（见 docs/GLOSSARY.md 的「禁止的同义异名」）", "body uses a synonym the glossary bans (write the canonical term instead)");
 		case "reference-misplaced":
 			return pick(language, "参考段之后还有别的小节（参考段必须在末尾）", "a heading follows the reference block (references go last)");
 		case "reference-invalid-name":
