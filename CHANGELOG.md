@@ -10,6 +10,28 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**技能分层：`references/` 渐进式披露（2026-11-30）**
+
+- 新增：技能正文可以用末尾的 `## Reference: <kebab-name>` 小节携带细节（长表格、字面量清单、长例子），
+  写入时每个小节落成 `.agents/skills/<name>/references/<name>.md`，`SKILL.md` 只留一行
+  `## Reference files` 指针。机制在 `src/project-autolearn/skill.ts` 的 `splitSkillReferences` /
+  `skillDocuments`：这是**同一份文档的布局**，不是模型要填的第二个字段，所以 schema 与解析都不变。
+- 改：候选仍是**单文件**（`skill-candidates/<name>.md`，参考段内联），批准时由 `approveCandidate` 拆成
+  文件——一个还没被人决定的提案不该在仓库里铺开目录。
+- 改：参考段必须在末尾，参考段之后再出现普通 `##` 小节、段名不是 kebab-case、重名、超过正文上限、
+  超过 8 段，都在写入前拒绝（`reference-misplaced` / `reference-invalid-name` / `reference-duplicate` /
+  `reference-too-long` / `too-many-references`）。更新技能时 `references/` 整个替换，旧文件不会残留成
+  「看起来还当前」的文档。
+- 改：提示词与 `record_skill` 的 schema 都写明这条布局（长表格下沉、正文留路由线与步骤）。
+- 用例：`a trailing reference block becomes files, and the body keeps only a pointer`、
+  `approval turns a candidate's inline reference block into files`、
+  `a reference block that cannot become files is refused, and an ordinary heading is not`，外加拒因清单里
+  五个新码的中英断言。
+- 变异：让拆分永远返回空（`const first = -1`，可编译）→ 三条用例全红；让 `shapeRejection` 跳过拆分问题
+  （`false &&`）→ 只有拒绝用例红。
+- 未覆盖：族入口技能（分层）仍未做；现有 52 个技能没有一个是 `references/` 形态（迁移它们要逐条判断
+  哪部分该下沉，留到下一批）。
+
 **技能语料：路由式描述与分节正文（2026-11-30）**
 
 - 改：`MAX_SKILL_DESCRIPTION_CHARS` 从 1024 收到 120（`src/project-autolearn/skill.ts`）。description 是
