@@ -44,3 +44,19 @@ export declare function measureExpiry(projectRoot: string, sections: MemorySecti
  * @returns whether the marker was written (false when the sidecar could not be updated).
  */
 export declare function confirmExpiry(projectRoot: string, tid: string, reason: string): Promise<boolean>;
+/**
+ * Withdraw every confirmation recorded for one entry: the inverse of `confirmExpiry`.
+ *
+ * Without it, a human who accepted "the task this cites is closed" could never take the acceptance
+ * back — the marker lived until the entry's body changed and minted a new id, and there is no other
+ * way to say "I no longer believe that". The whole set goes, not one reason: an entry is doubted as a
+ * claim, so withdrawing half of it would leave the reader unable to say which half still stands.
+ *
+ * Nothing else moves. The bullet, its id, the age clock and the fingerprint baseline all stay, so a
+ * doubt cannot lose the fact — it only stops the entry from counting as confirmed, and the next
+ * `/memory reconcile` reports the states again.
+ * @param projectRoot - the project whose sidecar is written.
+ * @param tid - the entry id to withdraw.
+ * @returns the reasons that were removed, sorted; empty when nothing was recorded.
+ */
+export declare function withdrawConfirmations(projectRoot: string, tid: string): Promise<string[]>;

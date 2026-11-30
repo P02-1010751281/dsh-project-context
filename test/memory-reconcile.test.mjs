@@ -18,7 +18,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { acceptEntryState, apply as applyMemory, memoryAcceptReply, memoryReconcileReply } from "../lib/project-memory/index.js";
+import { acceptEntryState, apply as applyMemory, doubtEntryState, memoryAcceptReply, memoryDoubtReply, memoryReconcileReply } from "../lib/project-memory/index.js";
 import { memoryEntryStates } from "../lib/project-memory/entry-states.js";
 import { sectionsFromMarkdown } from "../lib/project-memory/sections.js";
 import { memoryExpiryRule } from "../lib/project-memory/consolidate.js";
@@ -50,6 +50,12 @@ async function projectDir() {
 	const root = await mkdtemp(path.join(tmpdir(), "dsh-reconcile-"));
 	await mkdir(path.join(root, ".agents", "memory"), { recursive: true });
 	return root;
+}
+
+/** The v3 shape, with a human confirmation recorded for the ids the test names. */
+async function writeConfirmed(root, confirmed) {
+	const raw = { version: 3, entries: {}, sources: {}, confirmed };
+	await writeFile(path.join(root, ".agents", "memory", "entries.json"), `${JSON.stringify(raw, null, "\t")}\n`, "utf8");
 }
 
 /** Write the sidecar the plugin's reader expects, with the real v2 shape. */
@@ -342,6 +348,63 @@ test("a retirable state is refused by the acceptance, because the retirement eng
 });
 
 // ---------------------------------------------------------------------------------------------------
+// The undo of an acceptance
+// ---------------------------------------------------------------------------------------------------
+
+test("a doubt withdraws the confirmation, and the state comes back", async () => {
+	const root = await projectDir();
+	await mkdir(path.join(root, ".agents", "memory", "tasks"), { recursive: true });
+	await writeFile(path.join(root, ".agents", "memory", "tasks", "old-work.md"), taskDoc("archived"), "utf8");
+	const sections = { project: ["a fact that depends on `tasks/old-work.md`（aaa）", "nothing to see（bbb）"] };
+	await writeMemory(root, sections);
+	await writeSidecar(root, {});
+	const text = doc(sections);
+	const memoryFile = path.join(root, ".agents", "memory", "MEMORY.md");
+	const before = await readFile(memoryFile, "utf8");
+
+	// Accept first: the marker is the thing the doubt has to take back.
+	const states = await memoryEntryStates(root, text, { taskMode: "manual" });
+	assert.deepEqual(states.entries.map((entry) => [entry.tid, entry.state]), [["aaa", "task-closed"]]);
+	assert.equal((await acceptEntryState(root, text, states, "aaa")).kind, "confirmed");
+	assert.deepEqual((await memoryEntryStates(root, text, { taskMode: "manual" })).entries, []);
+	assert.deepEqual(JSON.parse(await readFile(path.join(root, ".agents", "memory", "entries.json"), "utf8")).confirmed.aaa, ["task-closed"]);
+
+	const withdrawn = await doubtEntryState(root, text, await memoryEntryStates(root, text, { taskMode: "manual" }), "aaa");
+	assert.deepEqual(withdrawn, { kind: "withdrawn", reasons: ["task-closed"] });
+	assert.equal(JSON.parse(await readFile(path.join(root, ".agents", "memory", "entries.json"), "utf8")).confirmed.aaa, undefined, "the marker must be gone, not merely ignored");
+	assert.deepEqual(
+		(await memoryEntryStates(root, text, { taskMode: "manual" })).entries.map((entry) => [entry.tid, entry.state]),
+		[["aaa", "task-closed"]],
+		"withdrawing a confirmation makes the entry reportable again",
+	);
+	// Nothing but the marker moved: the fact itself is not the doubt's to lose.
+	assert.equal(await readFile(memoryFile, "utf8"), before, "the document must be byte-identical");
+
+	// A second doubt has nothing left to withdraw and says so; it writes nothing.
+	await writeConfirmed(root, { bbb: ["age-unconfirmed"] });
+	const again = await doubtEntryState(root, text, await memoryEntryStates(root, text, { taskMode: "manual" }), "aaa");
+	assert.deepEqual(again, { kind: "nothing-confirmed", state: "task-closed" });
+	assert.deepEqual(JSON.parse(await readFile(path.join(root, ".agents", "memory", "entries.json"), "utf8")).confirmed.bbb, ["age-unconfirmed"], "another entry's confirmation must survive");
+	assert.equal((await doubtEntryState(root, text, await memoryEntryStates(root, text, { taskMode: "manual" }), "fff")).kind, "unknown-entry");
+	assert.equal((await doubtEntryState(root, text, { checked: false, total: 0, entries: [] }, "aaa")).kind, "unreadable-store");
+});
+
+test("the doubt receipt names what it took back, in both languages", () => {
+	const zh = memoryDoubtReply({ kind: "withdrawn", reasons: ["task-closed", "version-shipped"] }, "aaa", "zh");
+	assert.equal(zh.kind, "success");
+	assert.match(zh.text, /^记忆质疑 aaa：撤销了 2 条确认。/);
+	assert.match(zh.text, /任务已归档、版本已发布/);
+	assert.match(zh.text, /下一次 \/memory reconcile 会重新上报/);
+	const en = memoryDoubtReply({ kind: "withdrawn", reasons: ["task-closed"] }, "aaa", "en");
+	assert.match(en.text, /^Memory doubt aaa: withdrew 1 confirmation\./);
+	assert.match(en.text, /task-closed; the body, its id and the baseline are untouched/);
+	assert.match(memoryDoubtReply({ kind: "nothing-confirmed", state: "healthy" }, "aaa", "en").text, /nothing confirmed to withdraw \(it is "healthy" now\)/);
+	assert.equal(memoryDoubtReply({ kind: "unknown-entry" }, "fff", "en").kind, "error");
+	assert.match(memoryDoubtReply({ kind: "unknown-entry" }, "fff", "en").text, /no entry fff/);
+	assert.match(memoryDoubtReply({ kind: "unreadable-store" }, "aaa", "en").text, /nothing was changed/);
+});
+
+// ---------------------------------------------------------------------------------------------------
 // Wiring: the command the host registers really routes to it
 // ---------------------------------------------------------------------------------------------------
 
@@ -387,4 +450,35 @@ test("the expiry rule names the reason, the evidence and the prohibition, and st
 
 	const many = memoryExpiryRule(Array.from({ length: 13 }, (_, index) => ({ tid: `a0${index}`, state: "content-stale", detail: "src/a.ts" })));
 	assert.match(many, /and 3 more of the same kind/, "the rule names ten and counts the rest");
+});
+
+test("the registered /memory command routes 'doubt', and the usage line names it", async () => {
+	const root = await projectDir();
+	await writeMemory(root, { project: ["a fact worth doubting（aaa）"] });
+	await writeConfirmed(root, { aaa: ["age-unconfirmed"] });
+
+	let handler;
+	applyMemory(
+		{
+			logger: { info() {}, warn() {} },
+			systemPrompt: { context: () => undefined },
+			on: () => () => undefined,
+			commands: { register: (registration) => { handler = registration.handler; } },
+		},
+		{ memoryEnabled: true },
+	);
+	const agent = { session: { header: { cwd: root }, deriveMessages: () => [], snapshotEvents: () => [] } };
+
+	const receipt = await handler({ agent, rawInput: "doubt aaa", signal: undefined });
+	assert.equal(receipt.kind, "success", receipt.text);
+	assert.match(receipt.text, /Memory doubt aaa: withdrew 1 confirmation/);
+	assert.equal(JSON.parse(await readFile(path.join(root, ".agents", "memory", "entries.json"), "utf8")).confirmed.aaa, undefined);
+
+	// A malformed id is a usage error, not an unknown entry.
+	const bad = await handler({ agent, rawInput: "doubt zz", signal: undefined });
+	assert.equal(bad.kind, "error");
+	assert.match(bad.text, /\/memory doubt <id>/);
+	// The unknown-verb line must list every verb the command now accepts.
+	const unknown = await handler({ agent, rawInput: "nonsense", signal: undefined });
+	assert.match(unknown.text, /\/memory doubt <id>/, "the usage line must not hide a verb the command accepts");
 });

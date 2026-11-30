@@ -34,7 +34,8 @@ import { sessionStatusReceipt } from "../lib/project-context/session-state.js";
 import { taskUsageRow } from "../lib/project-context/task-usage.js";
 import { ENTRY_STATE_LABEL, entryStateOf } from "../lib/project-memory/entry-state.js";
 import { formatMemoryStatus } from "../lib/project-memory/status-report.js";
-import { memoryAcceptReply, memoryPruneReply, memoryReconcileReply, memoryUpdateReply } from "../lib/project-memory/report.js";
+import { memoryAcceptReply, memoryDoubtReply, memoryReconcileReply } from "../lib/project-memory/reconcile.js";
+import { memoryPruneReply, memoryUpdateReply } from "../lib/project-memory/report.js";
 import { DEFAULT_CONFIG } from "../lib/shared/config.js";
 import { resolvePluginConfig } from "../lib/shared/config.js";
 
@@ -291,9 +292,16 @@ test("the memory action receipts and the export marker follow the same language"
 	assert.match(accept, /^记忆核对：/);
 	zh(accept);
 
+	// The doubt receipt leads with how many confirmations went; the reasons follow on the next line.
+	const doubt = memoryDoubtReply({ kind: "withdrawn", reasons: ["task-closed", "version-shipped"] }, "abc", "zh").text;
+	assertLayout("memory doubt (zh)", doubt);
+	assert.match(doubt, /^记忆质疑 abc：撤销了 2 条确认。/);
+	zh(doubt);
+
 	// The control: the same builders still render the English wording.
 	assert.match(memoryUpdateReply(report({ status: "updated" })).text, /^Memory: updated /);
 	assert.match(memoryAcceptReply({ kind: "healthy" }, "abc").text, /^Memory reconcile: entry abc/);
+	assert.match(memoryDoubtReply({ kind: "withdrawn", reasons: ["task-closed"] }, "abc").text, /^Memory doubt abc: withdrew 1 confirmation\./);
 });
 
 test("the memory status receipt leads with the size, not the section breakdown", () => {
