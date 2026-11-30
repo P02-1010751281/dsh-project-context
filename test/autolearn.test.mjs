@@ -1041,6 +1041,8 @@ test("the admission rules are one predicate, shared by the pass and the approve 
 		{ description: "a workflow", body: "## Steps\n\ntoo short\n", reason: { code: "body-too-short" } },
 		{ description: "a workflow", body: `## Steps\n\n${"x".repeat(MAX_SKILL_BODY_CHARS)}`, reason: { code: "body-too-long" } },
 		{ description: "a workflow", body: injectionBody, reason: { code: "injection" } },
+		{ description: "a workflow", body: `One undivided block of prose. ${"x".repeat(180)}\n`, reason: { code: "body-not-structured" } },
+		{ description: "a workflow", body: `## Steps\n\n${"x".repeat(180)} then pick an appropriate flag.\n`, reason: { code: "vague-directive" } },
 	];
 	for (const { description, body, reason } of cases) {
 		assert.deepEqual(shapeRejection(description, body), reason, `the shared predicate did not name ${JSON.stringify(reason)}`);
@@ -1498,6 +1500,8 @@ test("every admission refusal and every skip has a Chinese sentence, and the Eng
 		{ code: "body-too-short" },
 		{ code: "body-too-long" },
 		{ code: "injection" },
+		{ code: "body-not-structured" },
+		{ code: "vague-directive" },
 		{ code: "needs-candidate-evidence" },
 		{ code: "needs-two-sessions" },
 		{ code: "skill-exists", name: "alpha" },

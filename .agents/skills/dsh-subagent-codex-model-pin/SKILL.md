@@ -1,6 +1,6 @@
 ---
 name: dsh-subagent-codex-model-pin
-description: "Choose, validate and pin the model id for the desktop profile's subagent-codex plugin (subagent_codex tool): read the gateway catalog by `slug`, smoke-test candidates for real with `codex exec`, prefer `auto/` route groups over single-account ids, edit only the `model:` line under `- id: subagent-codex`, and leave the host restart to the user."
+description: "Choose and pin the model id for subagent-codex, validated against the live gateway catalog."
 derived_from: autolearn
 evidence: ["session-95164f99-376c-4a3c-a9ff-1e48e53310ea", "session-a43aa39f-dd7b-4918-9ecb-ae6b45ca5668"]
 ---
@@ -14,7 +14,7 @@ evidence: ["session-95164f99-376c-4a3c-a9ff-1e48e53310ea", "session-a43aa39f-dd7
 - `subagent_codex` fails at thread start (`Model metadata for <id> not found`, reconnect loops) because the pinned id is absent from the gateway catalog.
 - The user asks to change`/strengthen the model behind the `subagent_codex` tool, or rules an existing model family out as old/weak (then it must not be the answer even where an id exists).
 - A previously pinned id needs re-validation.
-
+- Choose, validate and pin the model id for the desktop profile's subagent-codex plugin (subagent_codex tool): read the gateway catalog by `slug`, smoke-test candidates for real with `codex exec`, prefer `auto/` route groups over single-account ids, edit only the `model:` line under `- id: subagent-codex`, and leave the host restart to the user.
 ## 1. Locate the pin by key, never by line number
 
 ```bash

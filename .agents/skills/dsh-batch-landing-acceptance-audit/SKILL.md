@@ -1,7 +1,12 @@
 ---
 name: dsh-batch-landing-acceptance-audit
-description: "Use after a batch of dsh-project-context changes was committed and the host restarted: prove the batch is live with independent criteria, re-measure the archive invariants it touched, and split every remaining check into agent-verifiable, test-pinned, or user-must-run."
+description: "Prove a landed dsh-project-context batch is live after the host restart, with independent criteria."
 ---
+
+## When to use
+
+Prove a landed dsh-project-context batch is live after the host restart, with independent criteria.
+- Use after a batch of dsh-project-context changes was committed and the host restarted: prove the batch is live with independent criteria, re-measure the archive invariants it touched, and split every remaining check into agent-verifiable, test-pinned, or user-must-run.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

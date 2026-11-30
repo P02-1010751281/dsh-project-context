@@ -1,9 +1,13 @@
 ---
 name: dsh-subagent-codex-model-pin-verify
-description: "Choose or replace the model id pinned for the subagent-codex plugin in a dsh profile, and prove it actually serves: read the required config key, enumerate the live gateway catalog, smoke candidates read-only, then edit the single pin line, restart, and confirm a routed call."
+description: "Replace a pinned subagent-codex model id and prove the new id actually serves."
 derived_from: autolearn
 evidence: ["session-95164f99-376c-4a3c-a9ff-1e48e53310ea", "session-e24b9d97-6793-4872-bd69-eeb0e8302fc9"]
 ---
+
+## When to use
+
+Replace a pinned subagent-codex model id and prove the new id actually serves.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

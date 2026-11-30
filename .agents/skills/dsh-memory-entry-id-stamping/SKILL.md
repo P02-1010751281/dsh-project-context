@@ -1,7 +1,12 @@
 ---
 name: dsh-memory-entry-id-stamping
-description: "Change or verify dsh-project-context's Z2 memory entry-id stamping (retireWithinBudget / stampEntryIds / keepIds / entries.json clock) and prove a partial-stamp batch actually landed on the running host without trusting snapshot counts."
+description: "Change or verify Z2 entry-id stamping and prove a partial batch landed on the running host."
 ---
+
+## When to use
+
+Change or verify Z2 entry-id stamping and prove a partial batch landed on the running host.
+- Change or verify dsh-project-context's Z2 memory entry-id stamping (retireWithinBudget / stampEntryIds / keepIds / entries.json clock) and prove a partial-stamp batch actually landed on the running host without trusting snapshot counts.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

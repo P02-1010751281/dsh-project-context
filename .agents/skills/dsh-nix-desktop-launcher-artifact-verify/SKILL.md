@@ -1,7 +1,12 @@
 ---
 name: dsh-nix-desktop-launcher-artifact-verify
-description: "Verify a change to the Nix-built dsh desktop launcher (launch.sh / wrapper / pre-boot checks) against the real built store artifact in an env -i harness, because the repo source and PATH wrapper are not what actually runs and the change is not live until home-manager switch."
+description: "Verify a launcher change against the built store artifact in env -i, not the repo source."
 ---
+
+## When to use
+
+Verify a launcher change against the built store artifact in env -i, not the repo source.
+- Verify a change to the Nix-built dsh desktop launcher (launch.sh / wrapper / pre-boot checks) against the real built store artifact in an env -i harness, because the repo source and PATH wrapper are not what actually runs and the change is not live until home-manager switch.
 
 ## 适用场景
 

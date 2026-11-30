@@ -1,6 +1,6 @@
 ---
 name: dsh-memory-gate-reachability-proof
-description: "Use when adding or changing a conditional on dsh-project-context's memory write path — a prompt ladder shown only near the character cap, a receipt that names where MEMORY.md came from, or any state the running host only sometimes has: measure where the band actually is before picking the threshold, gate on the value that identifies the real path instead of an approximation, and prove it with a mutation round of the prior laxer condition."
+description: "Use when adding a conditional on the memory write path: measure the band, then gate on it."
 derived_from: autolearn
 evidence: ["session-e841bd7b-486f-4b35-8298-05273505e4df", "session-a43aa39f-dd7b-4918-9ecb-ae6b45ca5668"]
 ---
@@ -14,10 +14,9 @@ evidence: ["session-e841bd7b-486f-4b35-8298-05273505e4df", "session-a43aa39f-dd7
 You are adding or changing a conditional in `src/project-memory/` (or a receipt built from it) that must fire
 only in some states: a retention/compression ladder appended to the consolidation prompt when the stored
 document is near its cap, a receipt line saying "the derived view is a projection, the journal is the
-authority", a source label, etc. A green suite proves nothing here: in this project both such batches shipped a
+authority", a source label A green suite proves nothing here: in this project both such batches shipped a
 condition that was unreachable or actively misattributed, and only a mutation round on the *prior laxer
 condition* caught it.
-
 ## Steps
 
 1. Write the claim in one sentence and the exact state it must detect. Two shapes exist:

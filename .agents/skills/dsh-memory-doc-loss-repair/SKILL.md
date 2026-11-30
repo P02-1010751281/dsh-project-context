@@ -1,7 +1,12 @@
 ---
 name: dsh-memory-doc-loss-repair
-description: "Repair the tracked .agents/memory docs (MEMORY.md, CONTEXT.md) of dsh-project-context after a lossy /memory update pass: diagnose what was lost via the plugin API and store mtimes, enumerate the vanished literals against the last committed version, restore them, then re-fit through the plugins' own renderer behind a byte-identical round-trip control that refuses any lossy write."
+description: "Repair MEMORY.md/CONTEXT.md after a lossy /memory update pass, behind a round-trip control."
 ---
+
+## When to use
+
+Repair MEMORY.md/CONTEXT.md after a lossy /memory update pass, behind a round-trip control.
+- Repair the tracked .agents/memory docs (MEMORY.md, CONTEXT.md) of dsh-project-context after a lossy /memory update pass: diagnose what was lost via the plugin API and store mtimes, enumerate the vanished literals against the last committed version, restore them, then re-fit through the plugins' own renderer behind a byte-identical round-trip control that refuses any lossy write.
 
 # dsh-memory-doc-loss-repair
 

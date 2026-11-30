@@ -12,7 +12,7 @@ import { evidenceOfDocument, readEvidenceCorpus, withEvidenceFrontmatter } from 
 import { collectSkillInventory, type SkillInventory } from "./inventory.js";
 import { rejectedText, type AutolearnRejection } from "./reasons.js";
 import { bindSkills } from "./skill-state-source.js";
-import { MAX_SKILL_DESCRIPTION_CHARS, type ProposedSkill, autolearnProvenance, promotedDocument, skillBody, skillBodyUnsafe, skillDescription, skillDocument } from "./skill.js";
+import { MAX_SKILL_DESCRIPTION_CHARS, type ProposedSkill, autolearnProvenance, bodyHasSection, promotedDocument, skillBody, skillBodyUnsafe, skillDescription, skillDocument, vagueDirectives } from "./skill.js";
 
 /** A live skill must be grounded in at least two archived sessions; a candidate in one. */
 const MIN_SKILL_SESSIONS = 2;
@@ -52,6 +52,11 @@ export function shapeRejection(description: string, body: string): AutolearnReje
 	if (body.length < MIN_SKILL_BODY_CHARS) return { code: "body-too-short" };
 	if (body.length > MAX_SKILL_BODY_CHARS) return { code: "body-too-long" };
 	if (skillBodyUnsafe(body)) return { code: "injection" };
+	// The style contract, in the order a reader fixes it: shape first, then wording. Both run after
+	// the size and injection rules so an existing reason keeps winning, and both are decided by the
+	// one module the prompt, the probe and this predicate read.
+	if (!bodyHasSection(body)) return { code: "body-not-structured" };
+	if (vagueDirectives(body).length > 0) return { code: "vague-directive" };
 	return undefined;
 }
 

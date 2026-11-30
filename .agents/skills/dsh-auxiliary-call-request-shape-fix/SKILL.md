@@ -1,6 +1,6 @@
 ---
 name: dsh-auxiliary-call-request-shape-fix
-description: "Fix or prove live a dsh-project-context plugin auxiliary model call whose gateway rejects the request shape (400 thinking.type=disabled, 400 MissingSessionID): gate the change on the shipped dsh declaration plus the store adapter source, fix only in src/shared/model-call.ts reusing the existing metadata resolve, mutation-check, then prove an auxiliary call actually left on the target route."
+description: "Fix a plugin auxiliary model call the gateway rejects (400 thinking.type, 400 MissingSessionID)."
 ---
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
@@ -9,7 +9,7 @@ description: "Fix or prove live a dsh-project-context plugin auxiliary model cal
 
 ## When to use
 An auxiliary (non-main-turn) model call of these plugins fails at the gateway with a *request-shape* error — `400 SCNet: thinking.type=disabled cannot be translated`, `400 MissingSessionID` — or a landed fix to such a call has to be proved live on the running host. Not for main-turn traffic, not for threshold/receipt bugs, not for a section-budget refusal.
-
+- Fix or prove live a dsh-project-context plugin auxiliary model call whose gateway rejects the request shape (400 thinking.type=disabled, 400 MissingSessionID): gate the change on the shipped dsh declaration plus the store adapter source, fix only in src/shared/model-call.ts reusing the existing metadata resolve, mutation-check, then prove an auxiliary call actually left on the target route.
 ## Procedure
 1. **Classify from the named line, not from our call path.** Read `.agents/memory/errors.log`: the request-shape failure logs `[memory] Error: plugin model call failed (INVALID_REQUEST): 400 {…}` and names the rejected field and route. A different line, `LlmError: provider "…" has no configured model "…"`, is a stale provider/model pair out of the request-header fallback (`resolveTarget`) during a model switch — a transient, not a request-shape defect.
 2. **Gate on declarations and on the store's own adapter before writing code.**

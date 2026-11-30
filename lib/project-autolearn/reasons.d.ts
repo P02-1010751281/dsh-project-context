@@ -28,6 +28,10 @@ export type AutolearnRejection = {
 } | {
     readonly code: "injection";
 } | {
+    readonly code: "body-not-structured";
+} | {
+    readonly code: "vague-directive";
+} | {
     readonly code: "needs-candidate-evidence";
 } | {
     readonly code: "needs-two-sessions";

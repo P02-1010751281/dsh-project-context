@@ -2,6 +2,17 @@
  * The autolearn prompts: the shared rules, the forward pass, and the backtrack pass.
  */
 /**
+ * How a learned skill must read. The corpus this replaced was 52 skills whose descriptions restated
+ * their own bodies (median 305 characters, longest 490) and whose procedures ran as dense paragraphs;
+ * the rules below are the four measurable properties `scripts/check-skill-style.mjs` reports, phrased
+ * as instructions, plus the language and terminology requirements that cannot be measured.
+ *
+ * The shape and wording half is not decoration: `shapeRejection` refuses a body with no `##` section
+ * and a body carrying a vague directive, so a proposal that ignores these rules is refused rather
+ * than stored.
+ */
+export declare const SKILL_STYLE_RULES: readonly ["The description is the routing line, not the procedure: one sentence saying what the skill does and when to use it. It is injected into the catalog on every turn, so it must stay short.", "Start the body with `## When to use`: the trigger in one or two sentences, plus what the skill is not for when that is not obvious.", "Then one `##` section per phase, and steps as a numbered list: one action per line, imperative.", "Keep sentences short — at most one sentence in ten may run past 40 words.", "Write plain written English (or the project's own language): no metaphors, slogans, self-praise, or conversational filler.", "Use the project's terms as `docs/GLOSSARY.md` spells them; do not coin a synonym for a term that already exists.", "Give exact values — paths, commands, thresholds. Never write \"as needed\", \"appropriate\", \"if necessary\", or \"etc.\": the reader cannot act on them."];
+/**
  * The first look: memory, context, the index and the inventory. It carries **no** learned skill body
  * — a learned name becomes reusable only after the model asks for that body with `inspect_skill`,
  * which the follow-up attaches — so the prompt no longer grows with the learned population and the

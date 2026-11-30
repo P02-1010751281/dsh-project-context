@@ -1,12 +1,12 @@
 ---
 name: dsh-session-index-adoption-audit
-description: "Audit and repair the archived-session index (session-logs/INDEX.md) in a dsh-project-context project: detect stranded legacy <memory>/session-index.md entries, verify against the filesystem instead of grep, and run the adoption path under the cross-process lock."
+description: "Audit and repair session-logs/INDEX.md, verifying against the filesystem instead of grep."
 ---
 
 ## When to use
 
 The project's own `session-logs/INDEX.md` may silently disagree with what is archived on disk. This happens when two hosts straddled the layout move (dsh wrote `session-logs/INDEX.md`, an older build still wrote `<memory>/session-index.md`), when a cap dropped the document head and the legacy file was removed with it, or when a legacy index was adopted only while the new index was empty. Autolearn navigates by this index, so a missing line means a session that is archived yet invisible.
-
+- Audit and repair the archived-session index (session-logs/INDEX.md) in a dsh-project-context project: detect stranded legacy <memory>/session-index.md entries, verify against the filesystem instead of grep, and run the adoption path under the cross-process lock.
 ## Key invariant
 
 A session is lost only when it is **archived on disk and absent from `INDEX.md`**. A line in `INDEX.md` whose archive is *missing* is harmless (the reader verifies against the filesystem). So the count/coverage of index lines is the authority — not a UUID grep. A UUID grepped inside another session's *title* (e.g. "failed to observe session 371fe260…") looks like a dead entry and is a false alarm.

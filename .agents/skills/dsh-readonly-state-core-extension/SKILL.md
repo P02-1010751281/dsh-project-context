@@ -1,9 +1,14 @@
 ---
 name: dsh-readonly-state-core-extension
-description: "Add a state, verdict, or receipt field to one of dsh-project-context's read-only derivation cores (session-state, skill-state, entry-state) or close a CHANGELOG residual for one: keep the core pure, split derivation from disk reads, carry the denominator in the receipt, and prove it with a mutation round."
+description: "Add a state, verdict, or receipt field to a read-only derivation core, or close its residual."
 derived_from: autolearn
 evidence: ["session-08dd4431-99ee-4804-ba6b-21612ae62e0e", "session-6baddac5-1f84-49f3-b92b-fedcb3b839aa", "session-e841bd7b-486f-4b35-8298-05273505e4df"]
 ---
+
+## When to use
+
+Add a state, verdict, or receipt field to a read-only derivation core, or close its residual.
+- Add a state, verdict, or receipt field to one of dsh-project-context's read-only derivation cores (session-state, skill-state, entry-state) or close a CHANGELOG residual for one: keep the core pure, split derivation from disk reads, carry the denominator in the receipt, and prove it with a mutation round.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

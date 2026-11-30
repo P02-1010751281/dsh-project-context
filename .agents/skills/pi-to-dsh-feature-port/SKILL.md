@@ -1,7 +1,12 @@
 ---
 name: pi-to-dsh-feature-port
-description: "Port a feature from the sibling pi-project-context harness into the dsh-project-context plugin under a strict per-task write scope, preserving dsh-only invariants and the no-regression bar."
+description: "Port a pi-project-context feature into the dsh plugin under a strict per-task write scope."
 ---
+
+## When to use
+
+Port a pi-project-context feature into the dsh plugin under a strict per-task write scope.
+- Port a feature from the sibling pi-project-context harness into the dsh-project-context plugin under a strict per-task write scope, preserving dsh-only invariants and the no-regression bar.
 
 Use when the dsh-project-context repo (/mnt/Data/Projects/dsh-project-context) must absorb a feature that already exists in the sibling pi harness (/mnt/Data/Projects/pi-project-context). pi is **not flat** any more — read the current layout instead of assuming it: `ls -d /mnt/Data/Projects/pi-project-context/extensions/project-context/*/` (it holds `archive/ autolearn/ handoff/ memory/ shared/`; there is no top-level `autolearn.ts` or `consolidate.ts` any more, and `handoff/handoff.ts` + `shared/config.ts` do exist). The port brief usually names the pi functions/lines and the dsh call sites.
 
@@ -23,3 +28,5 @@ Use when the dsh-project-context repo (/mnt/Data/Projects/dsh-project-context) m
 8. Report in the session: files changed within scope, before/after test counts and pass/fail, the commands run with exit codes, and every deliberate deviation from the pi reference with its reason (missing headings, absent marker blocks, scope-forced local re-implementations, dsh semantics that must not be replaced by pi's).
 
 Expect the tree to move under you: another writer's in-flight refactor can cause transient tsc errors and introduce files you must preserve; re-check the green state at the end rather than mid-task.
+
+## Steps

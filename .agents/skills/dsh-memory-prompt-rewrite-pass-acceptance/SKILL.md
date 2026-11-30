@@ -1,9 +1,13 @@
 ---
 name: dsh-memory-prompt-rewrite-pass-acceptance
-description: "Land a consolidation-prompt rule change in dsh-project-context (label rule, no-op rule) and then accept/repair the live /memory pass it triggers: prove liveness by behaviour, read the entry-id set diff as the hard loss signal, and restore any dropped entry through the plugin's own write path behind byte-identical round-trip controls."
+description: "Land a consolidation-prompt rule change, then accept the live pass it rewrites."
 derived_from: autolearn
 evidence: ["session-9ed2f243-f524-4d61-a2ac-6a86e5b4ebcd", "session-07c29837-2fc6-4a3e-8bd1-80067eea4da5"]
 ---
+
+## When to use
+
+Land a consolidation-prompt rule change, then accept the live pass it rewrites.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

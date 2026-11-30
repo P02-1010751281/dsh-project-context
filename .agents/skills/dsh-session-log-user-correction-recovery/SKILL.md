@@ -1,7 +1,11 @@
 ---
 name: dsh-session-log-user-correction-recovery
-description: "Recover a user's own earlier corrections and decisions from the archived dsh session logs when project memory or CONTEXT.md contradicts them, instead of re-arguing from memory."
+description: "Recover a user's earlier corrections from the session logs when memory contradicts them."
 ---
+
+## When to use
+
+Recover a user's earlier corrections from the session logs when memory contradicts them.
 
 <!-- evidence: session-8256f99d-d42b-4cac-8e6e-798346d0fbf9 — the session holding the buried corrections — plus session-9bdf608c-db82-4331-8a8d-b92f178736e8, which executed the recovery end to end: the user's own turn at 2026-09-25 10:55 「我怎么觉得不对呢？你翻一下以前的session，我矫正过好几遍了」, the revert of the wrongly-directed commit at 11:04, and the corrected fix at 11:10. A recurring failure mode in this project: memory recorded a user-corrected decision backwards and the regression was only recoverable by parsing user/message events out of the archived session logs. The procedure is concrete and repeatable (log location, source.kind filter, the banner exception, git cross-check). These two ids are two stages of ONE incident; a **second independent incident** was found on 2026-10-03 (see the re-evaluation note below), so the promotion bar is met and only the user's confirmation is pending. -->
 
@@ -33,7 +37,7 @@ description: "Recover a user's own earlier corrections and decisions from the ar
      corrected you before"; no explicit prior correction for G exists in the archive.
      Re-run the read yourself instead of trusting these counts; `session-logs/` is gitignored and grows. -->
 
-Use this when project memory or CONTEXT.md asserts a decision (a formula direction, a default, a config semantic, a preferred shape) and the user says they corrected it before, or when a handoff has flattened away the reasoning behind an existing setting. Do not defend the recorded version first.
+Use this when project memory or CONTEXT.md asserts a decision — a formula direction, a default, a config semantic, a preferred shape — and the user says they corrected it before. Use it also when a handoff has flattened away the reasoning behind an existing setting. Do not defend the recorded version first.
 
 1. Treat memory as a lossy projection of the sessions, not as ground truth. Memory has recorded a decision backwards before; the user's claim is a pointer into the logs, not a claim to evaluate.
 2. Locate the candidate logs: `.agents/memory/session-logs/<session-id>/session.jsonl`, with ids from `INDEX.md`, the handoff chain, or a keyword grep over `.agents/memory/session-logs`. A grep is for **finding the logs**, never for deciding the correction is absent — see step 4.

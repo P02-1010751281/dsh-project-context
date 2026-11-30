@@ -1,7 +1,12 @@
 ---
 name: dsh-plugin-review-fix-batch
-description: "Run a review-driven fix batch on the dsh-project-context plugins: adversarial read-only review, independent reproduction of each finding, minimal scoped fix with a mutation-checked regression test, full typecheck/test/build, then per-task commit and push."
+description: "Run a review-driven fix batch: adversarial review, reproduced finding, mutation-checked fix."
 ---
+
+## When to use
+
+Run a review-driven fix batch: adversarial review, reproduced finding, mutation-checked fix.
+- Run a review-driven fix batch on the dsh-project-context plugins: adversarial read-only review, independent reproduction of each finding, minimal scoped fix with a mutation-checked regression test, full typecheck/test/build, then per-task commit and push.
 
 Use this when a batch of dsh-project-context changes (a fix, a port follow-up, or an audit item) must be independently scrutinized before it is trusted and landed on `main`. It is the repo's established cycle: review -> reproduce -> fix -> mutation-check -> verify -> commit/push -> closure review.
 
@@ -28,3 +33,5 @@ Repo: `/mnt/Data/Projects/dsh-project-context` (plugins: `project-context`, `pro
 10. Close the loop: request a read-only closure review of the final commit range. If it finds anything, restart at step 3 with the new findings.
 
 Do not write custom session event types (`dsh-session-store-maintenance` owns that invariant), do not touch the user's real sessions, and keep unresolved tasks/open items in project memory or context rather than in this procedure.
+
+## Steps

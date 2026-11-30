@@ -1,7 +1,12 @@
 ---
 name: pi-upstream-triage-pass
-description: "Triage a range of upstream pi-project-context commits against dsh-project-context before porting: pin the revision range, classify each commit as already-in-dsh / pi-only / port-worthy, record the dispositions with reproducible commands, and split real port work into batches."
+description: "Triage upstream pi commits before porting: already-in-dsh, pi-only, or port-worthy."
 ---
+
+## When to use
+
+Triage upstream pi commits before porting: already-in-dsh, pi-only, or port-worthy.
+- Triage a range of upstream pi-project-context commits against dsh-project-context before porting: pin the revision range, classify each commit as already-in-dsh / pi-only / port-worthy, record the dispositions with reproducible commands, and split real port work into batches.
 
 ## When
 Run a pass when pi's `master` has moved past the revision the last recorded pass ended at (see the pass sections of `docs/upstream-pi-triage.md`), or when the user asks what in pi is worth porting. The pass decides *whether* anything needs to move; the porting mechanics themselves belong to the `pi-to-dsh-feature-port` skill.

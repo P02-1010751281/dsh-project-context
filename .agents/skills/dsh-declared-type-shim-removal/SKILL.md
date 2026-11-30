@@ -1,13 +1,18 @@
 ---
 name: dsh-declared-type-shim-removal
-description: "Remove a hand-written structural type shim (an `export interface XLike {…}` mirror in src/project-*/runtime.ts) from dsh-project-context by importing the upstream package's declared types, with the devDependency-not-peer decision, a two-sided tsc discriminator, a zero-runtime-import proof and a mutation round."
+description: "Replace a hand-written structural type shim with the upstream package's declared types."
 ---
+
+## When to use
+
+Replace a hand-written structural type shim with the upstream package's declared types.
+- Remove a hand-written structural type shim (an `export interface XLike {…}` mirror in src/project-*/runtime.ts) from dsh-project-context by importing the upstream package's declared types, with the devDependency-not-peer decision, a two-sided tsc discriminator, a zero-runtime-import proof and a mutation round.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 
 # Remove a declared-type shim in dsh-project-context
 
-Use when a registered shim (`SH-<n>` in `docs/harness/integration.md` §3 "shim 决定" — §3.1 lists the live ones, §3.2 records the retired `SH-1`) exists only because a plugin mirrors an upstream service by hand (`export interface SessionProjectionsLike {…}` in `src/project-*/runtime.ts`) plus an `as` assertion at `ctx.get(...)`, instead of importing the package's declared types. Prerequisite: `cross-harness-interface-shim-registry` has cleared the shim's removal blockers; this skill executes the removal. Restart/loaded-state verification belongs to `dsh-host-build-restart-verify`, the mutation procedure to `dsh-plugin-mutation-round`.
+Use when a registered shim (`SH-<n>` in `docs/harness/integration.md` §3 "shim 决定", where §3.1 lists the live ones and §3.2 the retired `SH-1`) exists only because a plugin mirrors an upstream service by hand. That mirror is an `export interface SessionProjectionsLike {…}` in `src/project-*/runtime.ts` plus an `as` assertion at `ctx.get(...)`, used instead of importing the package's declared types. Prerequisite: `cross-harness-interface-shim-registry` has cleared the shim's removal blockers; this skill executes the removal. Restart/loaded-state verification belongs to `dsh-host-build-restart-verify`, the mutation procedure to `dsh-plugin-mutation-round`.
 
 ## 1. Pin the source that owns the shape
 - `dsh --version`; the loaded tree is `/nix/store/<…>-dsh-desktop-<version>/lib/dsh-desktop/repo` — confirm the version matches the running host (see `dsh-core-mechanism-liveness-verify` for the pin).

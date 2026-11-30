@@ -1,7 +1,12 @@
 ---
 name: dsh-readme-doc-split-loss-proof
-description: "Split dsh-project-context's README manual from the mechanism docs (and add AGENTS.md/RULES.md when asked) so that no content, config key, link, or path:line anchor is lost — every deleted README line is proved present verbatim in the new union, schema keys are covered key-by-key, fences are even, links and anchors resolve, and the memory docs still round-trip byte-identically before the docs-only commit."
+description: "Split the README manual from the mechanism docs so no line, key, link, or anchor is lost."
 ---
+
+## When to use
+
+Split the README manual from the mechanism docs so no line, key, link, or anchor is lost.
+- Split dsh-project-context's README manual from the mechanism docs (and add AGENTS.md/RULES.md when asked) so that no content, config key, link, or path:line anchor is lost — every deleted README line is proved present verbatim in the new union, schema keys are covered key-by-key, fences are even, links and anchors resolve, and the memory docs still round-trip byte-identically before the docs-only commit.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

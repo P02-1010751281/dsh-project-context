@@ -1,9 +1,15 @@
 ---
 name: dsh-memory-overcap-archive-slim
-description: "Slim an over-cap .agents/memory store on a remote dsh host (e.g. 406-12) by archiving history verbatim instead of deleting it: measure the fold with the lib that host actually runs, fix the document structure first, prove kept-union-archived conservation with a byte-identical round trip, then re-verify on the host and hand /memory update to the user."
+description: "Slim an over-cap memory store on a remote host by archiving verbatim instead of deleting."
 derived_from: autolearn
 evidence: ["session-0c0e4741-6c27-4de0-8aca-f372c85e3b09", "session-5a39dd07-19f4-4af3-8239-cd2d01df4393"]
 ---
+
+## When to use
+
+Slim an over-cap memory store on a remote host by archiving verbatim instead of deleting.
+- Slim an over-cap .agents/memory store on a remote dsh host (e.g.
+- 406-12) by archiving history verbatim instead of deleting it: measure the fold with the lib that host actually runs, fix the document structure first, prove kept-union-archived conservation with a byte-identical round trip, then re-verify on the host and hand /memory update to the user.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

@@ -1,6 +1,6 @@
 ---
 name: dsh-memory-pass-error-triage
-description: "Triage a `[memory]` line in dsh-project-context's .agents/memory/errors.log: decide new defect vs known residual vs old-instance noise, prove from the journal whether that pass wrote anything, map the error code/message to the gate or model-call path that raised it, and close a retry gap only through the single caller's `ToolsFallbackOptions.extraCodes`."
+description: "Triage a `[memory]` line in errors.log: new defect, known residual, or old-instance noise."
 derived_from: autolearn
 evidence: ["session-e24b9d97-6793-4872-bd69-eeb0e8302fc9", "session-95164f99-376c-4a3c-a9ff-1e48e53310ea"]
 ---
@@ -15,7 +15,7 @@ A `[memory]` line shows up in `.agents/memory/errors.log` — during a `/memory`
 receipt, a post-restart acceptance pass, or a handoff — and the question is: is this a new defect, a
 known-accepted residual, or old-instance noise, and did that pass write anything? Run every command
 from the project root; `errors.log` and `memory.jsonl` are local-only (never committed).
-
+- Triage a `[memory]` line in dsh-project-context's .agents/memory/errors.log: decide new defect vs known residual vs old-instance noise, prove from the journal whether that pass wrote anything, map the error code/message to the gate or model-call path that raised it, and close a retry gap only through the single caller's `ToolsFallbackOptions.extraCodes`.
 ## 1. Read the log with a line-leading anchor
 
 ```bash
@@ -64,9 +64,9 @@ For `plugin model call failed (CODE)` read `src/shared/model-call.ts`:
   can still land the pass.
 - A truncation failure is `finish === "max-tokens"` or an empty finish; that has its own retry.
 
-Rule out the cap before blaming the model: read the live limit
+Rule out the cap before blaming the model. Read the live limit
 (`grep -n maxMemoryChars ~/.dsh/profiles/<serving-profile>/cordis.patch.yml`; the platform settings
-card may have rewritten it) and look at where the JSON parse broke — an error at a character position
+card may have rewritten it). Then look at where the JSON parse broke: an error at a character position
 near the head is a malformed generation, not a tail truncation by an output cap.
 
 ## 4. State the verdict in three parts

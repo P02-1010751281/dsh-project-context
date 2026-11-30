@@ -1,7 +1,12 @@
 ---
 name: dsh-host-build-restart-verify
-description: "Build, load, and verify a dsh-project-context plugin change against the dsh host process that is actually serving the session (desktop vs web), including the restart and tab-reload steps and how to tell which code is live."
+description: "Build and verify a plugin change against the host process actually serving the session."
 ---
+
+## When to use
+
+Build and verify a plugin change against the host process actually serving the session.
+- Build, load, and verify a dsh-project-context plugin change against the dsh host process that is actually serving the session (desktop vs web), including the restart and tab-reload steps and how to tell which code is live.
 
 Use this whenever a change touches plugin host code (`src/**`, or anything that ends up in `lib/*.js`) or the client bundle and you need to reason about, or actually make, that change effective in the running dsh host.
 
@@ -18,11 +23,11 @@ Use this whenever a change touches plugin host code (`src/**`, or anything that 
 
 5. **Loaded is not the same as effective.** Step 4 only proves the host is running the new bytes. For a behavioural change, close the loop on one real event the plugin must have produced, and prefer artifacts the plugin itself stamps — a host running old or inert code cannot produce them.
 
-   For `project-handoff` (the `turn/end` trigger), a genuinely completed handoff leaves a three-part trail: the handoff document's own embedded timestamp (`.agents/memory/HANDOFF.md`, the `- 生成时间：…Z` line), the successor session (its `session/title` starts with `↪ handoff · <parent>`, cwd = project root, and its first user message is the plugin-generated continuation banner), and `~/.dsh/storages/workspace.json` listing the **parent** in `global.archivedSessionIds` (the retire step). Compare the successor's `createdAt` and the document's mtime against the parent log's last `turn/end` — the gap is the summary call.
+   For `project-handoff` (the `turn/end` trigger), a genuinely completed handoff leaves a three-part trail. First, the handoff document's own embedded timestamp (`.agents/memory/HANDOFF.md`, the `- 生成时间：…Z` line). Second, the successor session (its `session/title` starts with `↪ handoff · <parent>`, cwd = project root, and its first user message is the plugin-generated continuation banner). Third, `~/.dsh/storages/workspace.json` listing the **parent** in `global.archivedSessionIds` (the retire step). Compare the successor's `createdAt` and the document's mtime against the parent log's last `turn/end` — the gap is the summary call.
 
    Rule out the manual path before crediting the automatic one: upstream `interaction/commands` appends `command/run` + `command/done` to the session log (`appendLifecycle`, log-only appends), so a parent log carrying neither, plus no user message containing `/handoff`, was not commanded. Read the parent log with `zstdcat <dir>/session.v4.jsonl.zstd` and count event **types** — never `grep` for the string `/handoff`, because the agent's own prose is in the log and dominates the count.
 
-   Reconfirmed 2026-10-02: parent `4cdeb0b9` ended with `turn/end` at 22:06:45, `.agents/memory/HANDOFF.md` was stamped 22:06:54.017Z, the successor was created 22:06:54.019, and `workspace.json` was rewritten 22:06:55.220 with the parent archived — on a host started 22:02:11 from a `lib/` built 21:56.
+   Reconfirmed 2026-10-02. The parent `4cdeb0b9` ended with `turn/end` at 22:06:45, `.agents/memory/HANDOFF.md` was stamped 22:06:54.017Z, the successor was created 22:06:54.019, and `workspace.json` was rewritten 22:06:55.220 with the parent archived — on a host started 22:02:11 from a `lib/` built 21:56.
 
 6. **Place a "it did not take effect" report on the timeline before believing it.** Desktop boots on this host get interrupted by incompatible third-party plugins (`~/.config/@deepseek-ai/dsh-desktop/logs/crash-*-host.log`), so the pid that answers is not necessarily the one the user just launched, and an observation can predate the successful start. Check three things before diagnosing: the timestamp of the user's message; the current host process's start time (`pgrep -af 'dsh-desktop-host/lib/index\.js'`, then `ps -o lstart= -p <pid>` — port-based lookup does not work, the GUI port is ephemeral and `19387` is never bound); and whether the host pid is the same across three samples with no new `crash-*` log. On 2026-10-02 the user asked at 22:01:39 while the 22:00:37 boot had already failed and the replacement host only came up at 22:02:11 — the change had taken effect, and the automatic handoff fired on the first post-restart turn that did not end on a question.
 
@@ -33,3 +38,5 @@ Use this whenever a change touches plugin host code (`src/**`, or anything that 
 9. If old tabs look normal after a restart but actions never reach the server (half-dead UI), close all old dsh tabs and open a fresh one — the reconnect backoff (0.5 s → 10 s cap) does not always recover. A new tab restores sending in the same process.
 
 10. Report verification honestly: host PID and start time, build time, and the fact that start > build. If the restart has not happened, say the change is committed/built but not yet loaded. Remember that host-side behavior can only be checked through the running host (read-only RPC/`Cordis` probes or the user's browser); there is no Chromium/Playwright on this machine.
+
+## Steps

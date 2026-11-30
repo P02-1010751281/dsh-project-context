@@ -56,6 +56,7 @@
 		"docs:check": "node scripts/check-docs.mjs",
 		"boundary:check": "node scripts/check-boundary.mjs",
 		"check:memory-labels": "node scripts/check-memory-labels.mjs",
+    "check:skill-style": "node scripts/check-skill-style.mjs",
 		"test": "tsc && tsc -p tsconfig.client.json --noEmit && node --test 'test/**/*.test.mjs'"
 	},
 	"keywords": [

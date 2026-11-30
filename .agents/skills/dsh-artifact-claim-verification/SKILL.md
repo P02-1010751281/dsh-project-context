@@ -1,11 +1,16 @@
 ---
 name: dsh-artifact-claim-verification
-description: "Verify the load-bearing claims in a delegated audit or implementer report, a handoff doc, or a memory entry against the repo and disk before fixing, committing, or repeating them to the user."
+description: "Check a delegated report, handoff doc, or memory entry against the repo before acting on it."
 ---
+
+## When to use
+
+Check a delegated report, handoff doc, or memory entry against the repo before acting on it.
+- Verify the load-bearing claims in a delegated audit or implementer report, a handoff doc, or a memory entry against the repo and disk before fixing, committing, or repeating them to the user.
 
 # Verify claims against the artifact before acting
 
-Use this whenever a teammate's report, a previous session's handoff, or your own MEMORY/CONTEXT states a finding, a cause, a count, a revision, or a necessity claim that changes what you are about to do (fix code, commit, or repeat it to the user). Work from the repo, not from prose: in this project audit-ready reports have repeatedly carried citations that do not resolve and causes that are one branch away from the truth.
+Use this whenever a teammate's report, a previous session's handoff, or your own MEMORY/CONTEXT states a finding, a cause, a count, a revision, or a necessity claim that changes what you are about to do. That means before you fix code, commit, or repeat it to the user. Work from the repo, not from prose: in this project audit-ready reports have repeatedly carried citations that do not resolve and causes that are one branch away from the truth.
 
 ## 1. Enumerate and label the load-bearing claims
 Before touching code or committing, list every claim that changes your action: file/line/symbol citations, counts, root cause, "the fix is X", "this out-of-scope edit is required", and rebuttals of earlier hypotheses.

@@ -14,7 +14,34 @@ export interface ProposedSkill extends LearnedSkill {
     candidate: boolean;
     reason: string;
 }
-export declare const MAX_SKILL_DESCRIPTION_CHARS = 1024;
+/**
+ * The skill catalog's per-turn cost: every `description` is injected into the system prompt and
+ * repeated in each autolearn pass's inventory, so the field is a routing line — what the skill does
+ * and when to use it — and never the procedure. The corpus measured 15,749 characters over 52 skills
+ * before this cap (median 305, longest 490, the long ones restating their own body); one sentence
+ * keeps the same routing signal at a fraction of the tokens, and the detail it displaces belongs in
+ * the body the model opens anyway.
+ */
+export declare const MAX_SKILL_DESCRIPTION_CHARS = 120;
+/**
+ * Phrasings that leave the decision to the reader instead of stating what to do.
+ *
+ * One owner for the list: the prompt asks for none of them, `shapeRejection` refuses them in a
+ * procedure, and `scripts/check-skill-style.mjs` measures the corpus with the same patterns — so the
+ * rule cannot be enforced in one place and forgotten in another.
+ *
+ * `several` and `various` are deliberately absent: they quantify ("several call sites") and the
+ * corpus uses them that way.
+ */
+export declare const VAGUE_DIRECTIVE_PATTERNS: readonly RegExp[];
+/** The vague directives a body carries, deduplicated and lowercased; empty means none. */
+export declare function vagueDirectives(body: string): string[];
+/**
+ * True when the body has at least one `##` section. A procedure written as one undivided block of
+ * prose cannot be scanned for the step being executed, so the write path refuses it — the prompt
+ * asks for `## When to use` first, but only this predicate is load-bearing.
+ */
+export declare function bodyHasSection(body: string): boolean;
 /** True when this `SKILL.md` carries the pipeline's provenance marker (frontmatter or body). */
 export declare function autolearnProvenance(raw: string): boolean;
 /** The body with the marker stripped, so a merge prompt never carries pipeline metadata. */

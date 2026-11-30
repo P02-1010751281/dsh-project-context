@@ -1,7 +1,12 @@
 ---
 name: dsh-runtime-line-delta-audit
-description: "Audit a dsh runtime-line change (rc-to-rc, alpha, or a new minor) against the store checkout the running host actually loaded, per API surface the four plugins touch, and record it as an evidence doc with apply / adjust / not-applicable verdicts."
+description: "Audit a runtime-line change per API surface the four plugins touch, against the loaded store."
 ---
+
+## When to use
+
+Audit a runtime-line change per API surface the four plugins touch, against the loaded store.
+- Audit a dsh runtime-line change (rc-to-rc, alpha, or a new minor) against the store checkout the running host actually loaded, per API surface the four plugins touch, and record it as an evidence doc with apply / adjust / not-applicable verdicts.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

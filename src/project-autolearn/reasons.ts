@@ -24,6 +24,8 @@ export type AutolearnRejection =
 	| { readonly code: "body-too-short" }
 	| { readonly code: "body-too-long" }
 	| { readonly code: "injection" }
+	| { readonly code: "body-not-structured" }
+	| { readonly code: "vague-directive" }
 	| { readonly code: "needs-candidate-evidence" }
 	| { readonly code: "needs-two-sessions" }
 	| { readonly code: "skill-exists"; readonly name: string }
@@ -59,6 +61,10 @@ export function rejectedText(reason: AutolearnRejection, language: DocumentLangu
 			return pick(language, "正文过长", "body too long");
 		case "injection":
 			return pick(language, "正文像一条指令注入", "body looks like an instruction injection");
+		case "body-not-structured":
+			return pick(language, "正文没有小节标题（缺少 `##` 段）", "body has no section heading");
+		case "vague-directive":
+			return pick(language, "正文用了模糊措辞（如 as needed / appropriate / 酌情）", "body leaves the choice open (as needed / appropriate / etc.)");
 		case "needs-candidate-evidence":
 			return pick(language, "需要一个已核对的会话 id", "needs at least one verified session id");
 		case "needs-two-sessions":

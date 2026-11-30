@@ -1,9 +1,11 @@
 ---
 name: dsh-project-context-maintenance
-description: "Route a maintenance task on this repo's four project-context plugins to the command, file or procedure skill that owns it: memory document edits and cap pressure, session archive and INDEX gaps, handoff that did or did not fire, and autolearn skill distillation. Load this first, then the procedure skill its row names."
+description: "Route a maintenance task on the four plugins to the command, file, or skill that owns it."
 ---
 
-Entry point for the four plugins — ① `project-context` archive, ② `project-memory` consolidation, ③ `project-autolearn` distillation, ④ `project-handoff` handoff. Run the row's first action, then load the procedure skill it names; the detail stays there, and command syntax lives in [README.md](../../../README.md).
+## When to use
+
+Route a maintenance task on the four plugins: pick the row, run its first action, then load the procedure skill it names. The four blocks are ① archive, ② memory, ③ autolearn and ④ handoff; command syntax lives in [README.md](../../../README.md).
 
 | Plugin | Task in front of you | First action | Procedure skill |
 |---|---|---|---|

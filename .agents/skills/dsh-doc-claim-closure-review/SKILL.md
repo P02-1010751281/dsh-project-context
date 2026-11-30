@@ -1,7 +1,12 @@
 ---
 name: dsh-doc-claim-closure-review
-description: "Run a closure review and mechanical residual check after correcting false or volatile claims in dsh-project-context tracked docs/memory, replacing hard-coded counts, byte sizes, hashes, and anchors with read-now commands."
+description: "After correcting false or volatile doc claims, sweep for the same error class and prove closure."
 ---
+
+## When to use
+
+After correcting false or volatile doc claims, sweep for the same error class and prove closure.
+- Run a closure review and mechanical residual check after correcting false or volatile claims in dsh-project-context tracked docs/memory, replacing hard-coded counts, byte sizes, hashes, and anchors with read-now commands.
 
 Use after a review-driven fix batch that edited tracked documentation or memory: `.agents/memory/MEMORY.md`, `.agents/memory/CONTEXT.md`, `CHANGELOG.md`, or `.agents/skills/**/SKILL.md`. The goal is to catch new false assertions introduced by the fixes and to stop volatile facts from being written back into the tracked tree.
 
@@ -54,3 +59,5 @@ Traps:
 - A second writer may be editing MEMORY.md/CONTEXT.md/CHANGELOG.md concurrently; scoped add/commit only.
 - A closure review can find new false assertions introduced by the fixes; that is the point, not a failure of the review.
 - Do not fix a false claim by writing another hard-coded count; that restarts the cycle.
+
+## Steps

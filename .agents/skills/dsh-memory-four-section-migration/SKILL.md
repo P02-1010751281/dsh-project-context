@@ -1,7 +1,11 @@
 ---
 name: dsh-memory-four-section-migration
-description: "Migrate or rebuild the tracked .agents/memory/MEMORY.md into the fixed four-section schema (Project/Invariants/Pitfalls/Index) without silent loss: prove the four-section build is live before migrating, rebuild from the last known-good committed document, and verify through the plugin API (sectionsFromMarkdown / renderMemoryDocument / loadMemory / fitMemoryInput) instead of grepping for a marker."
+description: "Migrate MEMORY.md into the fixed four-section schema without silent loss, through the plugin API."
 ---
+
+## When to use
+
+Migrate MEMORY.md into the fixed four-section schema without silent loss, through the plugin API.
 
 # Migrate or rebuild MEMORY.md into the fixed four-section schema
 

@@ -1,9 +1,14 @@
 ---
 name: dsh-profile-sha-pin-lib-parity-verify
-description: "Repoint the dsh desktop/web profile SHA pins at a freshly pushed dsh-project-context commit, install with the profile store's pinned pnpm, and prove byte-parity of the installed lib/ (and the new symbols) against `git show <sha>` so the next host restart loads exactly that commit."
+description: "Repoint a profile pin at a pushed commit and prove installed lib/ parity byte for byte."
 derived_from: autolearn
 evidence: ["session-41767aa6-c144-4c8d-b6d2-1150bb69bee9", "session-6baddac5-1f84-49f3-b92b-fedcb3b839aa"]
 ---
+
+## When to use
+
+Repoint a profile pin at a pushed commit and prove installed lib/ parity byte for byte.
+- Repoint the dsh desktop/web profile SHA pins at a freshly pushed dsh-project-context commit, install with the profile store's pinned pnpm, and prove byte-parity of the installed lib/ (and the new symbols) against `git show <sha>` so the next host restart loads exactly that commit.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

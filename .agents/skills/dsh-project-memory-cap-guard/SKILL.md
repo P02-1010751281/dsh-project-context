@@ -1,13 +1,18 @@
 ---
 name: dsh-project-memory-cap-guard
-description: "Keep the tracked memory docs (.agents/memory/MEMORY.md, CONTEXT.md) under the memory cap: compress or rewrite them by whole-line replacement with read-back and survival checks, and verify cap state with the plugin API (loadMemory + isMemoryTruncated) instead of grepping for the truncation marker."
+description: "Keep the tracked memory docs under cap: whole-line rewrite with read-back and survival checks."
 ---
+
+## When to use
+
+Keep the tracked memory docs under cap: whole-line rewrite with read-back and survival checks.
+- Keep the tracked memory docs (.agents/memory/MEMORY.md, CONTEXT.md) under the memory cap: compress or rewrite them by whole-line replacement with read-back and survival checks, and verify cap state with the plugin API (loadMemory + isMemoryTruncated) instead of grepping for the truncation marker.
 
 # Memory cap guard and consolidation (dsh-project-context)
 
-`.agents/memory/MEMORY.md` is normally written through the plugin's `normalizeMemoryDocument`, which cuts a capped document on a **line boundary** (`clipToLineBoundary`, never a bare `.slice()`) and appends a marker `_[memory truncated at <limit> characters: <dropped> dropped]_`. Editing the file with the `edit` tool bypasses that write path, so the file can sit **above** the cap; the next plugin write (journal append or render write) then truncates it and the lines appended since the cut point are lost permanently. This has recurred repeatedly, so treat it as a standing check, not a one-off fix.
+`.agents/memory/MEMORY.md` is normally written through the plugin's `normalizeMemoryDocument`, which cuts a capped document on a **line boundary** (`clipToLineBoundary`, never a bare `.slice()`) and appends a marker `_[memory truncated at <limit> characters: <dropped> dropped]_`. Editing the file with the `edit` tool bypasses that write path, so the file can sit **above** the cap. The next plugin write (journal append or render write) then truncates it, and the lines appended since the cut point are lost permanently. This has recurred repeatedly, so treat it as a standing check, not a one-off fix.
 
-Use this skill whenever `.agents/memory/MEMORY.md` or `.agents/memory/CONTEXT.md` must be measured, shortened, or rewritten — headroom is gone, the user asks to trim memory, a narrative has to be reduced to a pointer, a stale claim has to be replaced, or the standing "watch cap headroom" task comes up. It owns both halves: **read-only cap verification** and the **edit mechanics** with their residual checks.
+Use this skill whenever `.agents/memory/MEMORY.md` or `.agents/memory/CONTEXT.md` must be measured, shortened, or rewritten. That covers headroom gone, a user asking to trim memory, a narrative to reduce to a pointer, a stale claim to replace, and the standing "watch cap headroom" task. It owns both halves: **read-only cap verification** and the **edit mechanics** with their residual checks.
 
 <!-- Absorbed 2026-10-03: the candidates `dsh-memory-context-consolidation` and `dsh-tracked-memory-consolidation-edit` were two names for this one workflow (candidate dedupe is exact-name only, so both survived). Their unique material — the allowed/never-touch cut list, whole-line replacement with anchor assertions, survival greps, the MEMORY.md↔CONTEXT.md duplication rule, and their trap list — now lives below, and both candidate files were deleted. Evidence: session `4cdeb0b9` (2026-10-02), which compressed MEMORY.md, hit the prefix-replace remnant incident, and added the read-back/duplicate-sentence check; plus the 2026-09-26 consolidation recorded in the same session family. -->
 

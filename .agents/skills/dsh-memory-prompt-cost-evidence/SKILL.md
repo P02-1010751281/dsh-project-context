@@ -1,9 +1,14 @@
 ---
 name: dsh-memory-prompt-cost-evidence
-description: "Answer a dsh-project-context memory prompt-cost question (raise maxMemoryChars, inject the retrieval catalog/index into the prompt, pointerize a section, or a cited token saving) with read-now measurements instead of remembered numbers: render the real injection from built lib/, run a control-gated probe over title caps plus a fixed known-answer list, and report both costs while separating content gaps from ranking gaps."
+description: "Answer a memory prompt-cost question with read-now measurements, not remembered numbers."
 derived_from: autolearn
 evidence: ["session-ff484c75-3dbb-44e4-ad68-b66248cec027", "session-770eecd7-2581-4122-bd69-a27500a3ee66"]
 ---
+
+## When to use
+
+Answer a memory prompt-cost question with read-now measurements, not remembered numbers.
+- Answer a dsh-project-context memory prompt-cost question (raise maxMemoryChars, inject the retrieval catalog/index into the prompt, pointerize a section, or a cited token saving) with read-now measurements instead of remembered numbers: render the real injection from built lib/, run a control-gated probe over title caps plus a fixed known-answer list, and report both costs while separating content gaps from ranking gaps.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

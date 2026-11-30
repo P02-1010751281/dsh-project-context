@@ -1,7 +1,12 @@
 ---
 name: dsh-plugin-mutation-round
-description: "Run a valid mutation round in dsh-project-context: edit src/ only, prove each mutant compiles and reaches lib/ and changes behaviour, capture the named test that turns red, then restore src/ from a hashed copy and rebuild to zero markers."
+description: "Run a mutation round: edit src/, prove the mutant reaches lib/, capture the red test."
 ---
+
+## When to use
+
+Run a mutation round: edit src/, prove the mutant reaches lib/, capture the red test.
+- Run a valid mutation round in dsh-project-context: edit src/ only, prove each mutant compiles and reaches lib/ and changes behaviour, capture the named test that turns red, then restore src/ from a hashed copy and rebuild to zero markers.
 
 Use when you need to verify that a dsh-project-context behaviour is actually pinned by a test, or when validating the regression test added by a fix. A mutant only counts if it is valid; an invalid mutant's red is not evidence. This is the standalone procedure: `dsh-plugin-review-fix-batch` is the umbrella cycle that calls it at its step 5, and the two are kept separate on purpose so a pure "is this pinned?" check does not have to run a whole review batch.
 
@@ -21,3 +26,5 @@ Traps
 - Residual, documented best-effort misclassifications are known accepted; do not present them as fixed and do not spend a mutant round on them.
 - When several sessions or teammates may be writing, snapshot `src/` (copy + `sha256sum`) before delegating and verify with `sha256sum -c` after the writer settles; an unrestored mutation is unverified work. See the teammate guard and concurrent-writer guard skills for the delegation/staging side.
 - Scope each mutant to the smallest edit that inverts the behaviour; a broad edit that breaks unrelated tests proves nothing about the pin you care about.
+
+## Steps

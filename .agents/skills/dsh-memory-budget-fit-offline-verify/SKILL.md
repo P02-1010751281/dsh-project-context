@@ -1,6 +1,6 @@
 ---
 name: dsh-memory-budget-fit-offline-verify
-description: "Pre-flight the memory/context write path of dsh-project-context offline: drive the built lib/ renderers, section budgets and fitMemoryInput against the real .agents/memory documents to tell a section-budget refusal from a model-output clip, and record the probe as evidence before the user's host restart."
+description: "Pre-flight the memory write path offline to tell a section-budget refusal from an output clip."
 ---
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
@@ -12,7 +12,7 @@ description: "Pre-flight the memory/context write path of dsh-project-context of
 - You must decide *which half* of the write path bites before choosing a fix (shrink the document vs raise a cap).
 
 Scope: this proves the code path over the **real** stored documents. It never proves what a live `/memory update` will do; that needs the user's restart.
-
+- Pre-flight the memory/context write path of dsh-project-context offline: drive the built lib/ renderers, section budgets and fitMemoryInput against the real .agents/memory documents to tell a section-budget refusal from a model-output clip, and record the probe as evidence before the user's host restart.
 ## 0. Prove the probe runs against the code the host loads
 ```bash
 pgrep -af 'dsh-desktop-host/lib/index\.js'   # more than one desktop can run; pick YOUR profile root

@@ -1,9 +1,14 @@
 ---
 name: dsh-command-receipt-render-verify
-description: "Design, land and verify a dsh-project-context command receipt (/memory, /handoff status, /context, /session-log) so its payload survives the dsh client's collapsed one-line card: read the server text builder and the client GenericCommandCard folding rule first, put the payload on line 1, then prove it only after a client rebuild plus tab hard-reload."
+description: "Make a command receipt survive the client's one-line card: payload first, newline over 80 columns."
 derived_from: autolearn
 evidence: ["session-e24b9d97-6793-4872-bd69-eeb0e8302fc9", "session-95164f99-376c-4a3c-a9ff-1e48e53310ea"]
 ---
+
+## When to use
+
+Make a command receipt survive the client's one-line card: payload first, newline over 80 columns.
+- Design, land and verify a dsh-project-context command receipt (/memory, /handoff status, /context, /session-log) so its payload survives the dsh client's collapsed one-line card: read the server text builder and the client GenericCommandCard folding rule first, put the payload on line 1, then prove it only after a client rebuild plus tab hard-reload.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

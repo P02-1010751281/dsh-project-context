@@ -1,7 +1,12 @@
 ---
 name: dsh-handoff-seed-completeness-forensics
-description: "Diagnose whether a dsh-project-context handoff/seed actually dropped the last turn, the user's decision, or an answered question: reconstruct the parent session from session.jsonl and prove the seed's composition with probes on lib/."
+description: "Check whether a handoff seed dropped the last turn, a decision, or an answered question."
 ---
+
+## When to use
+
+Check whether a handoff seed dropped the last turn, a decision, or an answered question.
+- Diagnose whether a dsh-project-context handoff/seed actually dropped the last turn, the user's decision, or an answered question: reconstruct the parent session from session.jsonl and prove the seed's composition with probes on lib/.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 
@@ -35,7 +40,7 @@ Parse the child session's first `user/message` and check for the markers `<hando
 
 ## 5. Surrounding disk state before recommending any action
 
-`git rev-parse HEAD origin/main`; `git status --short`; `git diff --exit-code -- lib`; host pid from `pgrep -af 'dsh-desktop-host/lib/index\.js'` (more than one desktop can run, so pick the pid whose argv carries your profile root) then `ps -o lstart= -p <pid>`; port lookup does not work, the GUI port is ephemeral and `19387` is never bound compared against the last `src/`-touching commit's time. A host start earlier than that commit means the fix is not loaded yet and the pending user step is still the restart.
+`git rev-parse HEAD origin/main`; `git status --short`; `git diff --exit-code -- lib`; then the host pid from `pgrep -af 'dsh-desktop-host/lib/index\.js'` (more than one desktop can run, so pick the pid whose argv carries your profile root) and `ps -o lstart= -p <pid>`. Port lookup does not work: the GUI port is ephemeral and `19387` is never bound. Compare the start time against the last `src/`-touching commit's time. A host start earlier than that commit means the fix is not loaded yet and the pending user step is still the restart.
 
 ## 6. Report
 

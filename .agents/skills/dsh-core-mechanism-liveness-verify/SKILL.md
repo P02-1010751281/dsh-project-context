@@ -1,17 +1,17 @@
 ---
 name: dsh-core-mechanism-liveness-verify
-description: "Use when a question or tracked claim is about what the running dsh host actually does (a gate, event/waterfall site, service semantics, or a mechanism such as automatic compaction, session titling or handoff): pin the store checkout the running host loaded, read that source, then prove the mechanism is live on this machine from archived session events with a shape discriminator and a negative control."
+description: "Use when a claim is about what the running dsh host does: read the loaded source, prove it live."
 ---
+
+## When to use
+
+Use when a claim is about what the running dsh host does: read the loaded source, prove it live.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 
 # dsh core mechanism liveness verify
 
-Use when a question or a tracked claim is about what the **running** dsh host actually does — a
-gate, an event/waterfall site, a service's semantics, or a mechanism such as automatic compaction,
-session titling or handoff — where answering from our own plugin's call path, from prose, or from
-upstream `main` risks stating a wrong cause. Remote upstream API/field/formula claims stay with
-`upstream-source-ground-truth-verify`; this repo's own plugin behaviour is read from `src/` + `lib/`.
+Use when a tracked claim is about what the **running** dsh host actually does: a gate, an event/waterfall site, a service's semantics, or a mechanism such as compaction, titling or handoff. Answering from our plugin's call path, from prose, or from upstream `main` risks stating a wrong cause. Remote upstream API/field/formula claims stay with `upstream-source-ground-truth-verify`; this repo's own plugin behaviour is read from `src/` + `lib/`.
 
 ## 1. Pin the revision the host actually loaded
 

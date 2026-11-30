@@ -1,7 +1,12 @@
 ---
 name: dsh-structural-batch-spec-round
-description: "Run the fact-first diagnosis-to-spec round when the user reports several structural defects in dsh-project-context (index completeness/schema, memory layering and expiry, handoff friction) and wants analysis before code: verify each claim in the real source with file:line, re-verify reads that came back empty, correct your own earlier counts, challenge false premises, land the diagnosis and the batch split in docs/batch-*-spec.md, then hold a numbered ruling round before any src/ edit."
+description: "Run the diagnosis-to-spec round when several structural defects are reported, before code."
 ---
+
+## When to use
+
+Run the diagnosis-to-spec round when several structural defects are reported, before code.
+- Run the fact-first diagnosis-to-spec round when the user reports several structural defects in dsh-project-context (index completeness/schema, memory layering and expiry, handoff friction) and wants analysis before code: verify each claim in the real source with file:line, re-verify reads that came back empty, correct your own earlier counts, challenge false premises, land the diagnosis and the batch split in docs/batch-*-spec.md, then hold a numbered ruling round before any src/ edit.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

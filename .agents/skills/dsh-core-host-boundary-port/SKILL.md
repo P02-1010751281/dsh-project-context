@@ -1,9 +1,14 @@
 ---
 name: dsh-core-host-boundary-port
-description: "Move dsh-project-context host interfaces behind the single-door boundary in src/host/ (or port one more plugin onto the HostContext façade): port the port shape per plugin, extend the boundary gate with a failing fixture in the same commit, mutation-check it, rebuild lib/, split the commits, then hand the restart-gated activation to the user."
+description: "Move host interfaces behind src/host/, or port one more plugin onto the HostContext façade."
 derived_from: autolearn
 evidence: ["session-6a120da1-d436-4c96-9fcd-626d6ac374db", "session-574c148f-4117-4268-abe8-85ce5b0cb739"]
 ---
+
+## When to use
+
+Move host interfaces behind src/host/, or port one more plugin onto the HostContext façade.
+- Move dsh-project-context host interfaces behind the single-door boundary in src/host/ (or port one more plugin onto the HostContext façade): port the port shape per plugin, extend the boundary gate with a failing fixture in the same commit, mutation-check it, rebuild lib/, split the commits, then hand the restart-gated activation to the user.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

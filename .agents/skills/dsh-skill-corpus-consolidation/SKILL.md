@@ -1,7 +1,12 @@
 ---
 name: dsh-skill-corpus-consolidation
-description: "Consolidate duplicated rules across the tracked .agents/skills corpus of dsh-project-context into single ownership: audit the corpus, convert extra copies into pointers to one owner, verify survival of every rule, and leave the corpus fully staged."
+description: "Consolidate duplicated rules in .agents/skills into single ownership, proving every rule survives."
 ---
+
+## When to use
+
+Consolidate duplicated rules in .agents/skills into single ownership, proving every rule survives.
+- Consolidate duplicated rules across the tracked .agents/skills corpus of dsh-project-context into single ownership: audit the corpus, convert extra copies into pointers to one owner, verify survival of every rule, and leave the corpus fully staged.
 
 1. Take a read-now inventory; never reuse a remembered count.
    - On disk: `ls -d .agents/skills/*/`
@@ -21,3 +26,5 @@ description: "Consolidate duplicated rules across the tracked .agents/skills cor
 7. Stage scoped and commit scoped: `git add <paths>`, then `git commit -F <msg> -- <paths>`; never `git add -A`, because another agent session may be writing skills at the same time.
 
 8. Skills are tracked because they cannot be regenerated from a clone (the session logs that feed autolearn are gitignored), so run the step-1 comparison again at the end of the round: a consolidation that leaves skills unstaged loses them silently downstream.
+
+## Steps

@@ -1,9 +1,14 @@
 ---
 name: dsh-plugin-settings-card-key-wiring
-description: "Add, move, or split a configuration key across dsh-project-context's four dsh plugin settings cards (shared / memory / autolearn / handoff): pick the owning entry, wire the schema + resolver on all four surfaces, keep publish narrow, update client rows and both test faces, pass the gates, and hand the profile/restart migration to the user."
+description: "Add, move, or split a config key across the four plugin settings cards on all four surfaces."
 derived_from: autolearn
 evidence: ["session-278cee57-20db-456c-b873-6a81d174a359", "session-95ba96da-d9db-4904-bc83-220ec0f133a4", "session-574c148f-4117-4268-abe8-85ce5b0cb739"]
 ---
+
+## When to use
+
+Add, move, or split a config key across the four plugin settings cards on all four surfaces.
+- Add, move, or split a configuration key across dsh-project-context's four dsh plugin settings cards (shared / memory / autolearn / handoff): pick the owning entry, wire the schema + resolver on all four surfaces, keep publish narrow, update client rows and both test faces, pass the gates, and hand the profile/restart migration to the user.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

@@ -1,7 +1,12 @@
 ---
 name: cross-harness-interface-shim-registry
-description: "Build or update dsh-project-context's per-host interface registry under docs/harness/ when deciding which dsh/pi/codex surfaces to adopt and which adapters are real shims: inventory each host's own shipped API surface, register adopted and deliberately-unadopted points with stable IDs, and prove a shim's removal blockers before touching src/."
+description: "Keep the per-host interface registry (docs/harness/) current when adopting a dsh/pi/codex surface."
 ---
+
+## When to use
+
+Keep the per-host interface registry (docs/harness/) current when adopting a dsh/pi/codex surface.
+- Build or update dsh-project-context's per-host interface registry under docs/harness/ when deciding which dsh/pi/codex surfaces to adopt and which adapters are real shims: inventory each host's own shipped API surface, register adopted and deliberately-unadopted points with stable IDs, and prove a shim's removal blockers before touching src/.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

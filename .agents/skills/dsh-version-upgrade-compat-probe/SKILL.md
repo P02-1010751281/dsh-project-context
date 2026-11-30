@@ -1,7 +1,12 @@
 ---
 name: dsh-version-upgrade-compat-probe
-description: "Pre-flight a dsh runtime-line upgrade for the project-context plugins: run the per-profile peer gate and the type-level API-compat probe (with a control line) before and after switching profiles."
+description: "Pre-flight a runtime-line upgrade with the per-profile peer gate and the API-compat probe."
 ---
+
+## When to use
+
+Pre-flight a runtime-line upgrade with the per-profile peer gate and the API-compat probe.
+- Pre-flight a dsh runtime-line upgrade for the project-context plugins: run the per-profile peer gate and the type-level API-compat probe (with a control line) before and after switching profiles.
 
 # dsh version-upgrade API-compat probe
 

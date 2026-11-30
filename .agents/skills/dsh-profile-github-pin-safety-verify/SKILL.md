@@ -1,9 +1,14 @@
 ---
 name: dsh-profile-github-pin-safety-verify
-description: "Verify whether a dsh profile's dependency pin written as the `github:<owner>/<repo>` shorthand (with or without `#<sha>`, or a `git+ssh://…`/`link:`/`file:` variant) is safe to trust or re-install: resolve what commit it actually installs, prove the remote is fetchable without ssh keys, prove installed lib parity, and report the drift risk without editing a user-set pin line."
+description: "Check whether a profile's `github:` dependency pin really installs the commit it names."
 derived_from: autolearn
 evidence: ["session-17f125e2-f157-4ce9-9fe1-6a9d4f815020", "session-95ba96da-d9db-4904-bc83-220ec0f133a4"]
 ---
+
+## When to use
+
+Check whether a profile's `github:` dependency pin really installs the commit it names.
+- Verify whether a dsh profile's dependency pin written as the `github:<owner>/<repo>` shorthand (with or without `#<sha>`, or a `git+ssh://…`/`link:`/`file:` variant) is safe to trust or re-install: resolve what commit it actually installs, prove the remote is fetchable without ssh keys, prove installed lib parity, and report the drift risk without editing a user-set pin line.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

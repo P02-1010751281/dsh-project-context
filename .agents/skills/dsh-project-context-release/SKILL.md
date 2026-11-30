@@ -1,7 +1,11 @@
 ---
 name: dsh-project-context-release
-description: "Cut and publish a versioned release of the dsh-project-context plugins: update version and CHANGELOG, run the full gate, create and push an annotated tag with a release note, and verify the tag on origin."
+description: "Cut and publish a versioned release: version, CHANGELOG, full gate, annotated tag."
 ---
+
+## When to use
+
+Cut and publish a versioned release: version, CHANGELOG, full gate, annotated tag.
 
 Release workflow for the dsh-project-context plugins (repo root /mnt/Data/Projects/dsh-project-context).
 
@@ -28,3 +32,5 @@ Release workflow for the dsh-project-context plugins (repo root /mnt/Data/Projec
 
 8. After the release.
    If host-side code changed, run `pnpm build` and propose a host restart (do not restart the user's `dsh web` or desktop host unprompted); host code loads only from the built `lib/*.js`. Client bundle changes are live via HMR after `pnpm build`, but open tabs need a hard reload.
+
+## Steps

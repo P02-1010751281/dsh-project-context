@@ -1,13 +1,12 @@
 ---
 name: dsh-post-restart-acceptance-probe
-description: "Build a tri-state host-side acceptance probe for a landed dsh-project-context fix whose only observable surface is the running dsh host (an event the host writes, a session title, a card cell): derive the rule from the built lib/, discriminate on the exact timestamp the fix gates, read only the highest-version session log, count with a self-excluding anchored grep, and prove PASS/FAIL/UNOBSERVABLE are all reachable before handing the restart to the user."
+description: "Build a tri-state host-side probe whose PASS/FAIL/UNOBSERVABLE are all reachable."
 ---
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 
 ## When to use
 A `src/` fix has landed and been committed, but nothing offline can prove the running host performs the behaviour (an event the host writes, a `session/title` rename, a card cell). Unit tests pass, yet the observable surface belongs to the host. You need the user to restart, and you need a probe that reports "loaded and worked" / "loaded and broken" / "cannot tell yet" without producing false reds. Complements `dsh-host-build-restart-verify` (which proves loaded-vs-not) and `dsh-project-context-pre-restart-turn` (which only hands over the commands).
-
 ## Procedure
 1. **Re-derive the load criterion first; never quote it.** `pgrep -af 'dsh-desktop-host/lib/index\.js'` (more than one desktop can run: pick the pid whose argv carries your profile root) -> `ps -o lstart= -p <pid>` for the desktop host, and `git log -1 --format=%cI -- src/` for the last code commit. Port lookup is not a criterion: the desktop GUI port is ephemeral (`--port 0`) and `19387` is never bound. If the host started before that commit the fix is NOT loaded and the probe must return UNOBSERVABLE, not FAIL. The second half is `git diff --exit-code -- lib` empty and `lib/` identical to a fresh `tsc --outDir $TMP` compile (only `lib/client.js` extra).
 2. **Locate the exact artifact the behaviour writes and reuse its own helpers from `lib/`** (built output, not `src/`), so the probe's judgement matches production. Example: `firstHandoffInput(...)` from `lib/project-handoff/conversation.js` yields `{ seq, label }` for a continuation's first real human input — **no time**; the timestamp lives on the event carrying that `seq`, so take it from there instead of expecting it in the result. Never re-implement the rule and never identify a seed or a turn by wording or length.

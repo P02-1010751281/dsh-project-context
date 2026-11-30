@@ -1,9 +1,14 @@
 ---
 name: dsh-retrieval-title-recall-measure
-description: "Measure a proposed change to dsh-project-context's memory retrieval catalog titles (the `id·标题` line) offline against a frozen MEMORY.md snapshot: recall at k=5/10, real character cost against the profile maxMemoryChars, and literal-loss proof, before letting a consolidation prompt or sidecar change land."
+description: "Measure a change to the retrieval catalog titles offline: recall, cost, literal loss."
 derived_from: autolearn
 evidence: ["session-fea6ab75-af60-4b9e-bd8a-0bebba60aa67", "session-ff484c75-3dbb-44e4-ad68-b66248cec027"]
 ---
+
+## When to use
+
+Measure a change to the retrieval catalog titles offline: recall, cost, literal loss.
+- Measure a proposed change to dsh-project-context's memory retrieval catalog titles (the `id·标题` line) offline against a frozen MEMORY.md snapshot: recall at k=5/10, real character cost against the profile maxMemoryChars, and literal-loss proof, before letting a consolidation prompt or sidecar change land.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

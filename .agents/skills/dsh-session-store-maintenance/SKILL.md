@@ -1,7 +1,12 @@
 ---
 name: dsh-session-store-maintenance
-description: "Inspect, probe, repair, and tidy the local dsh session store (~/.dsh) safely while working on the dsh-project-context plugins."
+description: "Inspect, probe, repair, or tidy the local dsh session store (~/.dsh) safely."
 ---
+
+## When to use
+
+Inspect, probe, repair, or tidy the local dsh session store (~/.dsh) safely.
+- Inspect, probe, repair, and tidy the local dsh session store (~/.dsh) safely while working on the dsh-project-context plugins.
 
 Use when a task requires looking at, probing, repairing, or cleaning up dsh sessions on this machine while working on the project-context plugins.
 

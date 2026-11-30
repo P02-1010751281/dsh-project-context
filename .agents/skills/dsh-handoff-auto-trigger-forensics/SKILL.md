@@ -1,7 +1,12 @@
 ---
 name: dsh-handoff-auto-trigger-forensics
-description: "Diagnose why dsh-project-context's handoff did or did not fire for a given session, reading /handoff status receipts and session-level meter/projection values without mistaking profile-level numbers for that session's state."
+description: "Diagnose why a handoff did or did not fire for one session, at session scope, not profile scope."
 ---
+
+## When to use
+
+Diagnose why a handoff did or did not fire for one session, at session scope, not profile scope.
+- Diagnose why dsh-project-context's handoff did or did not fire for a given session, reading /handoff status receipts and session-level meter/projection values without mistaking profile-level numbers for that session's state.
 
 Use when the question is why a session did or did not hand off, what the handoff threshold is, or whether the auto handoff path has ever really fired.
 
@@ -18,3 +23,5 @@ Use when the question is why a session did or did not hand off, what the handoff
 6. Confirm whether the auto path fired. Successor nails: `session/title` = `↪ handoff · <parent id>` and the first `user/message` carries `source.kind = dsh-project-context` with no `rpcId`; a parent that ran `/handoff now` shows a `command/run`, auto shows none. When judging whether a behaviour has been verified live, scan every workspace archive, not just the one asked about — a fix can be structurally unable to fire before it lands, so one observed firing is evidence the fix is loaded.
 
 7. Report the workspace, session id, derived numbers, which door or guard blocked, and the envelope's provenance. If nothing blocked and the threshold was not reached, say that plainly rather than inferring a defect.
+
+## Steps

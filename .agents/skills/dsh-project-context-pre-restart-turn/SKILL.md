@@ -1,7 +1,12 @@
 ---
 name: dsh-project-context-pre-restart-turn
-description: "Run the last agent turn before a user-only dsh desktop restart of dsh-project-context: pin the loaded-vs-not criterion, keep it stable with docs-only commits, use the window for offline lib/ evidence, persist the round into CONTEXT.md, screen the skills boundary, and hand the user the exact restart and acceptance commands."
+description: "Run the last turn before a user-only host restart: pin the criterion, bank offline evidence."
 ---
+
+## When to use
+
+Run the last turn before a user-only host restart: pin the criterion, bank offline evidence.
+- Run the last agent turn before a user-only dsh desktop restart of dsh-project-context: pin the loaded-vs-not criterion, keep it stable with docs-only commits, use the window for offline lib/ evidence, persist the round into CONTEXT.md, screen the skills boundary, and hand the user the exact restart and acceptance commands.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

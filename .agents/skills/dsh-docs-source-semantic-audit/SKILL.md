@@ -1,9 +1,13 @@
 ---
 name: dsh-docs-source-semantic-audit
-description: "Sweep every current dsh-project-context doc (README.md, AGENTS.md, RULES.md, docs/*.md) for claims that contradict the source instead of fixing only the page the user pointed at: enumerate each doc's checkable assertions, write one read-now command per assertion, run a global grep sweep for the same error class, re-verify with HEAD content, and commit docs-only in two commits while stating honestly what was not audited."
+description: "Sweep every doc for claims that contradict the source instead of fixing the page the user named."
 derived_from: autolearn
 evidence: ["session-1ae81f13-28a7-41e2-90d3-254a48ba35b5", "session-2f004655-840e-4a21-9af3-59ed4057361d", "session-17f125e2-f157-4ce9-9fe1-6a9d4f815020"]
 ---
+
+## When to use
+
+Sweep every doc for claims that contradict the source instead of fixing the page the user named.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

@@ -1,9 +1,14 @@
 ---
 name: dsh-batch-residual-closure
-description: "Close out a dsh-project-context plugin batch's named residuals (or a landed spec half) end to end: implement in the pure core, add a denominator to the receipt, run the new command against this machine's real .agents/memory store before claiming it works, kill 4-6 mutants with named tests, rebuild lib/, update spec + CHANGELOG 未发布, commit per residual, push, and hand the restart-gated checks to the user with the exact command order."
+description: "Close a batch's named residuals end to end: pure core, receipt denominator, mutants, commit."
 derived_from: autolearn
 evidence: ["session-e841bd7b-486f-4b35-8298-05273505e4df", "session-ce640169-d28b-4f8a-b480-d3d7d0466630"]
 ---
+
+## When to use
+
+Close a batch's named residuals end to end: pure core, receipt denominator, mutants, commit.
+- Close out a dsh-project-context plugin batch's named residuals (or a landed spec half) end to end: implement in the pure core, add a denominator to the receipt, run the new command against this machine's real .agents/memory store before claiming it works, kill 4-6 mutants with named tests, rebuild lib/, update spec + CHANGELOG 未发布, commit per residual, push, and hand the restart-gated checks to the user with the exact command order.
 
 <!-- autolearn-generated: this skill may be superseded by a later autolearn pass -->
 

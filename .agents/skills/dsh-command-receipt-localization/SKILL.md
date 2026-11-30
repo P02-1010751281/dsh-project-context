@@ -1,6 +1,6 @@
 ---
 name: dsh-command-receipt-localization
-description: "Localize a dsh-project-context slash-command receipt (/memory, /session-log status, /autolearn status, /handoff status) into the session's own language: route every builder through one receiptLanguage entry point, keep Chinese/English punctuation apart, add a Chinese-plus-English assertion with a mutation round, and pay the dependency-whitelist and CHANGELOG bookkeeping that touching src/shared/ forces."
+description: "Localize a slash-command receipt into the session's language through one receiptLanguage entry."
 derived_from: autolearn
 evidence: ["session-fd9c4cdb-c0e1-4a02-979a-df32feb82167", "session-a8e77e7b-383b-468f-9b36-0ba80ea15a5b"]
 ---
@@ -18,7 +18,6 @@ Any change that makes a dsh-project-context command receipt follow the session's
 Layout is a different concern and is owned by `dsh-command-receipt-render-verify`
 (payload on line 1, first line ≤ 80 display columns, CJK counts as 2). Do not re-derive it here;
 just keep every line you localize inside that shape.
-
 ## 1. One language entry point
 
 - `src/shared/receipt-language.ts` exports `receiptLanguage(session, config)` and is the only
