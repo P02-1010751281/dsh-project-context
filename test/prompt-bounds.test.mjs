@@ -70,6 +70,19 @@ test("the entry label rule is in the prompt and states the shape the deriver rel
 	// The recast has to say it is not a licence to buy room by shortening elsewhere:
 	// `MEMORY_SURVIVAL_CAPTION` forbids exactly that, and two rules that disagree are read as one.
 	assert.match(prompt, /not licence to shorten a still-true entry elsewhere to buy room/);
+	// A kept entry still has to be relabelled: the measured pass copied 86 entries verbatim and
+	// labelled only the 6 it wrote from scratch, so "keep" and "relabel" have to be the same act.
+	assert.match(prompt, /including one you carry over unchanged/);
+	assert.match(prompt, /keeping an entry keeps its facts, literals and id/);
+});
+
+test("the consolidation prompt does not let a no-op pass answer in prose", () => {
+	// The gate in `consolidate.ts` refuses a non-document reply and reports `unchanged`, which is
+	// safe but silent: the pass wrote nothing and the label discipline never ran. The prompt has to
+	// say that a pass with nothing to change still returns the document.
+	const prompt = CONSOLIDATION_PROMPT_RULES.join("\n");
+	assert.match(prompt, /A pass with nothing to change still returns the whole document/);
+	assert.match(prompt, /written back unchanged/);
 });
 
 test("both autolearn prompts state the enforced body and description caps", () => {

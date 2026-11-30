@@ -33,7 +33,18 @@ export declare const CONVERSATION_CAPTION = "[This session's working state. It m
  * rewrites came out net -4 characters, so the label replaces the opening rather than adding to it.
  * Evidence: `.agents/evidence/2026-11-29-authored-titles/finding.md`.
  */
-export declare const MEMORY_LABEL_RULE = "Open every entry with a label sentence \u2014 `<subject>\u00B7<the point>`, at most 20 characters, no inner period, closed by `\u3002` \u2014 and put the detail after it. The label is the entry's first line in `/memory find` and the first thing a reader scans, so it names the conclusion or the action, never a topic category: `\u8BB0\u5FC6\u8D85\u9650\u00B7\u6539\u6307\u9488\u6BB5\u7701\u94B1\u3002\u2026`, not `\u8BB0\u5FC6\u5206\u6BB5\u9884\u7B97\u4E0E\u6CE8\u5165\u6210\u672C\u3002\u2026`. When you rewrite a still-true entry, replace its opening with the label instead of putting the label in front of it, so the entry does not grow. That recast is the one wording change this rule allows: it is not licence to shorten a still-true entry elsewhere to buy room, and every fact, literal and stamped id must survive it.";
+export declare const MEMORY_LABEL_RULE = "Open every entry with a label sentence \u2014 `<subject>\u00B7<the point>`, at most 20 characters, no inner period, closed by `\u3002` \u2014 and put the detail after it. The label is the entry's first line in `/memory find` and the first thing a reader scans, so it names the conclusion or the action, never a topic category: `\u8BB0\u5FC6\u8D85\u9650\u00B7\u6539\u6307\u9488\u6BB5\u7701\u94B1\u3002\u2026`, not `\u8BB0\u5FC6\u5206\u6BB5\u9884\u7B97\u4E0E\u6CE8\u5165\u6210\u672C\u3002\u2026`. When you rewrite a still-true entry, replace its opening with the label instead of putting the label in front of it, so the entry does not grow. This applies to every entry in the reply, including one you carry over unchanged: keeping an entry keeps its facts, literals and id, and its opening is still written as a label, because a catalog of truncated openings is what this rule exists to remove. That recast is the one wording change this rule allows: it is not licence to shorten a still-true entry elsewhere to buy room, and every fact, literal and stamped id must survive it.";
+/**
+ * The no-op pass (2026-11-30).
+ *
+ * Raising `maxMemoryChars` above the real content size removed the only reason the pass had to
+ * rewrite, and the model started answering in prose ("nothing to change here"). `consolidate.ts`
+ * already refuses a reply that is not a memory document (`semanticEmpty && existing.text.trim()`),
+ * so the store is safe and the pass reports `unchanged` — but the label discipline then never runs,
+ * and a pass that looked successful wrote nothing. The rule names the behaviour instead of relying on
+ * a gate the model cannot see.
+ */
+export declare const NO_OP_RULE = "A pass with nothing to change still returns the whole document: when every entry is current and every section is under its target, call the tool with the four sections written back unchanged instead of replying that there is nothing to do \u2014 a conversational reply is not a memory document, and the write path refuses it, leaving the stored memory untouched.";
 /**
  * The fixed instructions of the consolidation prompt. Exported so a test can assert the shape
  * contract the model is actually given: naming the `context` keys without their types is what let
@@ -61,7 +72,7 @@ export declare const CONSOLIDATION_PROMPT_RULES: readonly string[];
  * that failed before this existed.
  */
 export declare const MEMORY_ENTRY_ID_RULE = "Every entry ends with its id in a full-width parenthetical, e.g. `\u2026 durable fact\uFF084f2\uFF09`. When you keep an entry, keep its id exactly as given. Do not invent an id for a new entry and do not add one to an entry that has none. To replace an entry, write the replacement and end it with `supersedes:<old id>`; the old entry is retired automatically, so do not repeat it.";
-export declare const MEMORY_KEEP_RULE = "Keep every entry that is still true and make each section fit its stated target above: merge duplicates within a section, deduplicate across sections. A section still over its target is fixed by removing phrasing that repeats elsewhere in the document \u2014 not by compressing a fact's wording and not by dropping a fact. Delete an entry only when it is superseded or another entry already states the same fact, never to make room for a new one.";
+export declare const MEMORY_KEEP_RULE = "Keep every entry that is still true \u2014 its facts, literals and id, not necessarily its current opening, which the label rule rewrites \u2014 and make each section fit its stated target above: merge duplicates within a section, deduplicate across sections. A section still over its target is fixed by removing phrasing that repeats elsewhere in the document \u2014 not by compressing a fact's wording and not by dropping a fact. Delete an entry only when it is superseded or another entry already states the same fact, never to make room for a new one.";
 /**
  * The same rule at the block whose text the reply rewrites (pi's second layer): the material arrives
  * with the instruction attached, rather than only in the rules above it.

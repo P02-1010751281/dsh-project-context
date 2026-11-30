@@ -228,6 +228,27 @@
   （`dsh-command-receipt-localization`、`dsh-memory-pass-error-triage`、`dsh-project-context-release`）。
   改后 `docgate.py CHANGELOG.md` 从 rc=1 / 失败项 1 变为 rc=0 / 失败项 0。
 
+**记忆标签纪律：保留的条目也要重标（2026-11-30）**
+
+- 改：`MEMORY_LABEL_RULE` 补一句「回执里每一条都要以标签开头，包括原样保留的条目」——保留的是事实、字面量
+  与 id，不是当前开头。首个真实读数 6/239 暴露的正是这个缺口：86 条规范化正文完全相同被原样抄回、开头未动，
+  153 条改写或新增里只有 6 条带标签，全是本会话从零写的。用例
+  `the entry label rule is in the prompt and states the shape the deriver relies on` 新增两条断言
+  （`including one you carry over unchanged`、`keeping an entry keeps its facts, literals and id`）；变异：
+  删掉这句，该用例变红，同文件其余五条全绿。
+- 改：`MEMORY_KEEP_RULE` 把「保留」定义成保事实不保字节（`its facts, literals and id, not necessarily its
+  current opening, which the label rule rewrites`）——只改标签规则时，「Keep every entry that is still true」
+  仍可读成原样抄回，两条规则会互相抵消。变异：还原该句，`prompt-bounds` 六条仍全绿（它不与别处重复，只是
+  把「保留」钉死在事实层）。
+- 新增：`NO_OP_RULE`（插在 `CONSOLIDATION_PROMPT_RULES` 里、紧跟标签规则）——无事可做时也要经
+  `record_memory` 原样回四段，别回对话式答复。抬 cap 到 60,000 后段目标高于真实内容量，模型开始回「没有需要
+  改的」，`consolidate.ts` 的 `semanticEmpty && existing.text.trim()` 拒绝落盘并报 `unchanged`：库安全，但这
+  一轮纪律没跑、回执看着像成功。用例 `the consolidation prompt does not let a no-op pass answer in prose`；
+  变异：从规则数组删掉该条，该用例变红，同文件其余五条全绿。
+- 残余：强制重写 240 条开头正是 2026-11-30 09:14 那次整篇重写丢 39 个唯一字面量的形状；护栏是 tier C、
+  `lost-entry-repair` 与整篇重写损失闸，但三者对「字面量级静默消失」只报告不拒绝，所以下一轮 pass 的验收必须
+  同时读 `pnpm check:memory-labels` 的 compliant 数与逐行 token 守恒。
+
 ## 版本目录
 
 | 版本 | 日期 | 主要变更 | 明细 |
