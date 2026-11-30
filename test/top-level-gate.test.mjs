@@ -505,11 +505,12 @@ test("project-context: an automatic archive writes the canonical log and its ind
 		assert.ok(await waitFor(async () => (await readdir(dir).catch(() => [])).includes("session.jsonl"), 1000), `${event}: the canonical log is written`);
 		const files = await readdir(dir);
 		assert.ok(!files.includes("session.md"), `${event}: no rendering is written automatically: ${files.join(", ")}`);
-		assert.match(
-			await readFile(sessionIndexFile(root), "utf8").catch(() => ""),
-			new RegExp(`\\[${id}\\]\\(${id}/session\\.jsonl\\)`),
-			`${event}: the index line does not wait for a rendering`,
-		);
+		// The index line is queued, not written inline, and the queue can sit behind a concurrent
+		// regeneration of the same file — so this waits for it the way the log assertion above does.
+		// A bounded wait still fails when the line is never written; the mutation that drops the queue
+		// call keeps this red.
+		const indexed = await waitFor(async () => new RegExp(`\\[${id}\\]\\(${id}/session\\.jsonl\\)`).test(await readFile(sessionIndexFile(root), "utf8").catch(() => "")), 1000);
+		assert.ok(indexed, `${event}: the index line does not wait for a rendering`);
 	}
 });
 
