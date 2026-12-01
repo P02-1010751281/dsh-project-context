@@ -13,7 +13,7 @@ src/project-autolearn/ ③ 沉淀：低频 pass、/autolearn、候选与受管�
 src/project-handoff/   ④ 交接：turn/end 评估、/handoff、种子与子会话
 src/host/              宿主适配层：contract.ts（公开面，不命名宿主包）+ dsh/（类型、服务、日志、模型、生命周期视图）
 src/shared/            四个插件共用的原语：配置、设置 schema、路径、锁、原子写、日志、生命周期
-client/                设置卡片：字段表、渲染、zh/en 文案（bundle 进 lib/client.js）
+client/                设置卡片（字段表、渲染、zh/en 文案）与右栏页面「项目面板」（panel/）；bundle 进 lib/client.js
 scripts/               build-client.mjs（唯一产出 lib/client.js）、import-archives.mjs
 test/                  *.test.mjs（按主题）+ 2 个共享 helper + fixtures/
 lib/                   入库的构建产物（pnpm build 生成）
@@ -157,6 +157,7 @@ docs/                  机制文档、规格与索引（docs/README.md）
 - 新增配置键：按 `RULES.md` 9.1 的六面一次改完，并补 `test/settings-form.test.mjs` 的每键断言。
 - 新增记忆段落：只改 `src/project-memory/memory-schema.ts`（四段 schema 与预算的唯一来源）。
 - 新增只读状态 / 回执字段：按 `.agents/skills/dsh-readonly-state-core-extension/SKILL.md`。
+- 新增右栏页面：在 `client/panel/register.tsx` 注册 tab 类型与 `sidebar.right.pane.tab` / `.title` 两个 keyed 槽，`client/index.ts` 用可选 `ctx.inject` 接线；`package.json` 的 `dsh.client.inject` 与 `devDependencies` 要同时列上提供该服务的客户端包。
 
 ## 13 生成物目录
 

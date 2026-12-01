@@ -10,6 +10,25 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**右栏「项目面板」并入本包（2026-12-01）**
+
+- 新增：右栏页面「项目面板」从平台生成的独立本地包（`@dsh-local/view-…`，由个性化页面流程装进 profile 的
+  `created-plugins/`）并进本包的客户端半。`client/panel/` 拆成解析（`parse.ts`）、数据（`remote.ts`）、
+  样式（`styles.ts`）、界面（`ui.tsx`）与注册（`register.tsx`）：注册一个 tab 类型与
+  `sidebar.right.pane.tab` / `.title` 两个 keyed 槽；`client/index.ts` 用可选
+  `ctx.inject(["sidebarRight", "sidebarRightTabs"], …)` 接线，缺这两个服务时只少一个页面，卡片与交接开关照旧。
+- 语义不变：页面只读（经 `remote.workspaceFiles` 读 `MEMORY.md`、`index.json`、`SKILL.md` 与任务文档），
+  决定只存本机 `localStorage`，导出成可粘贴清单；不写 `.agents/`、不调模型，卸载时只关自己 kind 的标签页。
+- 依赖：`devDependencies` 的 dsh 包从 `0.1.7-rc.2` 抬到 `0.2.2-rc.5`，新增
+  `@deepseek-ai/dsh-client-ui-sidebar-right` 与 `@deepseek-ai/dsh-api-workspace-files`；`peerDependencies`
+  的 dsh 包下限同步抬到 `>=0.2.2-rc.5`（客户端半按该版本编译）；`package.json` 的 `dsh.client.inject`
+  列出两个提供服务的客户端包，固定加载顺序。
+- 用例：`test/panel-parse.test.mjs` 17 条，钉分段与 id、索引标题优先级、frontmatter、任务头、分组、
+  `localStorage` 决策读写的拒绝路径、导出清单（含空标记、孤儿 id、重复 id 三种边界）；
+  `test/client-styles.test.mjs` 改成递归扫描 `client/`（把 `panel/` 纳入取色与文件清单断言），并新增
+  「面板控件来自平台原语」一条。
+- 未覆盖：真实渲染需要在绑定 `sidebarRight` 的客户端里看；本仓库测试只钉纯函数与静态形状。
+
 **记忆：`/memory retire <id>` 手动退休一条（2026-11-30）**
 
 - 新增：`/memory retire <id>` 把一条记忆移出文档，并在 `retired.md` 记一条墓碑（`retireEntry`，

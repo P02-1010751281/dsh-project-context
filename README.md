@@ -56,6 +56,20 @@ dsh --profile web --dump-config | grep -A3 project-         # 验证
 | `/handoff pending defer\|wait` | 未答问题时：延后交接 / 照常交接并把问题带进新会话 |
 | `/handoff lang auto\|zh\|en` | 交接语言：自动判定或固定中文 / 英文 |
 
+## 右栏「项目面板」
+
+侧栏右栏的引导页里有一页「项目面板」（也可以从一个标签页打开）：列出本项目 `.agents/memory/MEMORY.md`
+的记忆条目（按 `##` 分段、行尾 `（id）` 取 id，标题优先取 `index.json`）、`.agents/skills/*/SKILL.md`
+的技能（frontmatter 的 `name` / `description`，带 `autolearn-generated` 的标「自动学习」）与
+`.agents/memory/tasks/*.md` 的任务。每条记忆可以打「质疑」或「待退休」并写一句理由。
+
+- 页面**只读**：它不写 `.agents/` 下任何文件，也不调用模型。
+- 决定存在本机浏览器 `localStorage`（键 `dsh-local-project-panel:marks:v1:<项目根>`），换项目各自独立；
+  页脚的「导出清单」把全部决定导出成一段可直接粘给智能体的文本，措辞按本项目自己的口径：
+  「质疑」对应 `/memory doubt <id>`，「待退休」对应按退休流程移出并留墓碑。
+- 数据经产品自带的 `remote.workspaceFiles`（文件预览用的同一个只读 Remote）读取；该服务不可用时页面
+  明说，不会静默空白。
+
 ## 写入的文件
 
 ```
