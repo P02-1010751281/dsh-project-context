@@ -16,6 +16,9 @@ import type {} from "@deepseek-ai/dsh-client-ui-renderer/client";
 import type {} from "@deepseek-ai/dsh-client-ui-plugin-manager/client";
 // Shared with the host half so the switch logic is unit-testable without a browser.
 import { watchHandoffSwitch } from "../src/project-handoff/watch.ts";
+// The right-sidebar page. Optional in exactly the same way as the settings card: a client build
+// without the sidebar ships no page and keeps the rest of the plugin's surfaces.
+import { applyProjectPanel } from "./panel/register.tsx";
 import { en, zh, type SettingsCardKey } from "./locales.ts";
 import {
 	ProjectContextSettingsCard,
@@ -101,5 +104,11 @@ export function apply(ctx: ClientContext): void {
 	// no switch when that service is absent from the composition.
 	ctx.inject(["sessions"], (sessionsCtx) => {
 		sessionsCtx.effect(() => watchHandoffSwitch(sessionsCtx), "project-context: handoff switch");
+	});
+
+	// The project panel page. Both sidebar services are optional in the same sense as `configForms`:
+	// a client without them keeps its settings card and handoff switch and simply offers no page.
+	ctx.inject(["sidebarRight", "sidebarRightTabs"], (panelCtx) => {
+		applyProjectPanel(panelCtx);
 	});
 }

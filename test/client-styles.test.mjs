@@ -79,11 +79,22 @@ test("the card's own stylesheet paints nothing", () => {
 	);
 });
 
+/** Every TypeScript source under `client/`, relative to it, including the panel subdirectory. */
+async function clientSources(directory = "", prefix = "") {
+	const sources = [];
+	for (const entry of await readdir(new URL(directory, client), { withFileTypes: true })) {
+		const relative = `${prefix}${entry.name}`;
+		if (entry.isDirectory()) sources.push(...(await clientSources(`${directory}${entry.name}/`, `${relative}/`)));
+		else if (/\.tsx?$/.test(entry.name)) sources.push(relative);
+	}
+	return sources.sort();
+}
+
 test("no colour literal is written anywhere in the client half", async () => {
-	const literal = /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(?:white|black|red|blue|green|gray|grey|silver|maroon|navy|teal|olive|lime|aqua|fuchsia|purple|orange|yellow)\b/i;
+	// `white-space` is a layout property, not a colour; the one bound word is excluded by name.
+	const literal = /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(?:white(?!-space)|black|red|blue|green|gray|grey|silver|maroon|navy|teal|olive|lime|aqua|fuchsia|purple|orange|yellow)\b/i;
 	const offenders = [];
-	for (const file of await readdir(client)) {
-		if (!/\.tsx?$/.test(file)) continue;
+	for (const file of await clientSources()) {
 		for (const [index, line] of strip(await readFile(new URL(file, client), "utf8")).split("\n").entries()) {
 			if (literal.test(line)) offenders.push(`${file}:${index + 1}: ${line.trim()}`);
 		}
@@ -93,6 +104,15 @@ test("no colour literal is written anywhere in the client half", async () => {
 		[],
 		`a colour written here cannot follow the theme (${offenders.join(" | ")})`,
 	);
+});
+
+test("the project panel's controls are the platform's own", async () => {
+	const ui = strip(await readFile(new URL("panel/ui.tsx", client), "utf8"));
+	assert.match(ui, /from "@deepseek-ai\/dsh-client-ui-primitives"/, "the panel must render the platform's primitives");
+	for (const name of ["Button", "InlineEditor", "Input", "Pill", "SegmentedControl", "Tag"]) {
+		assert.match(ui, new RegExp(`\\b${name}\\b`), `${name} must come from the platform package`);
+	}
+	assert.doesNotMatch(ui, /<button[^>]*style=/, "a hand-rolled painted control must not come back");
 });
 
 test("the client bundle resolves the platform's modules instead of inlining a copy", async () => {
@@ -105,10 +125,24 @@ test("the client bundle resolves the platform's modules instead of inlining a co
 });
 
 test("the retired client modules stay deleted", async () => {
-	const files = (await readdir(client)).sort();
+	// Every source under `client/`, the panel included: a file nobody asserts is a file a later pass
+	// can fill with a hand-rolled control without this gate noticing.
 	assert.deepEqual(
-		files,
-		["card-fields.ts", "index.ts", "locales.ts", "settings-card.tsx", "styles.ts"],
+		await clientSources(),
+		[
+			"card-fields.ts",
+			"index.ts",
+			"locales.ts",
+			"panel/parse.ts",
+			"panel/paths.ts",
+			"panel/register.tsx",
+			"panel/remote.ts",
+			"panel/styles.ts",
+			"panel/types.ts",
+			"panel/ui.tsx",
+			"settings-card.tsx",
+			"styles.ts",
+		],
 		"the hand-rolled form, store probe and field styles must not return as files nobody asserts",
 	);
 });
