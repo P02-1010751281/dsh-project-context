@@ -27,7 +27,17 @@
   `localStorage` 决策读写的拒绝路径、导出清单（含空标记、孤儿 id、重复 id 三种边界）；
   `test/client-styles.test.mjs` 改成递归扫描 `client/`（把 `panel/` 纳入取色与文件清单断言），并新增
   「面板控件来自平台原语」一条。
-- 未覆盖：真实渲染需要在绑定 `sidebarRight` 的客户端里看；本仓库测试只钉纯函数与静态形状。
+- 修复（2026-12-02）：标签页打开后主体空白。两个叠在一起的原因：页面在渲染时按属性直接读
+  `ctx.remote.workspaceFiles`，而 cordis 的 context 代理对**没有 `inject` 该服务**的 fiber 抛
+  `cannot get property "remote" without inject`；tab seat 对抛错的 body 会 `abdicate` 该 entry 并渲染
+  空占位（只有 `data-slot-error`），于是整页空白、连错误都没有。修复分两半：命名空间改由
+  `ctx.inject(["remote", "remote.workspaceFiles"], …)` 解析（缺服务时页面保留，并显示「工作区文件服务不可用」），
+  body 外套一层 `PanelBoundary`，把任何渲染错误变成可见的 `StateBlock` 而不是空白格。
+- 运行期证据（2026-12-02 10:22，desktop 客户端 pid 116614）：右栏「项目面板」渲染出
+  `/mnt/Data/Projects/dsh-project-context`、记忆 240 / 技能 55 / 任务 1、Project 分段与「导出清单」按钮；
+  客户端 bundle 由 `client-hmr` 热替换交付，未重启宿主。
+- 用例：`the panel's body resolves the workspace-file namespace through its injection`
+  （`test/client-styles.test.mjs`）。变异：删掉注入块 → 该用例红；删掉 `<PanelBoundary>` → 该用例红。
 
 **记忆：`/memory retire <id>` 手动退休一条（2026-11-30）**
 

@@ -18,7 +18,7 @@ import {
 	writeClipboard,
 } from "@deepseek-ai/dsh-client-ui-primitives";
 import type { UseSidebarRightTabInfo } from "@deepseek-ai/dsh-client-ui-sidebar-right/client";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildExport, marksKeyFor, readMarks, writeMarks } from "./parse.ts";
 import { loadProject, type WorkspaceFiles } from "./remote.ts";
 import type { Mark, Marks, MemoryEntry, PanelState, SkillRow as SkillRowData, TaskRow as TaskRowData, Verdict } from "./types.ts";
@@ -217,9 +217,30 @@ function StateBlock({
 	);
 }
 
+/**
+ * Turns a render failure inside the page into a stated error.
+ *
+ * The tab seat abdicates an entry that throws and then paints an empty cell, so without this a
+ * broken page is an indistinguishable blank pane; here the message the reader needs stays visible.
+ */
+export class PanelBoundary extends Component<{ readonly children: JSX.Element }, { readonly error?: Error }> {
+	override state: { readonly error?: Error } = {};
+
+	static getDerivedStateFromError(error: Error): { error: Error } {
+		return { error };
+	}
+
+	override render(): JSX.Element {
+		const error = this.state.error;
+		if (error !== undefined) {
+			return <StateBlock line="项目面板渲染失败。" code={error.stack ?? error.message} />;
+		}
+		return this.props.children;
+	}
+}
+
 /** Props the tab seat hands one body: the Session scope plus the tab-information hook. */
-export interface ProjectPanelProps {
-	sessionId: string;
+export interface ProjectPanelProps {	sessionId: string;
 	useTabInfo: UseSidebarRightTabInfo;
 	/** Resolves the workspace-file namespace; the registration owns the one lazy read. */
 	files: WorkspaceFilesReader;

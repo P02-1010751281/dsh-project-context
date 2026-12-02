@@ -14,7 +14,7 @@ import type { UseSidebarRightTabInfo } from "@deepseek-ai/dsh-client-ui-sidebar-
 import type { JSX } from "react";
 import type { WorkspaceFiles } from "./remote.ts";
 import { installStyles, removeStyles } from "./styles.ts";
-import { PanelGlyph, PanelTabTitle, ProjectPanel } from "./ui.tsx";
+import { PanelBoundary, PanelGlyph, PanelTabTitle, ProjectPanel } from "./ui.tsx";
 
 /** Package name; also the tab type's registration identity and the key both seats dispatch. */
 const PACKAGE = "dsh-project-context";
@@ -35,31 +35,31 @@ interface PanelInject {
 /** What the tab seat hands the body beyond the framework's own shares. */
 type PanelSeatProps = PanelInject & { readonly useTabInfo: UseSidebarRightTabInfo };
 
-/** The one live context; the body's lazy Remote read goes through it and is cleared on teardown. */
-let hostContext: ClientContext | undefined;
+/** The one live Remote namespace; resolved by the optional injection below and cleared on teardown. */
+let filesApi: WorkspaceFiles | undefined;
 
 /**
  * The workspace file Remote, read lazily so a missing namespace degrades into a stated error
  * instead of keeping the whole page from mounting.
+ *
+ * It is never read off the context directly: cordis' context proxy throws
+ * `cannot get property "remote" without inject` for a fiber that did not declare the service, and
+ * that throw took the whole page down to a blank cell (the seat abdicates a body that throws, so a
+ * broken read looked exactly like a page that never rendered). The namespace arrives through the
+ * optional injection in {@link applyProjectPanel} instead.
  * @returns the Remote namespace, or undefined when the product does not serve it.
  */
 function workspaceFiles(): WorkspaceFiles | undefined {
-	const ctx = hostContext;
-	if (ctx === undefined) return undefined;
-	const direct = (ctx as unknown as RemoteCarrier).remote?.workspaceFiles;
-	if (direct !== undefined) return direct;
-	const carrier = ctx as unknown as { get?: (name: string) => unknown };
-	if (typeof carrier.get !== "function") return undefined;
-	try {
-		return carrier.get("remote.workspaceFiles") as WorkspaceFiles | undefined;
-	} catch {
-		return undefined;
-	}
+	return filesApi;
 }
 
 /** The body under the page's own key: the page plus the lazy Remote resolver. */
 function PanelBody({ sessionId, useTabInfo }: PanelSeatProps): JSX.Element {
-	return <ProjectPanel sessionId={sessionId} useTabInfo={useTabInfo} files={workspaceFiles} />;
+	return (
+		<PanelBoundary>
+			<ProjectPanel sessionId={sessionId} useTabInfo={useTabInfo} files={workspaceFiles} />
+		</PanelBoundary>
+	);
 }
 
 /**
@@ -68,8 +68,22 @@ function PanelBody({ sessionId, useTabInfo }: PanelSeatProps): JSX.Element {
  * @param ctx - client root context carrying the sidebar seats and the slot registry.
  */
 export function applyProjectPanel(ctx: ClientContext): void {
-	hostContext = ctx;
 	installStyles();
+
+	// The Remote carrier and its workspace-file namespace. Both are optional in the same sense as
+	// the sidebar seats: a client without them keeps the page and reports the absence. Declaring
+	// them here, rather than reading `ctx.remote` on first use, is also the only legal access — the
+	// context proxy throws for a service the fiber did not inject.
+	ctx.inject(["remote", "remote.workspaceFiles"], (remoteCtx) => {
+		filesApi = (remoteCtx as unknown as RemoteCarrier).remote?.workspaceFiles;
+		remoteCtx.effect(
+			() => () => {
+				filesApi = undefined;
+			},
+			"project-context: project panel workspace files",
+		);
+	});
+
 	ctx.effect(
 		() =>
 			ctx.sidebarRightTabs.register({
@@ -114,7 +128,6 @@ export function applyProjectPanel(ctx: ClientContext): void {
 				}
 			}
 			removeStyles();
-			hostContext = undefined;
 		},
 		"project-context: project panel teardown",
 	);

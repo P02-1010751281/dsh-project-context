@@ -146,3 +146,21 @@ test("the retired client modules stay deleted", async () => {
 		"the hand-rolled form, store probe and field styles must not return as files nobody asserts",
 	);
 });
+
+test("the panel's body resolves the workspace-file namespace through its injection", async () => {
+	// The defect this replaced: the body read `ctx.remote.workspaceFiles` on demand. cordis' context
+	// proxy throws `cannot get property "remote" without inject` for a fiber that never declared the
+	// service, and the tab seat abdicates a body that throws and then paints an empty cell — so the
+	// page was a blank pane with no message and no page-level error. The namespace must arrive
+	// through the optional injection, and the body must keep the boundary that states a failure.
+	const register = strip(await readFile(new URL("panel/register.tsx", client), "utf8"));
+	assert.match(
+		register,
+		/ctx\.inject\(\["remote", "remote\.workspaceFiles"\]/,
+		"the namespace must arrive through the declared injection",
+	);
+	assert.doesNotMatch(register, /ctx\.get\("remote/, "an unchecked lookup is not the injection contract");
+	assert.match(register, /<PanelBoundary>/, "a render failure must stay a stated error, never a blank pane");
+	const ui = strip(await readFile(new URL("panel/ui.tsx", client), "utf8"));
+	assert.match(ui, /getDerivedStateFromError/, "the boundary must turn a render failure into a state block");
+});
