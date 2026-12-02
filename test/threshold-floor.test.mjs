@@ -359,3 +359,17 @@ test("the receipted writes are exactly the ones the trigger resolution reads", (
 	}
 	assert.equal(movesThreshold(undefined), false, "a verb with no patch moves nothing");
 });
+
+test("a floor refusal calls MIN_DROP_TOKENS the drop minimum in both languages", () => {
+	// The floor's terms are the harness envelope, the kept tail and the drop minimum; there is no
+	// "summarize minimum" in this repo, and a receipt that invents one sends the reader looking for a
+	// setting that does not exist. Full floor headroom is spent by the kept tail here, so the assembly
+	// renders without an envelope term — the branch that used the wrong name.
+	const stuck = config({ handoffThreshold: "0.4", handoffBudgetRecentTokens: 0 });
+	const en = thresholdRefusalText("window-headroom", stuck, plain, 10_000, "en");
+	const zh = thresholdRefusalText("window-headroom", stuck, plain, 10_000, "zh");
+	assert.match(en, new RegExp(`drop minimum ${MIN_DROP_TOKENS}`), `the English receipt names the drop minimum: ${en}`);
+	assert.doesNotMatch(en, /summarize minimum/, "no such knob is named");
+	assert.match(zh, new RegExp(`丢弃下限 ${MIN_DROP_TOKENS}`), `the Chinese receipt names the drop minimum: ${zh}`);
+	assert.doesNotMatch(zh, /摘要下限/, "the receipt does not rename the drop minimum as a summarize minimum");
+});

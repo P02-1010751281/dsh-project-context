@@ -10,6 +10,14 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**交接回执：把 `MIN_DROP_TOKENS` 叫回丢弃下限（2026-12-02）**
+
+- 修复：`thresholdRefusalText` 的 `window-headroom` 分支把 `MIN_DROP_TOKENS` 印成「摘要下限」/ `summarize minimum`，
+  而本仓没有 `MIN_SUMMARIZE_TOKENS`：读者会去找一个不存在的旋钮。同一条回执的另一分支（带 harness 包络的那支）
+  本来就写「丢弃下限」/ `drop minimum`，现在两支同名。
+- 用例：`a floor refusal calls MIN_DROP_TOKENS the drop minimum in both languages`（`test/threshold-floor.test.mjs`）；
+  变异校验：把两处改回 `summarize minimum` 后该用例变红，其余 11 条保持绿。
+
 **右栏「项目面板」并入本包（2026-12-01）**
 
 - 新增：右栏页面「项目面板」从平台生成的独立本地包（`@dsh-local/view-…`，由个性化页面流程装进 profile 的
