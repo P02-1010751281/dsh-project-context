@@ -44,6 +44,16 @@ Edit the one line in each sha-pinned profile (`desktop`, `web`), keeping the res
 
 Run the install per profile directory using the pnpm version the profile store pins (the output names it, e.g. `using pnpm v11.27.0`). The pnpm on `PATH` is a different major and will rewrite `pnpm-lock.yaml`; do not use it.
 
+## 4b. Reach GitHub when ssh 443 is closed
+
+`fetch`/`push` can die with `Connection closed by 198.18.0.179 port 443` — that address is a proxy fake-IP, not a bad tree. Confirm the remote is unreachable with `git ls-remote origin`, then ride the reachable jump host:
+
+```bash
+GIT_SSH_COMMAND='ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519 -o ControlMaster=no -o ControlPath=none -o ProxyCommand="ssh -o ControlMaster=no -W %h:%p 406-12" -o ConnectTimeout=25' git push origin main
+```
+
+A push that prints `Connection closed` may still have landed: judge it by the exit code plus `HEAD` against `origin/main`, never by the message alone. When the default key is refused (`Permission denied (publickey)`), the same jump host is the fix; when the node itself is down, read the mihomo node log instead of retrying.
+
 ## 5. Prove the installed bytes are the commit
 
 For every tracked `lib/` file in the commit, compare sha256 against the installed copy and print a count:
