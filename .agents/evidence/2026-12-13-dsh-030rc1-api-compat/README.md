@@ -75,3 +75,30 @@ ERR_PACKAGE_PATH_NOT_EXPORTED: Package subpath './brand' is not defined by "expo
   `lib.fakeHash` 状态）。类型面 + 加载期解析已验，行为面（命令、投影、压缩交互）要等宿主真的切过去。
 - `devDependencies` 仍钉 0.2.2-rc.5：这是当前宿主跑的那条线，抬它属于「宿主升级」那一件事，
   不在本预检里做。
+
+## Appendix: raising `devDependencies` to 0.3.0-rc.1 (attempted, reverted)
+
+Raised all 17 dsh devDependencies to `0.3.0-rc.1` (plus `@deepseek-ai/dsh-session-store`), installed with
+`pnpm 11.27.0 --registry=https://registry.npmmirror.com`, and ran the gates. `pnpm typecheck` passed on both
+halves (0 errors against the new line), `pnpm build` reproduced `lib/client.js` byte for byte, and 874 of 876
+tests passed. Two test files broke, both on host packaging the type system cannot see:
+
+1. **`test/card-render.test.mjs`** — 0.3.0-rc.1 makes `@deepseek-ai/dsh-client-ui-primitives` an `immediately`
+   dynamic plugin: the package root is the Host entry `lib/index.js` (797 bytes, exports only `apply`), and the
+   component values live in `lib/client.js`, a `window.__ModuleLoader__.load(...)` registration. The test bundled
+   the root, so every named import (`Button`, `SettingsForm`, `Pill`, …) vanished. Adapted and **passing**: bundle
+   the shipped `src/client/index.ts` barrel (relative re-exports only; same components, one React instance), alias
+   the package specifier to it, and widen the stub scan to every `src/client/*.ts{,x}` with single-quote imports.
+2. **`test/handoff-relabel.test.mjs`** — two removals in one file: `@deepseek-ai/dsh-session` no longer exports
+   `SessionStore` (it moved to `@deepseek-ai/dsh-session-store`), and `ctx.sessions.create(id)` is gone. 0.3.0
+   creates sessions asynchronously through `ctx.sessionData.create(header)` and then
+   `ctx.sessions.prepare(data, { mode: 'create' })` / `enter` / `announce`; the fixture needs a real
+   `SessionDataService` (the `dsh-session-data` package exports only the abstract service and `ArraySessionData`,
+   whose constructor takes a `CheckSessionLogResult` and that service). Not adapted in this round.
+
+The bump was reverted rather than land a red suite: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and both
+test files are back at `3bf9988`, `node_modules` was reinstalled on `0.2.2-rc.5`, and the gates are green again
+(typecheck 0, build 0, 896 pass / 0 fail, docs 137/0, boundary 129/0, labels 240/240, skill-style 0).
+
+To land the bump later, the remaining work is the handoff fixture migration above; the card-render adaptation is
+already proven (twelve of its assertions passed against 0.3.0-rc.1 before the revert).
