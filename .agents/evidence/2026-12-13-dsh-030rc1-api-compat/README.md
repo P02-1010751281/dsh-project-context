@@ -73,32 +73,46 @@ ERR_PACKAGE_PATH_NOT_EXPORTED: Package subpath './brand' is not defined by "expo
 
 - 没有在真实 0.3.0-rc.1 宿主里跑过（本机 store 无此构建，`/etc/nixos` 的升级仍是未提交的
   `lib.fakeHash` 状态）。类型面 + 加载期解析已验，行为面（命令、投影、压缩交互）要等宿主真的切过去。
-- `devDependencies` 仍钉 0.2.2-rc.5：这是当前宿主跑的那条线，抬它属于「宿主升级」那一件事，
-  不在本预检里做。
+- 宿主仍跑 `0.2.2-rc.5`：`devDependencies` 现已抬到 `0.3.0-rc.1`（见附录），但切换宿主是
+  `/etc/nixos` 那一件事；运行期行为要等宿主真的切过去才可验。
 
-## Appendix: raising `devDependencies` to 0.3.0-rc.1 (attempted, reverted)
+## Appendix: raised `devDependencies` to 0.3.0-rc.1 (landed 2026-12-13)
 
-Raised all 17 dsh devDependencies to `0.3.0-rc.1` (plus `@deepseek-ai/dsh-session-store`), installed with
-`pnpm 11.27.0 --registry=https://registry.npmmirror.com`, and ran the gates. `pnpm typecheck` passed on both
-halves (0 errors against the new line), `pnpm build` reproduced `lib/client.js` byte for byte, and 874 of 876
-tests passed. Two test files broke, both on host packaging the type system cannot see:
+All 18 dsh `devDependencies` are at `0.3.0-rc.1`, plus two test-only packages:
+`@deepseek-ai/dsh-session-store` (the store moved out of `dsh-session`) and
+`@deepseek-ai/dsh-session-data` (the abstract service and `ArraySessionData` the fixture builds on).
+Installed with the store's pnpm 11.27.0 against `https://registry.npmmirror.com`;
+`minimumReleaseAgeExclude` in `pnpm-workspace.yaml` was regenerated for every dsh package the
+lockfile resolves, because pnpm 11's 24-hour release-age policy rejects the fresh rc otherwise.
+`peerDependencies` stay at `>=0.2.2-rc.5`: the lower bound is the compatibility promise, not the
+line this repo is tested against.
 
-1. **`test/card-render.test.mjs`** — 0.3.0-rc.1 makes `@deepseek-ai/dsh-client-ui-primitives` an `immediately`
-   dynamic plugin: the package root is the Host entry `lib/index.js` (797 bytes, exports only `apply`), and the
-   component values live in `lib/client.js`, a `window.__ModuleLoader__.load(...)` registration. The test bundled
-   the root, so every named import (`Button`, `SettingsForm`, `Pill`, …) vanished. Adapted and **passing**: bundle
-   the shipped `src/client/index.ts` barrel (relative re-exports only; same components, one React instance), alias
-   the package specifier to it, and widen the stub scan to every `src/client/*.ts{,x}` with single-quote imports.
-2. **`test/handoff-relabel.test.mjs`** — two removals in one file: `@deepseek-ai/dsh-session` no longer exports
-   `SessionStore` (it moved to `@deepseek-ai/dsh-session-store`), and `ctx.sessions.create(id)` is gone. 0.3.0
-   creates sessions asynchronously through `ctx.sessionData.create(header)` and then
-   `ctx.sessions.prepare(data, { mode: 'create' })` / `enter` / `announce`; the fixture needs a real
-   `SessionDataService` (the `dsh-session-data` package exports only the abstract service and `ArraySessionData`,
-   whose constructor takes a `CheckSessionLogResult` and that service). Not adapted in this round.
+Two test files needed host-packaging adaptation; both are now green:
 
-The bump was reverted rather than land a red suite: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and both
-test files are back at `3bf9988`, `node_modules` was reinstalled on `0.2.2-rc.5`, and the gates are green again
-(typecheck 0, build 0, 896 pass / 0 fail, docs 137/0, boundary 129/0, labels 240/240, skill-style 0).
+1. **`test/card-render.test.mjs`** — 0.3.0-rc.1 makes `@deepseek-ai/dsh-client-ui-primitives` an
+   `immediately` dynamic plugin: the package root is the Host entry `lib/index.js` (797 bytes,
+   exports only `apply`) and the component values live in `lib/client.js`, a
+   `window.__ModuleLoader__.load(...)` registration, so bundling the root lost every named export.
+   The harness now reads the shipped `src/client/**/*.ts{,x}` sources, bundles the package's own
+   `src/client/index.ts` barrel (relative re-exports only, one React instance), resolves the bare
+   package specifier to that barrel with an esbuild plugin, and derives the stub export names from
+   every client source (recursive, single- and double-quoted imports). `mdast` joins the stubbed
+   surface regex because the sources name it directly.
+2. **`test/handoff-relabel.test.mjs`** — `SessionStore` moved to `@deepseek-ai/dsh-session-store`,
+   and `ctx.sessions.create(id)` is gone. The fixture now mounts an in-memory `SessionDataService`
+   subclass (`createData` → `checkSessionLog` → `ArraySessionData`; `open` unreachable) and creates
+   each child through the real 0.3.0 chain: `ctx.sessionData.create(buildSessionHeader(id))` →
+   `ctx.sessions.prepare(data, { mode: "create" })` → `enter` → `announce`. The property that test
+   exists for still holds: an append nested inside another append's publication is refused by the
+   store (`session append cannot reenter while another append is being published`), so the deferred
+   title write is the only one that lands.
 
-To land the bump later, the remaining work is the handoff fixture migration above; the card-render adaptation is
-already proven (twelve of its assertions passed against 0.3.0-rc.1 before the revert).
+Gates on the new line: `pnpm typecheck` rc=0 (both halves, 0 errors), `pnpm build` rc=0 with
+`lib/client.js` reproduced at 83262 bytes (sha256
+`38f18e335971f2384408efeef90c3f1d9758ff910546d65a9c1e82d4860594f4`, identical to the 0.2.2-rc.5
+build), `pnpm test` 896 pass / 0 fail, `pnpm docs:check` 137/0, `pnpm boundary:check` 129/0, memory
+labels 241/241, skill-style 0 violations, and `git diff --exit-code -- lib` empty.
+
+The host still runs `0.2.2-rc.5`; the behavior-side checklist (cordis listener removal, dynamic
+client plugin loading, projection snapshot, compaction interaction) remains unverified until the
+`/etc/nixos` switch.
