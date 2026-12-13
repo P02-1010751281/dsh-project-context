@@ -15,13 +15,14 @@
  *
  * Two things about the harness are worth knowing before reading the plugins below.
  *
- * 1. `@deepseek-ai/dsh-client-ui-primitives` bundles its whole public surface into one `lib/index.js`
- *    and its published manifest declares **no** runtime dependencies beyond the cordis peer, so the
- *    Shell supplies them from its own workspace. Bundling that file here therefore meets imports of
- *    `shiki`, `katex`, `micromark`, `simple-icons` and friends that are not installed and that this
- *    card never renders. They become inert passthroughs carrying exactly the names the index binds
- *    (recorded in `stubbedSurfaces`); everything the card does render stays the real component, and a
- *    stub that reached one would fail the render, where a function is not a valid React child.
+ * 1. `@deepseek-ai/dsh-client-ui-primitives` publishes no runtime dependencies beyond the cordis
+ *    peer, so the Shell supplies its imports (`shiki`, `katex`, `micromark`, `simple-icons` and
+ *    friends) from its own workspace; this card never renders them. They become inert passthroughs
+ *    carrying exactly the names the sources bind (recorded in `stubbedSurfaces`); everything the card
+ *    does render stays the real component, and a stub that reached one would fail the render, where a
+ *    function is not a valid React child. Since 0.3.0 the package root is an empty Host entry and the
+ *    components live behind a `window.__ModuleLoader__` registration, so the harness bundles the
+ *    shipped `src/client/index.ts` barrel instead of `lib/index.js`.
  * 2. `react`, `react-dom`, `clsx`, `zustand` and `immer` are devDependencies for this harness alone —
  *    the same undeclared-dependency story, supplied for real rather than stubbed because the form
  *    model and the snapshot store it binds actually run. The browser bundle treats them as externals.
@@ -30,7 +31,7 @@
  */
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -41,43 +42,52 @@ import { build } from "esbuild";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 /** Specifiers the pinned platform package imports without shipping deps for, and this card never renders. */
-const STUBBED = /^(?:@shikijs\/|shiki\/|shiki$|micromark-|mdast-util-|katex$|diff$|anser$|simple-icons$|@deepseek-ai\/dsh-util-)/;
+const STUBBED = /^(?:@shikijs\/|shiki\/|shiki$|micromark-|mdast-util-|mdast$|katex$|diff$|anser$|simple-icons$|@deepseek-ai\/dsh-util-)/;
 const stubbedSurfaces = new Set();
 
-/** The pinned platform index: one bundled file whose every import must resolve. */
-const platformIndex = readFileSync(
-	join(dirname(createRequire(import.meta.url).resolve("@deepseek-ai/dsh-client-ui-primitives/package.json")), "lib", "index.js"),
-	"utf8",
-);
+/**
+ * The pinned platform package. Since 0.3.0 its root entry is an empty Host entry (`lib/index.js`
+ * exports only `apply`) and the component values live in a `window.__ModuleLoader__` registration, so
+ * the harness bundles the shipped sources the package's own `src/client/index.ts` barrel re-exports.
+ */
+const platformPackage = dirname(createRequire(import.meta.url).resolve("@deepseek-ai/dsh-client-ui-primitives/package.json"));
+const platformClientDir = join(platformPackage, "src", "client");
+const platformBarrel = join(platformClientDir, "index.ts");
+/** Every shipped client source, so the stub scan sees imports the barrel itself does not spell out. */
+const platformSources = readdirSync(platformClientDir, { recursive: true })
+	.filter((name) => name.endsWith(".ts") || name.endsWith(".tsx"))
+	.map((name) => readFileSync(join(platformClientDir, name), "utf8"));
 
 /**
  * What the index imports from the surfaces it does not ship deps for — read off the installed bundle
  * rather than restated, so bumping the package re-derives the stub instead of stubbing wrong names.
- * @param source - the index's source text.
+ * @param sources - the text of every shipped client source.
  * @returns specifier → the names an importer binds from it.
  */
-function stubExports(source) {
+function stubExports(sources) {
 	const names = new Map();
 	/** @param specifier - a stubbed module. @param name - one export an importer binds. */
 	const add = (specifier, name) => {
 		if (!names.has(specifier)) names.set(specifier, new Set());
 		names.get(specifier).add(name);
 	};
-	for (const match of source.matchAll(/(?:import|export)\s*\{([\s\S]*?)\}\s*from\s*"([^"]+)"/g)) {
-		if (!STUBBED.test(match[2])) continue;
-		for (const binding of match[1].split(",")) {
-			// `x as y` binds `y` locally but needs `x` exported.
-			const imported = binding.trim().split(/\s+as\s+/)[0].trim();
-			if (/^[A-Za-z_$][\w$]*$/.test(imported)) add(match[2], imported);
+	for (const source of sources) {
+		for (const match of source.matchAll(/(?:import|export)\s*\{([\s\S]*?)\}\s*from\s*['"]([^'"]+)['"]/g)) {
+			if (!STUBBED.test(match[2])) continue;
+			for (const binding of match[1].split(",")) {
+				// `x as y` binds `y` locally but needs `x` exported.
+				const imported = binding.trim().split(/\s+as\s+/)[0].trim();
+				if (/^[A-Za-z_$][\w$]*$/.test(imported)) add(match[2], imported);
+			}
 		}
-	}
-	for (const match of source.matchAll(/import\s+([A-Za-z_$][\w$]*)\s*(?:,\s*\{[\s\S]*?\})?\s*from\s*"([^"]+)"/g)) {
-		if (STUBBED.test(match[2])) add(match[2], "default");
+		for (const match of source.matchAll(/import\s+([A-Za-z_$][\w$]*)\s*(?:,\s*\{[\s\S]*?\})?\s*from\s*['"]([^'"]+)['"]/g)) {
+			if (STUBBED.test(match[2])) add(match[2], "default");
+		}
 	}
 	return names;
 }
 
-const stubNames = stubExports(platformIndex);
+const stubNames = stubExports(platformSources);
 
 /**
  * An inert passthrough that answers to any name and may be called: the platform's index runs a few of
@@ -95,6 +105,14 @@ const PASSTHROUGH = [
 	"\tconstruct: () => passthrough,",
 	"});",
 ].join("\n");
+
+/** The card imports the package by name; point that at the shipped source barrel bundled here. */
+const platformSource = {
+	name: "platform-source",
+	setup(pluginBuild) {
+		pluginBuild.onResolve({ filter: /^@deepseek-ai\/dsh-client-ui-primitives$/ }, () => ({ path: platformBarrel }));
+	},
+};
 
 const unusedSurfaceStub = {
 	name: "unused-surface-stub",
@@ -149,7 +167,7 @@ const result = await build({
 	// esbuild's ESM wrapper routes CJS `require` through `__require`, which needs a real one in
 	// scope: React's CJS internals load node builtins that way.
 	banner: { js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);' },
-	plugins: [unusedSurfaceStub, assetStub],
+	plugins: [platformSource, unusedSurfaceStub, assetStub],
 });
 
 const [output] = result.outputFiles ?? [];

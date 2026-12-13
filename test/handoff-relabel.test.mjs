@@ -32,7 +32,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Context, Service } from "@deepseek-ai/cordis";
-import { SessionId, SessionStore } from "@deepseek-ai/dsh-session";
+import { buildSessionHeader, checkSessionLog, SessionId } from "@deepseek-ai/dsh-session";
+import { SessionStore } from "@deepseek-ai/dsh-session-store";
+import { ArraySessionData, SessionDataService } from "@deepseek-ai/dsh-session-data";
 import { firstHandoffInput } from "../lib/project-handoff/conversation.js";
 import { apply as applyHandoffEntry } from "../lib/project-handoff/index.js";
 import { isHandoffContinuationText, SCAFFOLDING } from "../lib/project-handoff/language.js";
@@ -311,9 +313,26 @@ class StoreBackedTitles extends Service {
 	}
 }
 
+/**
+ * The `sessionData` service a real composition mounts: persistence is a provider concern, so the
+ * fixture only needs the creation chain the store asks for (`create` → `prepare` → `enter` →
+ * `announce`) over array-backed data. `open` is never reached here.
+ */
+class InMemorySessionData extends SessionDataService {
+	async createData(header, options) {
+		return new ArraySessionData(checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, "snapshot"), this);
+	}
+	async open(id) {
+		throw new Error(`open(${String(id)}) is not part of this fixture`);
+	}
+}
+
 /** A live handoff child as the host builds one: the seed banner, then the eager `↪ handoff · <parent>`. */
-function handoffChild(ctx, id) {
-	const session = ctx.sessions.create(SessionId(id));
+async function handoffChild(ctx, id) {
+	const data = await ctx.sessionData.create(buildSessionHeader(SessionId(id)));
+	const session = ctx.sessions.prepare(data, { mode: "create" });
+	ctx.sessions.enter(session);
+	ctx.sessions.announce(session);
 	session.append("user/message", { id: `${id}-seed`, role: "user", content: [{ type: "text", text: BANNER }], source: { kind: "dsh-project-context" } }, { surfaceOp: "append" });
 	session.append("session/title", { title: `${HANDOFF_TITLE_PREFIX}9f80b44`, messageSeqs: [], source: { kind: "user" } });
 	return session;
@@ -330,6 +349,7 @@ test("the write leaves the dispatch envelope, because `rename` appends", async (
 	// green because the fixtures had no guard to trip.
 	const ctx = new Context();
 	await ctx.plugin(SessionStore);
+	await ctx.plugin(InMemorySessionData);
 	await ctx.plugin(StoreBackedTitles);
 	const warnings = [];
 	ctx.logger.warn = (...args) => {
@@ -337,7 +357,7 @@ test("the write leaves the dispatch envelope, because `rename` appends", async (
 	};
 
 	// Control first, so the harness is proven to own the refusal: the same rename, done inline.
-	const inline = handoffChild(ctx, "inline-write");
+	const inline = await handoffChild(ctx, "inline-write");
 	ctx.on("session/event", (observed, event) => {
 		if (observed !== inline || event.type !== "user/message" || event.data.source.kind !== "user") return;
 		ctx.get("sessionTitle").rename(observed, `${HANDOFF_TITLE_PREFIX}在信封里写`);
@@ -351,7 +371,7 @@ test("the write leaves the dispatch envelope, because `rename` appends", async (
 	);
 
 	// The shipped path: same wiring as `index.ts`, on a real store.
-	const child = handoffChild(ctx, "deferred-write");
+	const child = await handoffChild(ctx, "deferred-write");
 	ctx.on("session/event", (observed, event) => {
 		if (observed !== child || event.type !== "user/message" || event.data.source.kind !== "user") return;
 		relabelHandoffChild(portsOf(ctx), observed, event.seq);
