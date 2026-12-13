@@ -1,0 +1,56 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": "/mnt/Data/Projects/dsh-project-context",
+    "typeRoots": [
+      "/mnt/Data/Projects/dsh-project-context/node_modules/@types"
+    ],
+    "paths": {
+      "@deepseek-ai/cordis": [
+        "/tmp/dsh-probe-030/node_modules/@deepseek-ai/cordis/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-agent": [
+        "/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-agent/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-commands": [
+        "/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-commands/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-llm": [
+        "/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-llm/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-session": [
+        "/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-session/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-session-projection": [
+        "/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-session-projection/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-token-meter": [
+        "/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-token-meter/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-system-prompt": [
+        "/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-system-prompt/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/schemastery": [
+        "/tmp/dsh-probe-030/node_modules/@deepseek-ai/schemastery/lib/types/index.d.ts"
+      ]
+    },
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": [
+      "ES2023"
+    ],
+    "esModuleInterop": true,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "/mnt/Data/Projects/dsh-project-context/src"
+  ]
+}

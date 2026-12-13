@@ -12,8 +12,9 @@
  * widening in the package is documented where it lives (`projectionsOf` in `./services.ts`).
  */
 import type { Context, GenerateOptions, LlmPort } from "../contract.js";
-import type { GenerateOptions as HostGenerateOptions, RequestUserInput } from "@deepseek-ai/dsh-llm";
-import { ReasoningEffortId } from "@deepseek-ai/dsh-llm/brand";
+// Root, not `dsh-llm/brand`: 0.3.0-rc.1 drops the `brand` subpath from `exports` (the file is still
+// shipped and re-exported from the root), so importing the subpath throws ERR_PACKAGE_PATH_NOT_EXPORTED.
+import { type GenerateOptions as HostGenerateOptions, type RequestUserInput, ReasoningEffortId } from "@deepseek-ai/dsh-llm";
 import { SessionId } from "@deepseek-ai/dsh-session";
 
 export type {

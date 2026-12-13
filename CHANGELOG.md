@@ -10,6 +10,19 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**兼容 dsh 0.3.0-rc.1：`dsh-llm` 的品牌构造从包根取（2026-12-13）**
+
+- 修复：`src/host/dsh/llm.ts` 从 `@deepseek-ai/dsh-llm/brand` 导入 `ReasoningEffortId`。0.3.0-rc.1 把这个子路径
+  从 `exports` 删了（文件仍在、成员从包根再导出），所以旧写法对着 `devDependencies` 钉的 0.2.2-rc.5 能编译，
+  装到 0.3.0-rc.1 上是**加载期** `ERR_PACKAGE_PATH_NOT_EXPORTED`，插件整条 apply 起不来。改为从包根导入：
+  两条线的根入口都导出同一个品牌构造，值与类型身份不变。
+- 用例：`the host half imports dsh packages by their root entry, never a subpath`（`test/host-import-surface.test.mjs`）；
+  变异校验：把导入改回 `@deepseek-ai/dsh-llm/brand` 后该用例变红，其余 894 条保持绿。
+- 文档：`docs/development.md` 的 host 值依赖段落改为「三处都从包根取」，并写明子路径在旧线能编译、新线加载即报错的机制。
+- 预检证据：`.agents/evidence/2026-12-13-dsh-030rc1-api-compat/`——host/client 两半对 0.3.0-rc.1 的 npm 树
+  各 0 error、108/108 与 563/563 条解析落在候选树、敏感度 rc=2/15 error；逐包 `exports` diff 只有本处需改
+  （`dsh-commands/brand`、`dsh-session/{fork,surface}` 同样被删，但本包不用）；peer 门与 node engine 两套判据都过。
+
 **交接回执：把 `MIN_DROP_TOKENS` 叫回丢弃下限（2026-12-02）**
 
 - 修复：`thresholdRefusalText` 的 `window-headroom` 分支把 `MIN_DROP_TOKENS` 印成「摘要下限」/ `summarize minimum`，

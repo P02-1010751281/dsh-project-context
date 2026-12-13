@@ -30,8 +30,11 @@ peer——Shell 从自己的 workspace 供，所以一直没人发现；自己�
 本卡片不渲染），测试对这些注入惰性 passthrough，并在 `t.diagnostic` 里列出实际被替换的模块。
 
 host 侧对 `@deepseek-ai/*` 基本是 type-only import；值依赖只有 `schemastery`（声明在 `peerDependencies`）
-与 `src/host/dsh/` 收口的两处宿主值导出（`@deepseek-ai/dsh-llm/brand` 的 `ReasoningEffortId`、
-`@deepseek-ai/dsh-session` 的 `SessionId` 与 `isSurfaceEligibleType`）。客户端 bundle 的 esbuild 外部化列了 `react` / `react/jsx-runtime` /
+与 `src/host/dsh/` 收口的两处宿主值导出（`@deepseek-ai/dsh-llm` 根导出的 `ReasoningEffortId`、
+`@deepseek-ai/dsh-session` 的 `SessionId` 与 `isSurfaceEligibleType`）。这三处都从包的根入口取：0.3.0-rc.1
+把 `dsh-llm/brand` 从 `exports` 里删了（文件还在、从根再导出），子路径导入在旧线上能编译、在新线上加载即
+`ERR_PACKAGE_PATH_NOT_EXPORTED`，所以 `test/host-import-surface.test.mjs` 禁止 `src/host/` 写任何 dsh 子路径。
+客户端 bundle 的 esbuild 外部化列了 `react` / `react/jsx-runtime` /
 `@deepseek-ai/dsh-client-store` / `@deepseek-ai/dsh-client-ui-primitives`（四者都由 web shell 的平台种子
 提供），而实际 `require` 出去的只有 `react/jsx-runtime` 与 `@deepseek-ai/dsh-client-ui-primitives`——store
 目前只作类型使用，留在列表里是显式的防回归声明（内联平台包会把它自带的 CSS modules 一起卷进单文件

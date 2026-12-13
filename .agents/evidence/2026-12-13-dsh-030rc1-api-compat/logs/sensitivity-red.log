@@ -1,0 +1,33 @@
+src/host/dsh/host-context.ts(24,70): error TS2536: Type 'K' cannot be used to index type 'Events'.
+src/host/dsh/host-context.ts(26,2): error TS2322: Type 'true' is not assignable to type 'never'.
+src/host/dsh/host-context.ts(27,2): error TS2322: Type 'true' is not assignable to type 'never'.
+src/host/dsh/host-context.ts(28,2): error TS2322: Type 'true' is not assignable to type 'never'.
+src/host/dsh/host-context.ts(44,2): error TS2322: Type 'CommandRegistration' is not assignable to type 'CommandDefinition'.
+  Types of property 'handler' are incompatible.
+    Type '(invocation: import("/mnt/Data/Projects/dsh-project-context/src/host/contract", { with: { "resolution-mode": "import" } }).CommandInvocation) => import("/mnt/Data/Projects/dsh-project-context/src/host/contract", { with: { "resolution-mode": "import" } }).CommandResult | Promise<...>' is not assignable to type '(invocation: import("/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-commands/lib/types/index", { with: { "resolution-mode": "import" } }).CommandInvocation) => import("/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-commands/lib/types/types", { with: { "resolution-mode": "import" } }).CommandResult | Promise<...>'.
+      Types of parameters 'invocation' and 'invocation' are incompatible.
+        Type 'import("/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-commands/lib/types/index", { with: { "resolution-mode": "import" } }).CommandInvocation' is not assignable to type 'import("/mnt/Data/Projects/dsh-project-context/src/host/contract", { with: { "resolution-mode": "import" } }).CommandInvocation'.
+          The types of 'agent.session' are incompatible between these types.
+            Type 'Session' is missing the following properties from type 'Session': id, header, requestHeader, snapshotEvents, and 2 more.
+src/host/dsh/host-context.ts(49,2): error TS2322: Type 'PromptContribution' is not assignable to type 'HostPromptContext'.
+  Type 'PromptContribution' is not assignable to type 'PromptContext'.
+    Types of property 'text' are incompatible.
+      Type 'string | ((assembly: PromptAssembly) => string)' is not assignable to type 'string | ((context: AssembleContext) => string)'.
+        Type '(assembly: PromptAssembly) => string' is not assignable to type 'string | ((context: AssembleContext) => string)'.
+          Type '(assembly: PromptAssembly) => string' is not assignable to type '(context: AssembleContext) => string'.
+            Types of parameters 'assembly' and 'context' are incompatible.
+              Type 'AssembleContext' is not assignable to type 'PromptAssembly'.
+                Types of property 'agent' are incompatible.
+                  Type 'import("/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-agent/lib/types/types", { with: { "resolution-mode": "import" } }).Agent | undefined' is not assignable to type 'import("/mnt/Data/Projects/dsh-project-context/src/host/contract", { with: { "resolution-mode": "import" } }).Agent | undefined'.
+                    Type 'import("/tmp/dsh-probe-030/node_modules/@deepseek-ai/dsh-agent/lib/types/types", { with: { "resolution-mode": "import" } }).Agent' is not assignable to type 'import("/mnt/Data/Projects/dsh-project-context/src/host/contract", { with: { "resolution-mode": "import" } }).Agent'.
+                      Types of property 'session' are incompatible.
+                        Type 'Session' is missing the following properties from type 'Session': id, header, requestHeader, snapshotEvents, and 2 more.
+src/host/dsh/llm.ts(17,10): error TS2724: '"@deepseek-ai/dsh-session"' has no exported member named 'SessionId'. Did you mean 'Session'?
+src/host/dsh/types.ts(27,10): error TS2614: Module '"@deepseek-ai/dsh-session"' has no exported member 'isSurfaceEligibleType'. Did you mean to use 'import isSurfaceEligibleType from "@deepseek-ai/dsh-session"' instead?
+src/host/dsh/types.ts(32,15): error TS2614: Module '"@deepseek-ai/dsh-session"' has no exported member 'SessionEventMap'. Did you mean to use 'import SessionEventMap from "@deepseek-ai/dsh-session"' instead?
+src/project-context/session-index.ts(109,54): error TS18046: 'event.data' is of type 'unknown'.
+src/project-context/session-index.ts(113,24): error TS18046: 'event.data' is of type 'unknown'.
+src/project-context/session-log.ts(81,30): error TS2731: Implicit conversion of a 'symbol' to a 'string' will fail at runtime. Consider wrapping this expression in 'String(...)'.
+src/project-handoff/start.ts(156,8): error TS18046: 'event.data' is of type 'unknown'.
+src/shared/conversation.ts(291,39): error TS18046: 'event.data' is of type 'unknown'.
+src/shared/conversation.ts(292,22): error TS18046: 'event.data' is of type 'unknown'.

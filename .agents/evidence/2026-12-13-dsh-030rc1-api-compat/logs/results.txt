@@ -1,0 +1,11 @@
+2026-12-13 dsh 0.3.0-rc.1 type-surface probe — results
+
+control (repo devDeps 0.2.2-rc.5):   pnpm typecheck rc=0, 0 error
+host half vs 0.3.0-rc.1, brand unmapped: rc=2, 1 error  (llm.ts ReasoningEffortId)
+host half vs 0.3.0-rc.1, brand mapped:   rc=0, 0 error
+client half vs 0.3.0-rc.1:               rc=0, 0 error
+sensitivity (dsh-session -> dsh-llm):    rc=2, 15 error
+
+resolution split (traceResolution, @deepseek-ai/* + schemastery):
+  host:   108/108 from candidate tree, 0 from repo node_modules
+  client: 563/563 from candidate tree, 0 from repo node_modules

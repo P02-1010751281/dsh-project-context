@@ -12,7 +12,7 @@
  * widening in the package is documented where it lives (`projectionsOf` in `./services.ts`).
  */
 import type { Context, GenerateOptions, LlmPort } from "../contract.js";
-import type { GenerateOptions as HostGenerateOptions } from "@deepseek-ai/dsh-llm";
+import { type GenerateOptions as HostGenerateOptions } from "@deepseek-ai/dsh-llm";
 export type { BlockEndChunk, FinishChunk, LlmPort, StreamChunk, TextDeltaChunk, ToolCallDeltaChunk, UsageChunk, } from "../contract.js";
 /**
  * Rebuild one contract request as the host's own request.
