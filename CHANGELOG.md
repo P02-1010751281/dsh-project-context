@@ -10,6 +10,22 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**兼容 dsh 0.3.0-rc.1：畸形 `record_memory` 参数的错误码拆成两支（2026-12-13）**
+
+- 修复：0.3.0-rc.1 把「工具调用参数不是合法 JSON / 不是一个 JSON 对象」从 `MALFORMED_RESPONSE` 拆成
+  `INVALID_TOOL_ARGUMENTS`，旧码只留给流与协议违例。记忆 pass 的无工具重试（`ToolsFallbackOptions.extraCodes`，
+  `consolidate.ts`）只放行旧码，所以升级后这类回复不再触发那次重试，而是让整个 pass 直接失败。
+  `extraCodes` 现在同时列两个码：新码在 0.2.2-rc.5 的树里零命中、旧码在 0.3.0-rc.1 里不再用于这类失败，
+  两侧都不会多花重试。
+- 用例：`a malformed record_memory reply reported as INVALID_TOOL_ARGUMENTS is retried once without tools`（`test/logic.test.mjs`）；
+  变异校验：把 `INVALID_TOOL_ARGUMENTS` 从 `extraCodes` 删掉后该用例变红，同一对里的旧码用例
+  `a record_memory reply whose arguments do not parse is retried once without tools` 保持绿，其余 895 条保持绿。
+- 预检证据：0.3.0-rc.1 的 `dsh-llm-pi-ai` 在 completed tool arguments 非法时抛 `INVALID_TOOL_ARGUMENTS`
+  （`dsh-llm-pi-ai/lib/index.js:1815`）、`dsh-llm-deepseek` 同（`dsh-llm-deepseek/lib/index.js:2051`），该码在
+  0.3.0-rc.1 的 `LLM_FAILURE_CODES` 与默认 `retryableCodes` 里；0.2.2-rc.5 树里 `INVALID_TOOL_ARGUMENTS` 零命中。
+  逐条读 0.2.3-alpha.1..4 与 0.3.0-alpha.1 的全部 78 份升级指南后，其余面（413 仍是 `HTTP_${status}` 兜底、
+  `tools` 空表我们本来就省略、投影与事件名）不需要改。
+
 **兼容 dsh 0.3.0-rc.1：`dsh-llm` 的品牌构造从包根取（2026-12-13）**
 
 - 修复：`src/host/dsh/llm.ts` 从 `@deepseek-ai/dsh-llm/brand` 导入 `ReasoningEffortId`。0.3.0-rc.1 把这个子路径

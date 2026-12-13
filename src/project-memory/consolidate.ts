@@ -292,7 +292,11 @@ export function consolidateProjectState(
 					// recovery because this prompt already asks for four-section Markdown without the tool.
 					// Opted in here and nowhere else — autolearn keeps its own policy. The code is shared with
 					// other unusable replies, so this knowingly spends the retry on those too.
-					extraCodes: ["MALFORMED_RESPONSE"],
+					// Two codes name the same failure: through 0.2.2 the harness reported invalid completed
+					// tool arguments as `MALFORMED_RESPONSE`; 0.3.0-rc.1 splits them out into
+					// `INVALID_TOOL_ARGUMENTS` and leaves `MALFORMED_RESPONSE` for stream and protocol
+					// violations, so an upgrade would otherwise drop this recovery without a diagnostic.
+					extraCodes: ["MALFORMED_RESPONSE", "INVALID_TOOL_ARGUMENTS"],
 					// One bounded line: the failure's own message carries the model's generated memory
 					// arguments, so it is exactly what must not be echoed at this level.
 					onRetry: (code) => {

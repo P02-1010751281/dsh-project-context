@@ -2067,6 +2067,34 @@ test("a record_memory reply whose arguments do not parse is retried once without
 	);
 });
 
+test("a malformed record_memory reply reported as INVALID_TOOL_ARGUMENTS is retried once without tools", async () => {
+	// 0.3.0-rc.1 splits invalid completed tool arguments out of `MALFORMED_RESPONSE` into
+	// `INVALID_TOOL_ARGUMENTS` and keeps the old code for stream and protocol violations. Memory opts in
+	// on both, so the one-shot tools-free retry survives the upgrade; this case pins the new code and
+	// the one above pins the old one.
+	const root = await memoryProject("dsh-memory-invalid-args-fallback-", "# Project Memory\n\n## Project\n- original\n");
+	const { calls, ctx, agent } = await consolidationFixture({
+		root,
+		replies: [
+			{ reason: { kind: "error", failure: { message: "tool arguments are not valid JSON", code: "INVALID_TOOL_ARGUMENTS" } } },
+			{ text: FITTING_TEXT_REPLY },
+		],
+	});
+	const config = resolvePluginConfig({ consolidateTurns: 1, forceDedupeMs: 0 });
+
+	const report = await consolidateProject(portsOf(ctx), config, agent, { force: true, silent: true });
+
+	assert.equal(calls.length, 2, "the unusable reply is retried once");
+	assert.deepEqual(calls[0].tools?.map((tool) => tool.name), ["record_memory"], "the first call offered the tool");
+	assert.equal(calls[1].tools, undefined, "the retry drops the tool");
+	assert.equal(report.status, "updated", `the text answer is the one that lands (got ${JSON.stringify(report)})`);
+	assert.match(
+		await readFile(path.join(root, ".agents", "memory", "errors.log"), "utf8"),
+		/the model's record_memory reply was unusable \(INVALID_TOOL_ARGUMENTS\); the pass was retried once without tools/,
+		"the retry leaves one bounded line naming the new code",
+	);
+});
+
 test("a tools-free retry after a malformed reply can still be refused, leaving the stored memory untouched", async () => {
 	// The retry is a recovery attempt, not a bypass: a text answer that is lossy in turn still fails
 	// tier C, and the pass leaves the journal's bytes alone.
