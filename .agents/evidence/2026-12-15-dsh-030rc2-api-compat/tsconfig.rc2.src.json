@@ -1,0 +1,97 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "verbatimModuleSyntax": true,
+    "baseUrl": "/mnt/Data/Projects/dsh-project-context",
+    "typeRoots": [
+      "/mnt/Data/Projects/dsh-project-context/node_modules/@types"
+    ],
+    "paths": {
+      "@deepseek-ai/cordis": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+cordis@4.2.0_@deepseek-ai+cordis-plugin-include@1.2.0_@deepseek-ai+cordis-plugin-loader@1.2.0/node_modules/@deepseek-ai/cordis/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-locale": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-locale@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-locale/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-store": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-store@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-store/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-plugin-manager": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-plugin-manager@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0_@deepsee_e2c62c8cac9c02a20ab335ee45239f8a/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-primitives": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-primitives@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/client/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-renderer": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-renderer@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-ui-renderer/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-settings": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-settings@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-sidebar-right": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-sidebar-right@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-ui-sidebar-right/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-slots": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-slots@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-ui-slots/lib/types/client/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-commands": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-commands@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0_@deepseek-ai+dsh-agent@0_d4bd69ba78ecd3f1c6c189fa50c21b5a/node_modules/@deepseek-ai/dsh-commands/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-llm": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-llm@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0_@deepseek-ai+dsh-error@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0_/node_modules/@deepseek-ai/dsh-llm/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-session": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-session@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0_@deepseek-ai+dsh-llm@0.3._b9c92b9f8e8a44fe64ae1bfdc8ad7874/node_modules/@deepseek-ai/dsh-session/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-session-projection": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-session-projection@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0_@deepseek-ai+d_52be9e29363dc9db706e565100e0c6fb/node_modules/@deepseek-ai/dsh-session-projection/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-system-prompt": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-system-prompt@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0_@deepseek-ai+dsh-ll_3fc90ccbd944acde0affdda1ea790377/node_modules/@deepseek-ai/dsh-system-prompt/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-token-meter": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-token-meter@0.3.0-rc.2_576ab92ccbb737cb8c34ce7a49a62349/node_modules/@deepseek-ai/dsh-token-meter/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/schemastery": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+schemastery@3.20.0/node_modules/@deepseek-ai/schemastery/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-plugin-manager/client": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-plugin-manager@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0_@deepsee_e2c62c8cac9c02a20ab335ee45239f8a/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/types/client/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-slots/client": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-slots@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-ui-slots/lib/types/client/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-primitives/client": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-primitives@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/client/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-settings/client": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-settings@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/types/client/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-sidebar-right/client": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-sidebar-right@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-ui-sidebar-right/lib/types/client/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-renderer/client": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-ui-renderer@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-ui-renderer/lib/types/client/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-locale/client": [
+        "/tmp/rc2flat/node_modules/.pnpm/@deepseek-ai+dsh-client-locale@0.3.0-rc.2_@deepseek-ai+cordis@4.2.0/node_modules/@deepseek-ai/dsh-client-locale/lib/types/client/index.d.ts"
+      ]
+    },
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": [
+      "ES2023"
+    ],
+    "esModuleInterop": true,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "/mnt/Data/Projects/dsh-project-context/src"
+  ]
+}
