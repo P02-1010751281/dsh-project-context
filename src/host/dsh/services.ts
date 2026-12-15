@@ -81,7 +81,8 @@ export function watchConversationOf(ctx: ServiceRegistry): WatchConversationLike
  * an empty value — the failure the contract's closed key union exists to prevent.
  * `todos` cannot be part of that check: the key is declared by `@deepseek-ai/dsh-tool-todo/types`,
  * which is outside this package's pinned type baseline, so the map in this program does not
- * contain it and it stays the named string the core also uses.
+ * contain it and it stays the named string the core also uses. `timeline` is the same case for the
+ * experimental Timeline plugin (its `SessionProjectionMap` augmentation is not in this type baseline).
  */
 /**
  * The dsh implementation of the contract's named views.
@@ -113,10 +114,14 @@ export function hostServicesOf(ctx: ServiceRegistry): HostServices {
 const HOST_PROJECTION_KEYS = {
 	contextBreakdown: "contextBreakdown" satisfies Extract<keyof SessionProjectionMap, string>,
 	todos: "todos",
+	timeline: "timeline",
 } satisfies Record<ProjectionKey, string>;
 
 /** Every key the host snapshot accepts from this adapter: its own, plus the one this program cannot declare. */
-type HostProjectionKey = Extract<keyof SessionProjectionMap, string> | typeof HOST_PROJECTION_KEYS.todos;
+type HostProjectionKey =
+	| Extract<keyof SessionProjectionMap, string>
+	| typeof HOST_PROJECTION_KEYS.todos
+	| typeof HOST_PROJECTION_KEYS.timeline;
 
 /**
  * The host registry's read face: the host's own `Session` and value table, keyed by the host's

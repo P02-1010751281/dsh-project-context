@@ -400,3 +400,19 @@ test("tool output reaches the handoff tail, not just the tool name", () => {
 	assert.match(split.tail, /## tool result\n134 passing/, "the output reaches the child's carried window");
 	assert.match(split.tail, /## user\nrun the suite/, "the carried window starts at the user turn");
 });
+
+test("the continuation prompt bounds re-verification and trusts prior command results", () => {
+	// The seed used to say only "verify files on disk before acting", so the child re-ran gates the
+	// previous turn had already passed. The replacement names the trust rule and the carried-results
+	// pointer in both languages; removing either clause must fail this test.
+	assert.match(SCAFFOLDING.en.continuationVerify, /do not re-run gates that already passed/i);
+	assert.match(SCAFFOLDING.en.continuationVerify, /command and its exit code are trusted/i);
+	assert.match(SCAFFOLDING.en.continuationVerify, /Verified results are in the carried-over messages/);
+	assert.match(SCAFFOLDING.zh.continuationVerify, /不要重跑已通过的门禁/);
+	assert.match(SCAFFOLDING.zh.continuationVerify, /命令与退出码的结论默认可信/);
+	assert.match(SCAFFOLDING.zh.continuationVerify, /已验证的结果见带入的消息/);
+	for (const language of ["en", "zh"]) {
+		const prompt = continuation("session-parent", FILES, "tail", ARCHIVE, language);
+		assert.ok(prompt.includes(SCAFFOLDING[language].continuationVerify), `${language} seed carries the bounded-verification rule`);
+	}
+});

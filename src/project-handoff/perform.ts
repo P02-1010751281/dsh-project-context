@@ -22,6 +22,7 @@ import { countFileIndex } from "./receipt.js";
 import { handedOff, handoffReceipts } from "./state.js";
 import { continuation, renderHandoff, seedIdentityOf } from "./summary.js";
 import { type ContinuationNotice } from "./language.js";
+import { type HandoffTimelineTree, handoffTimelineTrees } from "./timeline.js";
 
 /**
  * The two language-dependent artifacts of one handoff: the `HANDOFF.md` document and the child's
@@ -44,6 +45,8 @@ export function handoffArtifacts(args: {
 	trimmedTail?: boolean;
 	/** What the seed carries, for the paragraph addressed to the person reading the continuation. */
 	notice?: ContinuationNotice;
+	/** Optional Timeline task-tree summaries read from the parent's projection. */
+	timelineTrees?: readonly HandoffTimelineTree[];
 }): { document: string; prompt: string } {
 	const carry = handoffCarry(args.session, args.config.handoffPendingQuestion === "wait");
 	const prompt = continuation(
@@ -56,6 +59,7 @@ export function handoffArtifacts(args: {
 		carry.decision,
 		args.trimmedTail === true,
 		args.notice,
+		args.timelineTrees,
 	);
 	// The seed stamps its own digest; the document records the same id so a child found later can be
 	// matched to the handoff that produced it (the document itself is overwritten by the next one).
@@ -141,6 +145,9 @@ export async function performHandoff(
 	const language = resolveHandoffLanguage(languageMessages, config);
 	// The file index is read here, before the child exists, and travels in both artifacts.
 	const files = fileOperations(session);
+	// Optional: the experimental Timeline plugin's task trees are carried as text in the seed.
+	// A missing projection registry or plugin treats the parent as having no trees.
+	const timelineTrees = handoffTimelineTrees(host, session);
 	// Resolving the project root reads the filesystem and the index walk reads the session, so a
 	// message the user sends meanwhile can open the next turn. Check again before creating a child.
 	assertSessionSettled(session, triggerSeq);
@@ -171,7 +178,7 @@ export async function performHandoff(
 		openQuestion: question === "deferred",
 		log: logFile,
 	};
-	const { document, prompt } = handoffArtifacts({ session, config, language, fileOperations: files, archive, pointers, tail, trimmedTail, notice });
+	const { document, prompt } = handoffArtifacts({ session, config, language, fileOperations: files, archive, pointers, tail, trimmedTail, notice, timelineTrees });
 
 	const childId = await createChildSession(host, controller, session.header.cwd, session.header.agentPreset);
 	const parentLabel = String(session.id).replace(/^session-/, "").slice(0, 8);

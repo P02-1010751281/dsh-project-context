@@ -291,7 +291,7 @@ export interface Agent {
  * any key string, so a misspelled or upstream-renamed key would typecheck and then read as an
  * empty value. The adapter translates each key to the host's own (`src/host/dsh/services.ts`).
  */
-export type ProjectionKey = "contextBreakdown" | "todos";
+export type ProjectionKey = "contextBreakdown" | "todos" | "timeline";
 /** The `contextBreakdown` projection's envelope half; `messageTokens` is not read. */
 export interface ContextBreakdownProjection {
     readonly systemTokens: number;
@@ -306,6 +306,11 @@ export interface ContextBreakdownProjection {
 export interface ProjectionValues {
     readonly contextBreakdown?: ContextBreakdownProjection;
     readonly todos?: unknown;
+    /**
+     * The experimental Timeline plugin's wire view. Unknown to this package's pinned type baseline,
+     * so the handoff core parses it defensively and treats absence as "no task tree".
+     */
+    readonly timeline?: unknown;
 }
 /** The session-projection registry's one read face: the keys a core names, in the contract's vocabulary. */
 export interface SessionProjectionRegistry {

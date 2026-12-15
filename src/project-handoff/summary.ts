@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { type Session } from "../host/contract.js";
 import { type UserDecision } from "./conversation.js";
 import { type ContinuationNotice, type HandoffLanguage, SCAFFOLDING } from "./language.js";
+import { type HandoffTimelineTree, renderTimelineCarry } from "./timeline.js";
 
 /**
  * The seed's own identity line, in ASCII in both languages so a tool can find it without knowing
@@ -96,6 +97,7 @@ export function continuation(
 	decision?: UserDecision,
 	trimmedTail = false,
 	notice?: ContinuationNotice,
+	timelineTrees?: readonly HandoffTimelineTree[],
 ): string {
 	const text = SCAFFOLDING[language];
 	// The markers wrap the mechanical "previous session details" block. `isHandoffContinuationText`
@@ -122,6 +124,8 @@ export function continuation(
 	if (tail.length > 0) {
 		parts.push("", "<recent-conversation>", tail, "</recent-conversation>");
 	}
+	const timeline = timelineTrees === undefined ? undefined : renderTimelineCarry(timelineTrees, language);
+	if (timeline !== undefined) parts.push("", timeline);
 	// The user's own last input. A decision arrives either as a typed message or as the tool result
 	// answering `ask_user_question`, and the carried tail contains both — so with a tail the block
 	// would only duplicate what the successor can already read (pi post-J has no such block at all).

@@ -7,6 +7,7 @@
 import { type Session } from "../host/contract.js";
 import { type UserDecision } from "./conversation.js";
 import { type ContinuationNotice, type HandoffLanguage } from "./language.js";
+import { type HandoffTimelineTree } from "./timeline.js";
 /**
  * The seed's own identity line, in ASCII in both languages so a tool can find it without knowing
  * which language the handoff ran in.
@@ -53,4 +54,4 @@ export declare function renderHandoff(session: Session, fileOperations: string, 
 export declare function continuation(parentId: string, fileOperations: string, tail: string, archive: {
     log: string;
     index: string;
-}, language?: HandoffLanguage, pending?: string, decision?: UserDecision, trimmedTail?: boolean, notice?: ContinuationNotice): string;
+}, language?: HandoffLanguage, pending?: string, decision?: UserDecision, trimmedTail?: boolean, notice?: ContinuationNotice, timelineTrees?: readonly HandoffTimelineTree[]): string;

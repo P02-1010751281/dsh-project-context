@@ -140,6 +140,12 @@ node scripts/import-archives.mjs --project . --replace --no-md archives/   # 覆
   不依赖整理是否运行；交接失败退避 5 分钟；未答问题按 `handoffPendingQuestion` 处理——`wait`
   会把问题原文作为独立段落带进新会话（此前只跳过延后、问题实际会丢），
   并以该段落**取代**常规的“先做下一步”结尾。
+  种子还会**可选地**带上上一会话的 Timeline 任务树摘要：从 `sessionProjections` 的 `timeline`
+  投影读取实验性 Timeline 插件的 wire view，**不 import 它的包**；投影缺失、未注册或读失败时整段不写
+  （读失败记一行 warn），交接照常。只带文本摘要（树/任务标题、状态、note、父子关系；上限 4 棵树、
+  每棵 50 条、6000 字符，截断时报告省略数），由子会话用自己的 `timeline_*` 工具重建，**不迁移
+  Timeline 状态**。固定提示要求子会话只核对当前判断依赖的磁盘事实（文件状态、版本号、哈希），
+  信任上一轮已给出命令与退出码的结论，不重跑已通过的门禁；已验证结果见带入的消息。
   **用户自己的最后一次输入**会被单独带入，且不依赖 `handoffBudgetRecentTokens`：它既可能是用户手打
   的消息，也可能是 `ask_user_question` 的选择或自填答案（读 `answers[].selected` 与
   `answers[].custom` 两者）。它与“未答问题”段落**按位置取胜者**，只有更新的那一项进入续会话——所以

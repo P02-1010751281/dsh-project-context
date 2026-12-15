@@ -11,6 +11,7 @@ import { type PluginConfig } from "../shared/config.js";
 import { type HandoffLanguage } from "./language.js";
 import { type HandoffSplit } from "./conversation.js";
 import { type ContinuationNotice } from "./language.js";
+import { type HandoffTimelineTree } from "./timeline.js";
 /**
  * The two language-dependent artifacts of one handoff: the `HANDOFF.md` document and the child's
  * first message. Both carry mechanical parts only — the archive pointers, the file index and the
@@ -38,6 +39,8 @@ export declare function handoffArtifacts(args: {
     trimmedTail?: boolean;
     /** What the seed carries, for the paragraph addressed to the person reading the continuation. */
     notice?: ContinuationNotice;
+    /** Optional Timeline task-tree summaries read from the parent's projection. */
+    timelineTrees?: readonly HandoffTimelineTree[];
 }): {
     document: string;
     prompt: string;

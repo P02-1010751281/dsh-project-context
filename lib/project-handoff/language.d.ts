@@ -95,6 +95,12 @@ interface HandoffScaffolding {
     readonly continuationTrimmed: string;
     /** Nothing was carried at all (pi's `carryNothing`), which is what a zero recent budget produces. */
     readonly continuationNothing: string;
+    /** Heading for the optional Timeline task-tree summary the handoff carries as text. */
+    readonly continuationTimelineHeading: string;
+    /** Instruction telling the child to recreate the trees when Timeline tools are available. */
+    readonly continuationTimelineGuidance: string;
+    /** Marker appended when the Timeline seed carry hit its size cap. */
+    readonly continuationTimelineTruncated: (tasks: number) => string;
     readonly pendingHeading: string;
     readonly pendingWait: string;
     readonly decisionHeading: string;
