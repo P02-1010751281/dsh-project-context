@@ -1,0 +1,3 @@
+- Package: `@deepseek-ai/dsh-timeline` at `packages/experimental/timeline`; plugin id `timeline-experimental`; loaded only by the desktop profile bundle (not web, not ctxdev).
+- Root exports: `Config`, `name`, `inject`, `apply` only. `Context.timeline` module augmentation lives in `lib/types/storage.d.ts` (`TimelineStorage extends Service`, `super(ctx, 'timeline')`).
+- No clean public entry yields `TimelineStorage` or `Checkpoint`, so read fields defensively and copy values, not types.
