@@ -35,7 +35,7 @@ Use when adding a new setting to a dsh-project-context plugin, moving an existin
 
 ## 4. Client side
 - `client/card-fields.ts`: add the key to the `ProjectContextSettings` interface (an independent copy — omitting it makes `tsc -p tsconfig.client.json` fail), plus `ROWS` and `SECTIONS`, plus `client/locales.ts` label strings.
-- One component serves four cards: rows/sections are passed in, so a new row table must not reintroduce `SegmentedTabs` (removed in Batch AC). Version matters if you are tempted to reach for it: the pinned 0.1.7 `ui-primitives` does export `SegmentedTabs` and its props have **no** `size`, while 0.2.x adds `size?: 'sm'|'md'` — read the pinned version rather than assuming either way.
+- One component serves four cards: rows/sections are passed in, so a new row table must not reintroduce `SegmentedTabs` (removed in Batch AC). The declared API follows the pinned `@deepseek-ai/dsh-client-ui-primitives` version in `devDependencies` — read that package's declaration for the props you pass (the version line has moved; don't assume an older layout), and compile with `tsc -p tsconfig.client.json`.
 - Geometry lives in `client/styles.ts` (`dshPcRow`). Upstream settings form is one field per row with no hint slot; every extra row costs a hint line.
 
 ## 5. Tests (all three faces)

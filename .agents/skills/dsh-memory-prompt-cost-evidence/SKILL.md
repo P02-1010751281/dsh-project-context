@@ -76,8 +76,9 @@ output and report a mismatch as **restart-gated**, not as a code defect.
 
 One table of both costs, one explicit recommendation, and one line stating which earlier figures you
 re-measured (savings claims have flipped once the title rule changed). When proposing pointerization,
-name a reader the model actually has — `read .agents/memory/MEMORY.md` — because `/memory find` is a
-user-only command and in the injected line is a dead lever for the model.
+name a reader the model actually has — `read .agents/memory/MEMORY.md` / `index.json`. The injected
+`retrievalLineSync` line names both readers (`/memory find` for the user, direct reads for the
+model); never name only a user-only command.
 
 Then: a named test per changed title/split rule in `test/retrieval-index.test.mjs`, `pnpm test`,
 `pnpm build`, `git add` only the files you touched, `docs(evidence): …` commit, push, and check

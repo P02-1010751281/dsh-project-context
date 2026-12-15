@@ -57,11 +57,13 @@ For `plugin model call failed (CODE)` read `src/shared/model-call.ts`:
 
 - `REQUEST_SHAPE_CODES` (`INVALID_REQUEST` / `HTTP_400` / `HTTP_413`) spends the one-shot tools-free
   retry through `callWithToolsFallback` (sticky per pass, `toolsAttempted` set before the call).
-- `MALFORMED_RESPONSE` (an unusable `record_memory` tool-call argument JSON, also raised for invalid
-  SSE JSON) is *outside* that set; only the memory pass opts it in via
-  `ToolsFallbackOptions.extraCodes`, and autolearn must stay at 0 hits on it. The retry keeps the same
-  input, session, effort and token budget and only drops `tools`, so the four-section Markdown path
-  can still land the pass.
+- `MALFORMED_RESPONSE` (the older line's unusable `record_memory` tool-call argument JSON, also
+  raised for invalid SSE JSON) and `INVALID_TOOL_ARGUMENTS` (the 0.3.0-rc.1 split for a malformed /
+  non-object tool-call argument) are *outside* that set; only the memory pass opts both in via
+  `ToolsFallbackOptions.extraCodes: ["MALFORMED_RESPONSE", "INVALID_TOOL_ARGUMENTS"]`, and autolearn
+  must stay at 0 hits on them. Dropping either code silently loses the tools-free retry on that
+  line. The retry keeps the same input, session, effort and token budget and only drops `tools`, so
+  the four-section Markdown path can still land the pass.
 - A truncation failure is `finish === "max-tokens"` or an empty finish; that has its own retry.
 
 Rule out the cap before blaming the model. Read the live limit

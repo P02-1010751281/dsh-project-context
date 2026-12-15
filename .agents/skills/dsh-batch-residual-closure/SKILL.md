@@ -33,7 +33,7 @@ Use when a spec batch has landed and its last section / `CHANGELOG.md` 未发布
 
 - Suites: `test/session-state.test.mjs`, `test/skill-state.test.mjs`, `test/logic.test.mjs`, `test/prompt-bounds.test.mjs`, `test/settings-form.test.mjs`.
 - Fixtures must use real shapes: hex entry ids (`entryTid` only accepts `[0-9a-f]{3,4}`), mtimes written old enough against the injected clock (otherwise `live` instead of `stale`), and the aliasing case the real store produces (see step 4).
-- Run the package script, not bare node: `pnpm test` (`tsc && node --test`). Judge on the exit code, never on the reporter: this Node line prints the spec report even when stdout is a file (verified on v24.20.0 and v24.22.3 — TAP count 0), so a TAP-shaped grep reports a false miss.
+- Run the package script, not bare node: `pnpm test` (`tsc && tsc -p tsconfig.client.json --noEmit && node --test 'test/**/*.test.mjs'`; `package.json` is the authority). Judge on the exit code, never on the reporter: this Node line prints the spec report even when stdout is a file (verified on v24.20.0 and v24.22.3 — TAP count 0), so a TAP-shaped grep reports a false miss.
 
 ## 4. Smoke-run the new command against the real store before claiming it works
 
@@ -48,7 +48,7 @@ If the run throws (ENOENT, dangling, misclassified state), that is the primary d
 
 ## 5. Mutation round
 
-Follow `dsh-plugin-mutation-round`. 4-6 mutants, `src/` only, each must compile and be killed by a named test: never judge a mutant, judge an unmeasured record as measured, remove a guard, collapse a new state back into the old one, let a denominator go constant 0, drop the state from the priority order. Restore `src/` from a hash-verified `/tmp` copy, then `pnpm build` to zero markers (`lib/` is tracked).
+Follow `dsh-plugin-mutation-round` for the round itself (compile, marker in `lib/`, named red test, hash-verified restore, rebuild to 0 markers). 4-6 mutants; pick ones that never judge a mutant, judge an unmeasured record as measured, remove a guard, collapse a new state back into the old one, let a denominator go constant 0, or drop the state from the priority order.
 
 ## 6. Bookkeeping and push
 

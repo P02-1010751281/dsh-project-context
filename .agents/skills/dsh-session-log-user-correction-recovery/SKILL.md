@@ -7,7 +7,7 @@ description: "Recover a user's earlier corrections from the session logs when me
 
 Recover a user's earlier corrections from the session logs when memory contradicts them.
 
-<!-- evidence: session-8256f99d-d42b-4cac-8e6e-798346d0fbf9 — the session holding the buried corrections — plus session-9bdf608c-db82-4331-8a8d-b92f178736e8, which executed the recovery end to end: the user's own turn at 2026-09-25 10:55 「我怎么觉得不对呢？你翻一下以前的session，我矫正过好几遍了」, the revert of the wrongly-directed commit at 11:04, and the corrected fix at 11:10. A recurring failure mode in this project: memory recorded a user-corrected decision backwards and the regression was only recoverable by parsing user/message events out of the archived session logs. The procedure is concrete and repeatable (log location, source.kind filter, the banner exception, git cross-check). These two ids are two stages of ONE incident; a **second independent incident** was found on 2026-10-03 (see the re-evaluation note below), so the promotion bar is met and only the user's confirmation is pending. -->
+<!-- evidence: session-8256f99d-d42b-4cac-8e6e-798346d0fbf9 — the session holding the buried corrections — plus session-9bdf608c-db82-4331-8a8d-b92f178736e8, which executed the recovery end to end: the user's own turn at 2026-09-25 10:55 「我怎么觉得不对呢？你翻一下以前的session，我矫正过好几遍了」, the revert of the wrongly-directed commit at 11:04, and the corrected fix at 11:10. A recurring failure mode in this project: memory recorded a user-corrected decision backwards and the regression was only recoverable by parsing user/message events out of the archived session logs. The procedure is concrete and repeatable (log location, source.kind filter, the banner exception, git cross-check). These two ids are two stages of ONE incident; a **second independent incident** was found on 2026-10-03 (see the re-evaluation note below), so the promotion bar was met. -->
 
 <!-- merged 2026-09-26: this file absorbed `dsh-user-correction-recovery.md`, which the autolearn pass had stored
      under a second name for the same procedure (candidate dedupe compares the exact `name` only — see the
@@ -31,8 +31,8 @@ Recover a user's earlier corrections from the session logs when memory contradic
        commit `e3aea8d` replaces the bullet: the real envelope is dsh's own `estimateToolsTokens` =
          42845 ≈ the user's 3.1K + 38.7K; the old conclusion was «a measurement-basis artifact read as
          model behaviour».
-     The bar — "a second independent incident" — is therefore met on the merits; status stays
-     `candidate: true` only because promotion writes a tracked skill and is the user's call.
+     The bar — "a second independent incident" — is therefore met on the merits; the skill is now
+     promoted and tracked.
      Caveat kept honestly: G's prior input is a *pointer* (a pasted measurement), not the words "I
      corrected you before"; no explicit prior correction for G exists in the archive.
      Re-run the read yourself instead of trusting these counts; `session-logs/` is gitignored and grows. -->

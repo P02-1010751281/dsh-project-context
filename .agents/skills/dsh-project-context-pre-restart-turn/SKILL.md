@@ -25,7 +25,7 @@ ps -o lstart= -p <pid>                   # never a port: the GUI port is ephemer
 # resolving the serving pid is owned by dsh-host-build-restart-verify step 3
 ```
 
-Holder start **earlier** than the last `src/` commit ⇒ not loaded. `lib/` must diff clean against a fresh `tsc` compile (`lib/client.js` is the one expected extra, it is the esbuild bundle); if a `src`/`client` change was not rebuilt into `lib/`, rebuild and commit `lib/` together with the source change, then re-derive the criterion time. Re-read the criterion in this turn — never quote a time or pid from an earlier turn or from memory.
+Holder start **earlier** than the last `src/` commit ⇒ not loaded yet — but code has been hot-swapped inside a live process, so the decisive check when it matters is the resident module against `git show <commit>:lib/…` (`dsh-host-build-restart-verify` §4; probe `.agents/evidence/2026-11-11-z8d-live-module-version/probe.mjs`). `lib/` must diff clean against a fresh `tsc` compile (`lib/client.js` is the one expected extra, it is the esbuild bundle); if a `src`/`client` change was not rebuilt into `lib/`, rebuild and commit `lib/` together with the source change, then re-derive the criterion time. Re-read the criterion in this turn — never quote a time or pid from an earlier turn or from memory.
 
 ## 2. Do not restart, and never over-claim what a probe proved
 

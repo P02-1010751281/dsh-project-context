@@ -37,7 +37,7 @@ pnpm build
 tsc --outDir /tmp/libcheck && diff -rq lib/ /tmp/libcheck
 ```
 
-Expected diff output: only `只在 lib/ 中存在：client.js` (the esbuild client bundle is not a tsc artifact). Anything else means `lib/` is stale. Three-way acceptance for a landed batch: host start later than the last `src/` commit, `lib/` clean against a fresh compile, and the four plugin rows `enabled=true` in the live inventory.
+Expected diff output: only `只在 lib/ 中存在：client.js` (the esbuild client bundle is not a tsc artifact). Anything else means `lib/` is stale. Three-way acceptance for a landed batch: host start later than the last `src/` commit (a cheap exclusion only — hot-swapping can load newer code, so the resident-module check in `dsh-host-build-restart-verify` §4 is decisive), `lib/` clean against a fresh compile, and the four plugin rows `enabled=true` in the live inventory.
 
 ## 2. Read the shipped source, not the guide
 

@@ -10,7 +10,9 @@ Repair MEMORY.md/CONTEXT.md after a lossy /memory update pass, behind a round-tr
 
 # dsh-memory-doc-loss-repair
 
-**When to use.** After a `/memory update` pass whose receipt or `.agents/memory/errors.log` shows loss, or whenever the tracked `.agents/memory/MEMORY.md` / `.agents/memory/CONTEXT.md` must be restored or rewritten. A stored document that re-renders clean proves nothing: the loss happens at or before the write. This is the loss-repair loop; `dsh-project-memory-cap-guard` covers plain cap pressure, `dsh-doc-claim-closure-review` covers false or volatile claims, and `dsh-memory-four-section-migration` covers the schema itself.
+**When to use.** After a `/memory update` pass whose receipt or `.agents/memory/errors.log` shows loss, or whenever the tracked `.agents/memory/MEMORY.md` / `.agents/memory/CONTEXT.md` must be restored or rewritten. A stored document that re-renders clean proves nothing: the loss happens at or before the write. This is the loss-repair loop; `dsh-project-memory-cap-guard` covers plain cap pressure, `dsh-doc-claim-closure-review` covers false or volatile claims, and the schema/migration steps live below (§4b).
+
+Also use it when `MEMORY.md` is still free-form (headings other than the four) or must be rebuilt into the fixed four-section schema: the migration and the repair share the same loss sites and the same verified write path. Plain cap pressure on an already four-section document is `dsh-project-memory-cap-guard`.
 
 ## 1. Diagnose read-only
 
@@ -42,6 +44,15 @@ Classify every span that disappeared:
 
 Also look for entries cut mid-sentence by the per-item cap: a truncated entry must be rewritten whole, not left clipped.
 
+### Loss sites and recovery sources
+
+Two sites lose before or at the write, each with its own per-pass line in `.agents/memory/errors.log`:
+
+- `fitMemoryInput` (`src/shared/conversation.ts`) clips the stored memory head-and-tail to fit the model output cap, so the model never sees the middle of the old document. A fit that would hide content no longer writes anything back: the pass is refused before the model call with status `fit-capped-refused` (log line `the consolidation pass was not run: the <maxOutputTokens>-token output budget cannot hold both stored documents, so … would have been hidden from the model…`; counts in `report.fitCappedRefused.memoryHiddenChars` / `.contextHiddenChars`), and the same gate precedes the model read (`read-capped-refused`, `report.readCappedRefused`).
+- `renderMemoryDocument` drops whole entries only when the **whole-document** cap is reached (per-section shares are targets, not hard limits) — log line `MEMORY.md was rendered lossily: <n> whole entry(ies) were dropped from <k> section(s) because the memory document reached its character cap`; the per-item cap line is `<n> entry(ies) exceeded their section's per-item cap and were truncated`. Both are built in `src/project-memory/update.ts`; counts reach `/memory update` as `sectionDropped` / `droppedItems` (and `itemTruncated`).
+
+The model's raw reply is not journalled, so the reply itself cannot be re-read, but the pre-write documents can: `.agents/memory/memory.jsonl` is the append-only journal of whole documents (`journal.ts`), `backup.ts` keeps the last few byte copies (`MEMORY.md.memory-backup-*`), and `git show <pre-write-commit>:.agents/memory/MEMORY.md` is the last known-good committed copy.
+
 ## 3. Restore, then re-fit through the renderer
 
 Never hand-edit the layout, and do not use the edit tool: that bypasses the plugin write path and the next plugin write silently drops the excess. Write a throwaway script under `/tmp` that imports the built modules by absolute path — a relative import from `/tmp` resolves against itself:
@@ -66,6 +77,16 @@ Take `cap` in force from the running host's own settings schema, not from a prof
 ## 4. Confirm what landed
 
 The next turn's injected Project Memory is the new document — if it shows the corrected text, the host is serving it. Re-read through the API (`loadMemory` plus `isMemoryTruncated`) rather than quoting characters.
+
+## 4b. Rebuild into the fixed four-section schema
+
+When the document must be rebuilt rather than patched:
+
+1. Read the source's shape fresh — `wc -m` (characters; `wc -c` overstates CJK) plus its section headings — never carry counts from a note into the new document.
+2. Emit exactly four sections, `## Project` / `## Invariants` / `## Pitfalls` / `## Index`, each a `- ` bullet list. Names and shares come from `src/project-memory/memory-schema.ts` (`MEMORY_SECTIONS`, `memorySectionBudgets(cap)`); do not copy the numbers elsewhere.
+3. Keep every entry short (well under the per-item cap) and each section comfortably inside its target share: an over-cap entry is clipped (`itemTruncated`); only the whole-document cap drops entries (`sectionDropped`/`droppedItems`).
+4. Write through the plugin write path from §3 — never hand-edit the layout. Then verify through the API: `sectionsFromMarkdown(text)` gives exactly the four sections; `renderMemoryDocument(sections, <the cap>)` has `sectionDropped === 0`, `droppedItems === 0`, `itemTruncated === 0`; `loadMemory(root, <the cap>)` → `isMemoryTruncated(loaded.text) === false`, `damaged === 0`, `poisoned === false`; and `fitMemoryInput` reports `clipped === false` across the cap grid you actually measure (it moves with the document size).
+5. Archive the probe, its `out.json` and a `README.md` under `.agents/evidence/<date>-<slug>/`.
 
 ## 5. Land it
 

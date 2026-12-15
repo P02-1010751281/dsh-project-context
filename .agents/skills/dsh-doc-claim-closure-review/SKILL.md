@@ -1,6 +1,6 @@
 ---
 name: dsh-doc-claim-closure-review
-description: "After correcting false or volatile doc claims, sweep for the same error class and prove closure."
+description: "After correcting doc claims or moving prose, sweep the same error class and prove closure."
 ---
 
 ## When to use
@@ -59,5 +59,18 @@ Traps:
 - A second writer may be editing MEMORY.md/CONTEXT.md/CHANGELOG.md concurrently; scoped add/commit only.
 - A closure review can find new false assertions introduced by the fixes; that is the point, not a failure of the review.
 - Do not fix a false claim by writing another hard-coded count; that restarts the cycle.
+
+## Loss proof when moving or splitting docs (README → docs/, AGENTS.md, RULES.md)
+
+Use this when a big prose file is split or restructured, so the change is provably lossless:
+
+1. **Move whole sections, do not rewrite.** Cut and paste unchanged; adjust only a heading that no longer names its new home.
+2. **Prove no prose was lost.** Collect every line `git diff -U0 -- README.md` reports removed (skip blank lines and table separators), and require each verbatim (`grep -Fqx -- "$line" README.md docs/*.md docs/archive/*.md`) somewhere in the new union. Print `removed lines: N  not found verbatim: M` and justify every miss; an unexplained miss is unfinished work.
+3. **Config-key coverage, key by key.** Derive the key list mechanically from the settings schema (`src/shared/config.ts` / the schema source; never type it from the README). Check each key appears in both the README config table and `docs/settings.md`; a miss is a real doc gap. Validate every table row still starts and ends with `|`.
+4. **Structural checks.** Code fences even per file (`grep -c '^```' <file>` parity, not a stored count); every relative link target exists; enforce the README line-length ceiling without splitting an inline code span across lines.
+5. **`AGENTS.md` anchors.** Extract every `path:line` / `path:start-end` mention, check the file exists at that path and the line range is inside it, print `anchors=N problems=0`; fix the anchor text, never the checker.
+6. **`RULES.md` criteria.** Keep the fixed chapter order; every mechanical rule carries a runnable criterion that you run before committing; mark non-mechanical rules as soft explicitly.
+7. **Memory docs still round-trip.** If the round recorded the split in `.agents/memory/CONTEXT.md`, re-run the round-trip probe (owner `dsh-memory-doc-loss-repair` §3) and require byte-identical output.
+8. **Gate, commit paths only, push.** Re-read the pass counts the run prints; state plainly when only docs were touched (no restart applies).
 
 ## Steps

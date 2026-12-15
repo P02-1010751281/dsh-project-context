@@ -79,22 +79,7 @@ Expect `200` for each. Then compare with the `git+ssh://` alternative: `git ls-r
 
 ## 5. Prove installed parity
 
-For every file that matters (`lib/**`, `client` bundle entry), compare the installed artifact to the pinned commit:
-
-```bash
-# per file
-git show <sha>:lib/<path> | sha256sum
-sha256sum ~/.dsh/profiles/<profile>/node_modules/dsh-project-context/lib/<path>
-# or loop the whole tree: `git show <sha>:lib/…` with the path substituted per file
-inst=~/.dsh/profiles/<profile>/node_modules/dsh-project-context
-bad=0
-while IFS= read -r rel; do
-  a=$(git show "<sha>:$rel" | sha256sum | cut -d' ' -f1)
-  b=$(sha256sum "$inst/$rel" | cut -d' ' -f1)
-  [ "$a" = "$b" ] || { echo "DIFF $rel"; bad=$((bad+1)); }
-done < <(cd "$inst" && find lib -name '*.js')
-echo "mismatched files: $bad"   # 0 means the pin is byte-honest
-```
+Follow the per-file sha256 parity recipe owned by `dsh-profile-sha-pin-lib-parity-verify` §5 (installed tree vs `git show <sha>:lib/...`).
 
 `package.json` may be compared semantically only. If the installed tree equals the commit, the pin is honest even when the pin string is not what you would have written.
 

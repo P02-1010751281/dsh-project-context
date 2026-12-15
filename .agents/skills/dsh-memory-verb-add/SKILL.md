@@ -24,7 +24,7 @@ Use when a new verb must join a plugin's slash command, such as `/memory doubt <
 9. Run six gates and require exit code 0 from each: `pnpm typecheck`, `pnpm test`, `pnpm boundary:check`, `pnpm docs:check`, `pnpm check:memory-labels`, `pnpm check:skill-style`.
 10. Run one mutation round with `dsh-plugin-mutation-round`: a variant that makes the withdrawal empty must redden both the decision test and the wiring test.
 11. Split a touched module before it reaches 900 lines; `RULES.md` 3.2 carries no baseline exemption and `pnpm docs:check` fails with `not declared in RULES.md 3.2`.
-12. Update in the docs commit the largest-source-file count in `RULES.md` 3.2 and every symbol anchor in `docs/architecture.md`; `pnpm docs:check` verifies the symbol window at `path:line`, not the meaning.
+12. Update in the docs commit every symbol anchor in `docs/architecture.md`; `pnpm docs:check` verifies the 900-line declaration (RULES 3.2) and the symbol window at `path:line`, not the meaning — there is no baseline count in RULES 3.2 to edit.
 13. Commit in two parts: `feat(project-memory): ...` for the verb and `docs(rules): ...` for the registration; run `git add <paths>` on this task's files only, never `git add -A`.
 14. Register the change in the `CHANGELOG.md` `未发布` section using the real English test names, then confirm `grep -n '<test name>' test/*.mjs` hits.
 15. Carry the commit to both profiles with `dsh-plugin-change-pin-carry`.

@@ -46,7 +46,7 @@ Record: median/mean length of derived titles, share of titles that hit the cap, 
 - Byte-identical round trip through the plugin's own `renderMemoryDocument` (second argument is `(sections, cap: number)`, not an options object).
 
 ## 7. Only change what the read path reads
-- `searchMemory` (`src/project-memory/retrieval.ts:297`) calls `catalogStateSync`, then re-parses `MEMORY.md` and re-derives every title from the entry body (`retrievalTitle(body)`, `retrieval.ts:139`) on each query. Editing `index.json` alone changes nothing; a sidecar must add a title-metadata read path to `searchMemory` before any prompt change can matter.
+- `searchMemory` (`src/project-memory/retrieval.ts`) calls `catalogStateSync`, then re-parses `MEMORY.md` and re-derives every title from the entry body (`retrievalTitle(body)` call inside it) on each query. Editing `index.json` alone changes nothing; a sidecar must add a title-metadata read path to `searchMemory` before any prompt change can matter.
 - `RETRIEVAL_LINE_MAX_CHARS` (200) and `RETRIEVAL_FIND_LIMIT` (5) shape the injected line and `/memory find`; re-read them before quoting a budget.
 
 ## 8. Report honestly

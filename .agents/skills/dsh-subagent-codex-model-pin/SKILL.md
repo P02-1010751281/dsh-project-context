@@ -15,6 +15,8 @@ evidence: ["session-95164f99-376c-4a3c-a9ff-1e48e53310ea", "session-a43aa39f-dd7
 - The user asks to change`/strengthen the model behind the `subagent_codex` tool, or rules an existing model family out as old/weak (then it must not be the answer even where an id exists).
 - A previously pinned id needs re-validation.
 - Choose, validate and pin the model id for the desktop profile's subagent-codex plugin (subagent_codex tool): read the gateway catalog by `slug`, smoke-test candidates for real with `codex exec`, prefer `auto/` route groups over single-account ids, edit only the `model:` line under `- id: subagent-codex`, and leave the host restart to the user.
+
+The plugin's declared config has `model?: string` (schema `z.string().min(1)` without `.required()`), so an omitted value is legal and silently inherits `~/.codex/config.toml`'s default route — which is usually a weak default and does not satisfy a "strong model" ask. Write the pin explicitly.
 ## 1. Locate the pin by key, never by line number
 
 ```bash
@@ -33,17 +35,16 @@ import json
 models = json.load(open('/home/user/.codex/magpie-models.json'))['models']
 print('total', len(models), 'keys', sorted(models[0]))
 for m in models:
-    if m.get('slug') in {'auto/claude-opus-5-5', 'gpt-5.6-luna'}:
-        print(m['slug'], m.get('context_window'), m.get('default_reasoning_level'))
+    print(m['slug'], m.get('context_window'), m.get('default_reasoning_level'))
 PY
 ```
 
-Guessing the key name produces a false negative that reads as "id not in catalog". Also list the family the user excluded (`grep` the slug prefix) so you can state exactly which ids exist.
+Guessing the key name produces a false negative that reads as "id not in catalog". Model ids in the catalog rotate — pick the candidates from this run's output, never from an example in a skill or a remembered id. Also list the family the user excluded (`grep` the slug prefix) so you can state exactly which ids exist.
 
 ## 3. Smoke-test every candidate for real, serially, one round each
 
 ```bash
-for id in auto/claude-opus-5-5 auto/gpt-6.2-astra apikeyfan/claude-opus-5-5; do
+for id in <catalog-id-1> <catalog-id-2>; do
   ( time timeout 150 codex exec --sandbox read-only \
       -C /mnt/Data/Projects/dsh-project-context -m "$id" \
       'Reply with exactly: READY' </dev/null ) > "logs/$id.log" 2>&1
@@ -51,7 +52,7 @@ for id in auto/claude-opus-5-5 auto/gpt-6.2-astra apikeyfan/claude-opus-5-5; do
 done
 ```
 
-Record per id: exit code, whether the reply contains `READY`, wall seconds, and the reported token usage. Zero output after the timeout is unusable regardless of the name. A rejected id reproduces the original failure signature, which is your control.
+Record per id: exit code, whether the reply contains `READY`, the reasoning effort the run reports, wall seconds, and the reported token usage. Zero output after the timeout is unusable regardless of the name. A rejected id reproduces the original failure signature, which is your control.
 
 Probe from an already-trusted cwd (this repo, not `/tmp`): codex appends a `[projects."/tmp"] trust_level` block to `~/.codex/config.toml` otherwise.
 
@@ -84,7 +85,7 @@ Do not bump the profile's git sha pin for this: only evidence/docs changed, `lib
 
 ## 6. Hand the restart over, then re-verify
 
-A plugin instance reads its config at apply, so the pin only takes effect at the next desktop host start; do not restart the host yourself. Ask for the restart, then re-run the step-3 smoke against the pinned id (routing can change within minutes), and confirm the live host runs the code you expect.
+A plugin instance reads its config at apply, so the pin only takes effect at the next desktop host start; do not restart the host yourself. Ask for the restart, then re-run the step-3 smoke against the pinned id (routing can change within minutes), and confirm the live host runs the code you expect. Confirm the call left on the intended route: the router log `~/.config/magpie/*.jsonl` records each routed call with its provider/model pair, status and effort (past days compressed), and the session's latest `request/header` rows must fold to that provider/model. Do not declare success from a green smoke alone; the profile pin plus a live routed call is the evidence. Never verify by executing `/memory update` or another state-writing pass; keep probes read-only.
 
 ## Pitfalls
 
@@ -95,16 +96,13 @@ A plugin instance reads its config at apply, so the pin only takes effect at the
 
 ## Config-file traps (`~/.codex/config.toml`)
 
-The plugin path runs the store build of `@openai/codex@0.153.4` (`run.ts:44` → `bin.codex` → `app-server --stdio`), not the PATH `codex`; the two parse the file differently, so `codex --version` decides
-which rules apply.
+The plugin path runs the store build of `@openai/codex` (`run.ts:44` → `bin.codex` → `app-server --stdio`), not the PATH `codex`; the two parse the file differently, so `codex --version` decides which rules apply. Read the installed build's version and `codex features list` row count in the run instead of quoting a recorded number.
 
-- `async_compaction` must be spelled `[features] async_compaction = true` — a **boolean**. Store build
-  0.153.4 fails `thread/start` with `invalid type: map, expected a boolean` on the nested
-  `[features.async_compaction] enabled = true` table; the PATH CLI 0.169.0 reads only the boolean.
-  Deleting the block also fixes 0.153.4, which has no such feature at all: `features list` was 135
-  rows with no entry, and `--enable` / `features enable` answered `Unknown feature flag` (exit 1).
-  Those 135 rows were measured on that build, which is **no longer in this store** (2026-11-26: only
-  0.171.0 remains, 224 rows) — re-measure on the build you actually have instead of quoting 135.
+- `async_compaction` must be spelled `[features] async_compaction = true` — a **boolean**. A store build
+  that carries the feature fails `thread/start` with `invalid type: map, expected a boolean` on the
+  nested `[features.async_compaction] enabled = true` table; a build without it prints no row in
+  `features list` and answers `--enable` / `features enable` with `Unknown feature flag` (exit 1).
+  The feature set changes between store builds — re-measure on the build you actually have.
 - Unknown keys are silent on 0.153.4 (even a fabricated `[bogus_section_xyz]` earns no warning), so
   "no warning" never means "recognised"; `thread/start` also returns a thread id for a nonexistent
   model, so a handshake is not a model-call test.

@@ -13,7 +13,7 @@ Route a maintenance task on the four plugins: pick the row, run its first action
 | ② | Content is missing after a pass refused or wrote partially | newest `MEMORY.md.memory-backup-*` against the last commit | `dsh-memory-doc-loss-repair` |
 | ② | Content is missing from an unknown cause (poisoned JSON, a short reply, an older writer still running) | tail `.agents/memory/errors.log`, then the journal | `agents-memory-recovery` |
 | ② | Prove a write lands without dropping entries, before it lands | the offline probes `.agents/evidence/*/share-fit.mjs` and `roundtrip.mjs` | `dsh-memory-budget-fit-offline-verify` |
-| ② | The four-section shape broke, or must be rebuilt | `src/project-memory/memory-schema.ts` | `dsh-memory-four-section-migration` |
+| ② | The four-section shape broke, or must be rebuilt | `src/project-memory/memory-schema.ts` | `dsh-memory-doc-loss-repair` |
 | ② | Local artifacts only grow (backups, rotated logs, candidates) | `/memory prune` previews; `/memory prune --apply` archives into `trash/<date>.tar` before deleting | — |
 | ① | An archived session is absent from `.agents/memory/session-logs/INDEX.md`, or a line points at nothing | the directory list against the index file | `dsh-session-index-adoption-audit` |
 | ① | Archive the current session now, or back-fill old archives | `/session-log write`, `/session-log import <path…>` | — |

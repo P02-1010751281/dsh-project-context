@@ -16,13 +16,13 @@ Scope: this proves the code path over the **real** stored documents. It never pr
 ## 0. Prove the probe runs against the code the host loads
 ```bash
 pgrep -af 'dsh-desktop-host/lib/index\.js'   # more than one desktop can run; pick YOUR profile root
-ps -o lstart= -p <pid>           # start later than the last src/ commit = loaded
+ps -o lstart= -p <pid>           # start later than the last src/ commit = probably loaded (hot-swap can load newer code; see dsh-host-build-restart-verify §4)
 # resolving the serving pid is owned by dsh-host-build-restart-verify step 3
 # (no pid/start time is ever written down)
 git log -1 --format=%cI -- src/
 git diff --exit-code -- lib      # empty after a build = lib/ matches src/
 ```
-Probe `lib/...` — the host loads the built output — never `src/...`. If the holder started before the last `src/` commit, say so in the record: the live half is still pending.
+Probe `lib/...` — the host loads the built output — never `src/...`. If the holder started before the last `src/` commit, say so in the record: the live half is still pending, unless the resident module already matches the committed `lib/` (hot-swap; `dsh-host-build-restart-verify` §4).
 
 ## 1. Read the budgets from the built module, never from notes
 ```bash
@@ -34,7 +34,7 @@ grep -n "export function fitMemoryInput" lib/project-memory/*.js
 Import them by file path in a small `node` script and print the values at the current cap. Shares, prompt share, per-item caps, configured `maxTokens` and the model ceiling are configuration — read them fresh, never record them.
 
 ## 2. Occupancy and render round trip on the real MEMORY.md
-- Per section, sum `entry text + the bullet overhead the renderer adds` and compare against `memorySectionBudgets(cap)` (hard budget) and against the prompt budgets (the prompt share applied to each).
+- Per section, sum `entry text + the bullet overhead the renderer adds` and compare against `memorySectionBudgets(cap)` (a **target** share, not a hard cap: only the whole-document cap drops entries) and against the prompt budgets (the prompt share applied to each).
 - Run `sectionsFromMarkdown(<the real document>)` → `renderMemoryDocument(...)` and require: `sectionDropped 0`, `droppedItems 0`, `itemTruncated 0`, and a **byte-identical round trip**.
 - `sectionDropped`/`droppedItems` > 0 means the budget half is live: the pass ends `lossy-refused`, nothing is written, and raising a character cap will not help.
 
@@ -49,7 +49,7 @@ Import them by file path in a small `node` script and print the values at the cu
 ```bash
 tail -n 20 .agents/memory/errors.log
 ```
-- `N section(s) exceeded their budget ... whole entry(ies) would have been dropped` → budget half.
+- `M whole entry(ies) were dropped from N section(s) because the memory document reached its character cap` (or the `would have been dropped …` variant) → budget half; `N entry(ies) exceeded their section's per-item cap and were truncated` → per-item cap. Read the current wording from `src/project-memory/report.ts` / `update.ts` before matching.
 - `cut off by the model output limit` → output half.
 - `1 entry(ies) exceeded their section's per-item cap` → per-item truncation, which retries but never refuses (not a reason to shrink the document).
 

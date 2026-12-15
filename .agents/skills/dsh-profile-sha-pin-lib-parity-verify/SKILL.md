@@ -42,7 +42,7 @@ Edit the one line in each sha-pinned profile (`desktop`, `web`), keeping the res
 
 ## 4. Install with the store-pinned pnpm
 
-Run the install per profile directory using the pnpm version the profile store pins (the output names it, e.g. `using pnpm v11.27.0`). The pnpm on `PATH` is a different major and will rewrite `pnpm-lock.yaml`; do not use it.
+Run the install per profile directory using the pnpm version the profile store pins (the output names it, e.g. `using pnpm v11.27.0`). The pnpm on `PATH` is a different major and will rewrite `pnpm-lock.yaml`; do not use it. A git dependency is not re-resolved by a plain `pnpm install` — run `pnpm update dsh-project-context` from that profile directory and read the lock entry's `resolution: {commit: <sha>, …}` to confirm the new commit.
 
 ## 4b. Reach GitHub when ssh 443 is closed
 
@@ -69,6 +69,8 @@ echo "checked N"
 
 Report it as `N files, 0 mismatches` per profile. Also confirm the lockfile resolution line carries the new commit (`grep -n 'resolution: {commit:' pnpm-lock.yaml`).
 
+When only the client bundle changed, compare `lib/client.js` across the repo copy and every profile by plain sha256; they must be equal. The profiles must install identical bytes to each other.
+
 ## 6. Prove the change reached the build
 
 Grep the installed bundle for a symbol or string the commit introduced (e.g. a new exported name in `lib/project-memory/consolidate.js`, a new schema key in the settings schema, a symbol the commit introduced in `lib/client.js` — pick one you just verified exists; `tablist` is gone since Batch AC removed `SegmentedTabs`). `lib/**` is tracked, so it must have been rebuilt and committed before the pin bump — a pin to a commit whose `lib/` was not rebuilt installs stale behaviour.
@@ -77,7 +79,7 @@ For a client change, compare `lib/client.js` against the repo copy by plain sha2
 
 ## 7. Report state honestly
 
-- The resident host still runs the previously loaded commit until it restarts; say so instead of claiming the change is live.
+- The resident host still runs the previously loaded commit until it restarts; say so instead of claiming the change is live. Start time is a cheap exclusion only — compare the resident module with `git show <commit>:lib/…` when hot-swapping is possible (`dsh-host-build-restart-verify` §4).
 - Restart is user-only: `/etc/nixos/scripts/dsh-desktop-restart.sh` exits 3 from inside a dsh session; only `--dry-run` / `--verify-only` are safe for you, and `--verify-only` can fail for reasons outside this repo (another desktop alive).
 - Client changes additionally need `pnpm build` plus a tab hard refresh after the restart.
 - An explicit SHA pin never auto-upgrades, so read the pin rather than assuming the host was updated.

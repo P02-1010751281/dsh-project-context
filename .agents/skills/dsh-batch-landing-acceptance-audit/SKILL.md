@@ -26,7 +26,7 @@ Any hash, count, byte size or occupancy number quoted from memory/context is sta
 
 ## 2. Liveness criterion A - the process serving the session
 
-Find the dsh host process holding the session (socket holder / the pid behind `dsh --version`'s store) and read its start time (`ps -o pid,lstart= -p <pid>` or `/proc/<pid>/stat`). The host start must be **later** than the last `src/` commit time. Both directions must be checked: a host started before the last commit has not loaded the batch.
+Find the dsh host process holding the session (socket holder / the pid behind `dsh --version`'s store) and read its start time (`ps -o pid,lstart= -p <pid>` or `/proc/<pid>/stat`). The host start must be **later** than the last `src/` commit time. Both directions must be checked: a host started before the last commit has not loaded the batch — but start time is only a cheap exclusion: code has been hot-swapped inside a live process, so when the answer matters read the resident module source (`Debugger.getScriptSource`; probe `.agents/evidence/2026-11-11-z8d-live-module-version/probe.mjs`) and compare it with `git show <commit>:lib/…` (`dsh-host-build-restart-verify` §4).
 
 ## 3. Liveness criterion B - built artifacts match source
 

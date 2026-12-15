@@ -27,6 +27,6 @@ Recovery and cleanup
 10. If a teammate dies mid-task, look first for its /tmp artifacts (snapshot, probes, partial report) and finish the work from them instead of blindly re-spawning.
 
 Mutation validity
-11. What makes a mutant *valid* — it compiles with 0 errors, its marker reached `lib/` after the build, and it demonstrably changes behaviour on a probe input — is defined once in `dsh-plugin-mutation-round`. A compile error such as TS6133 from an unused symbol is not a behavioural difference and produces an invalid red; a teammate's mutant is only evidence once that round is complete.
+11. What makes a mutant *valid* is defined once in `dsh-plugin-mutation-round`. A compile error such as TS6133 from an unused symbol is not a behavioural difference and produces an invalid red; a teammate's mutant is only evidence once that round is complete.
 
 ## Steps

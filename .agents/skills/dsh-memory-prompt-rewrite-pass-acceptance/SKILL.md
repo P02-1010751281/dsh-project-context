@@ -13,7 +13,7 @@ Land a consolidation-prompt rule change, then accept the live pass it rewrites.
 
 # dsh-memory-prompt-rewrite-pass-acceptance
 
-**When to use.** A change to the consolidation prompt in `src/project-memory/prompt.ts` (`MEMORY_LABEL_RULE`, `MEMORY_KEEP_RULE`, `NO_OP_RULE` in `CONSOLIDATION_PROMPT_RULES`) makes the next `/memory` pass rewrite the opening of every entry. That pass is the classic silent-loss shape, and the ordinary loss counters do not catch it. This skill covers the whole loop: land the rule, prove it is live, then judge and repair the pass it produced. Bumping the profile pins is `dsh-profile-sha-pin-lib-parity-verify`; restoring a cap-driven loss is `dsh-memory-doc-loss-repair`; the schema is `dsh-memory-four-section-migration`.
+**When to use.** A change to the consolidation prompt in `src/project-memory/prompt.ts` (`MEMORY_LABEL_RULE`, `MEMORY_KEEP_RULE`, `NO_OP_RULE` in `CONSOLIDATION_PROMPT_RULES`) makes the next `/memory` pass rewrite the opening of every entry. That pass is the classic silent-loss shape, and the ordinary loss counters do not catch it. This skill covers the whole loop: land the rule, prove it is live, then judge and repair the pass it produced. Bumping the profile pins is `dsh-profile-sha-pin-lib-parity-verify`; restoring a cap-driven loss and the schema/migration steps are in `dsh-memory-doc-loss-repair`.
 
 ## 1. Land the rule so the rules cannot cancel each other
 
@@ -45,10 +45,9 @@ node <probe>                     # entry-id set diff HEAD vs worktree
 ## 4. Repair a dropped entry through the plugin's own write path
 
 1. Take the entry's `HEAD` text, add a label sentence, keep every fact/literal/id.
-2. Control first: parse → `renderMemoryDocument` of the stored document must reproduce the stored bytes exactly.
-3. Write with `recordMemoryDocument` inside `withMemoryLock`; never hand-edit the file.
-4. Readback: `sectionDropped 0`, `droppedItems 0`, `itemTruncated 0`, `truncated false`, `bytesMatchRender true`, second render byte-identical (idempotent), no duplicate bullets, entry count = previous − lost + added.
-5. Re-run `pnpm check:memory-labels` and the id diff; `violations 0`, `idsGone []`, literal set only grows by the new entry's literals.
+2. Follow `dsh-memory-doc-loss-repair` §3 for the control-first write sequence: the control render must equal the stored bytes exactly, then write with `recordMemoryDocument` inside `withMemoryLock`; never hand-edit the file. `recordMemoryDocument` returns `{ written: true } | { written: false; kept: string }` (`src/project-memory/record.ts`).
+3. Readback through the API: `loadMemory(root, cap)` → `truncated false`, `damaged 0`, `poisoned false`; render gives `sectionDropped 0`, `droppedItems 0`, `itemTruncated 0`; a second render is byte-identical (idempotent); no duplicate bullets; entry count = previous − lost + added.
+4. Re-run `pnpm check:memory-labels` and the id diff; `violations 0`, `idsGone []`, literal set only grows by the new entry's literals.
 
 If the readback says `ERR_MODULE_NOT_FOUND: Cannot find package '@deepseek-ai/dsh-session'` you imported an installed `lib/**` module that pulls a host package: a profile's `node_modules` holds peer deps only. Read the installed file's bytes, or import only modules without host imports.
 

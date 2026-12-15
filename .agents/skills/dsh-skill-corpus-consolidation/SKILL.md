@@ -27,4 +27,12 @@ Consolidate duplicated rules in .agents/skills into single ownership, proving ev
 
 8. Skills are tracked because they cannot be regenerated from a clone (the session logs that feed autolearn are gitignored), so run the step-1 comparison again at the end of the round: a consolidation that leaves skills unstaged loses them silently downstream.
 
+## Splitting a long skill body into references/
+
+When a skill carries long tables, literal lists or long examples, move them into `references/<kebab>.md` instead of bloating the routable body:
+
+- The write path owns the layout contract in `src/project-autolearn/skill.ts` (`splitSkillReferences`): `## Reference: <kebab>` sections at the end of the body become `.agents/skills/<name>/references/<kebab>.md`, leaving a one-line `## Reference files` pointer. At most `MAX_SKILL_REFERENCES` (8) reference sections; nothing may follow the first reference section except more reference sections; a non-kebab name, duplicate name, or misplaced section is refused before write (`reference-misplaced`).
+- `references/` is replaced wholesale on a write — re-declare every file the new body still names, or it is dropped. A candidate stays single-file with inline reference sections until `/autolearn approve` promotes it.
+- Keep `description` one sentence ≤120 characters, start the body with `## When to use`, give each step an exact value, and run `pnpm check:skill-style`; verify a split with the split-path mutation test (make the split offset negative, build, require the split test cases red) and with the existing gates. Stage `references/**` along with `SKILL.md`.
+
 ## Steps

@@ -18,7 +18,7 @@ Use when adding or changing a command receipt in one of the four plugins (`/memo
 
 ## 1. Read the server side (what the text actually is)
 
-- Receipts are plain text `{kind, text}` built in the plugin, e.g. `src/project-context/index.ts` (archive + command surface), `src/project-handoff/command.ts` and the `/memory` receipt in the project-memory command path. Embedded `\n` is preserved over the wire; indentation is meaningful (`/session-log tree` prints a forest).
+- Receipts are plain text `{kind, text}` built in the plugin: `src/project-context/start.ts` registers `/context` and `/session-log` (`index.ts` only publishes and calls `start`), `src/project-handoff/command.ts`, the `/memory` receipt in the project-memory command path, and `/autolearn` in `src/project-autolearn/start.ts`. Embedded `\n` is preserved over the wire; indentation is meaningful (`/session-log tree` prints a forest).
 - A receipt may only name values that come from the same gate the decision uses (a value from a different gate becomes a dead lever).
 
 ## 2. Read the client side before choosing a layout

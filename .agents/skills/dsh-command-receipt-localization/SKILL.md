@@ -40,10 +40,10 @@ join this list and get the Chinese-plus-English assertion in the same pass:
 
 | Surface | Owner |
 |---|---|
-| `/context`, `task`, `export` | `src/project-context/start.ts` |
-| `/memory` status, `update`, `prune`, `reconcile`, `--accept` (all branches and refusal lines) | `src/project-memory/{report,start}.ts` |
-| `/autolearn` status and candidates | `src/project-autolearn/{start,candidate}.ts` |
-| `/handoff` `now` (seven branches) and `settingPatch` refusals | `src/project-handoff/command.ts` |
+| `/context` (`find`/`export`/`task`) and `/session-log` (`status`/`write`/`tree`/`import`) | `src/project-context/start.ts` |
+| `/memory` status, `update`, `prune`, `reconcile`, `--accept`, `doubt`, `retire`, `find` (all branches and refusal lines) | `src/project-memory/{report,start,reconcile,retrieval}.ts` |
+| `/autolearn` status, `list`, `bind`, `expire`, `approve`, `reject` and candidates | `src/project-autolearn/{start,candidate}.ts` |
+| `/handoff` `now`/`status` and `settingPatch` refusals | `src/project-handoff/{command,index}.ts` |
 
 Two deliberately stay English: the consolidate prompt and `purge.log`.
 
@@ -86,7 +86,7 @@ Run, in this order, and keep each one's exit code:
 pnpm typecheck        # tsc --noEmit && tsc -p tsconfig.client.json --noEmit
 pnpm boundary:check   # scripts/check-boundary.mjs
 pnpm docs:check       # scripts/check-docs.mjs — prints item counts, cite only the exit code 0
-pnpm test             # tsc && node --test
+pnpm test             # tsc && tsc -p tsconfig.client.json --noEmit && node --test 'test/**/*.test.mjs'
 ```
 
 Then `pnpm build` twice and compare a recursive sha256 of `lib/` plus `git ls-files lib | wc -l`

@@ -48,7 +48,7 @@ dependencies point one way: entry → core → host; nothing under `src/host/` m
 
 Three details live only here, so the memory entry can stay a pointer:
 
-- `src/host/dsh/types.ts` names exactly seven host modules — `cordis`, `commands`, `agent`, `session`,
+- `src/host/dsh/types.ts` names exactly six host modules — `cordis`, `commands`, `session`,
   `session-projection`, `llm`, `token-meter` — and carries two load-bearing side-effect imports whose
   comments forbid removal.
 - `src/host/contract.ts` declares the whole self-owned structure set: content blocks, the message

@@ -25,8 +25,7 @@ condition* caught it.
 
 2. For an occupancy trigger, measure the band instead of guessing.
    - Read the cap the host actually runs with: the `project-context` entry's `maxMemoryChars` in
-     `~/.dsh/profiles/<profile>/cordis.patch.yml` — read it, never quote it (both profiles were `54000` on 2026-11-26; the value has moved 40000 → 45000 → 52000 → 54000). Never measure against the library
-     default `MAX_MEMORY_CHARS`; a built-renderer probe like `share-fit.mjs` reports against the default and can
+     `~/.dsh/profiles/<profile>/cordis.patch.yml` merged with the card's live settings (`livePluginConfig` + `readLiveSettings`, `src/shared/settings.ts`) — read it, never quote it. Never measure against the library default `MAX_MEMORY_CHARS` (`src/shared/limits.ts` is the default/bounds only); a built-renderer probe like `share-fit.mjs` reports against the default and can
      disagree with the running host.
    - `fitMemoryInput` (`src/shared/conversation.ts`) *clips* and reports `clipped` plus the hidden character counts when memory + context cannot fit the output budget; the *refusal* happens upstream in the pass (`fit-capped-refused`, raised in `src/project-memory/update.ts`), so the
      refusal line sits just under the cap: measured at the **then-current** 52,000 cap on a reasoning route it read
