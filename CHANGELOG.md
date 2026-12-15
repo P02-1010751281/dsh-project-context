@@ -10,6 +10,26 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**交接：种子收窄复核范围并可选携带 Timeline 任务树（2026-12-15）**
+
+- 修复：交接种子的固定提示只说「动手前先用工具核对磁盘上的文件」，没有收口条件，新会话会重跑上一轮已通过的门禁。
+  `continuationVerify`（中英两版）改为：只核对当前判断真正依赖的磁盘事实（文件状态、版本号、哈希）；上一轮已给出命令与
+  退出码的结论默认可信，不重跑已通过的门禁；已验证的结果见带入的消息（不另建解析器）。
+- 用例：`the continuation prompt bounds re-verification and trusts prior command results`（`test/handoff-language.test.mjs`）；
+  变异校验：把英文句改回 `verify files on disk before acting` 后该用例变红，其余该文件用例保持绿。
+- 新增：交接种子可选携带父会话的 Timeline 任务树摘要（`src/project-handoff/timeline.ts`）。通过 `sessionProjections` 的
+  `timeline` 投影读取实验性 `@deepseek-ai/dsh-timeline` 的 wire view，**不 import 它的包**，不加跨插件依赖；
+  渲染上限 4 棵树、每棵 50 条、6000 字符，截断时报告省略条数；子会话被要求用 `timeline_tree`/`timeline_tasks` 重建。
+  投影未注册、形状不符或读取抛错时整段不写，交接照常（抛错记一行 warn）。只携带文本摘要，不迁移 Timeline 状态。
+- 用例：`the handoff seed carries Timeline task trees as text and tells the child to recreate them`、
+  `handoffArtifacts forwards Timeline trees into the child prompt only`、
+  `a missing, unregistered or throwing Timeline projection carries nothing and does not fail`、
+  `the Timeline seed carry is bounded and reports how many tasks it omitted`、
+  `performHandoff reads the Timeline projection and seeds the task-tree summary`（`test/handoff-timeline-carry.test.mjs`）。
+  变异校验：① 让种子的 Timeline 段永不渲染（`timeline.length === -1`）后该文件 3 条相关用例变红；② 在 `performHandoff`
+  中把读到的树清空（`timelineTrees.length = 0`）后仅 `performHandoff reads the Timeline projection and seeds the task-tree summary` 变红。
+- 文档：`docs/behavior.md` 的交接种子段落补充可选 Timeline 摘要与复核收口规则。
+
 **兼容 dsh 0.3.0-rc.1：畸形 `record_memory` 参数的错误码拆成两支（2026-12-13）**
 
 - 修复：0.3.0-rc.1 把「工具调用参数不是合法 JSON / 不是一个 JSON 对象」从 `MALFORMED_RESPONSE` 拆成
