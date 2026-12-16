@@ -46,7 +46,10 @@ export declare function requestConsolidationText(host: HostPorts, agent: Agent, 
  * the Markdown, so both entries render through one renderer and one set of budgets. `allowTools` is
  * false for the retry prompt, which deliberately carries no tool.
  */
-export declare function resolveReply(completion: CompletionOutcome, allowTools: boolean): ResolvedReply | undefined;
+export declare function resolveReply(completion: CompletionOutcome, allowTools: boolean, ops?: {
+    baseline: MemorySections;
+    taken: ReadonlySet<string>;
+}): ResolvedReply | undefined;
 /**
  * The stored-side half of the opaque gate: whether the store holds a document worth protecting.
  *

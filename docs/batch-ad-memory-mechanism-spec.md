@@ -140,7 +140,7 @@ demote {id}
 
 ## 9 AD0 数据模型冻结稿（2026-12-15 提案，2026-12-16 裁定冻结）
 
-**状态**：已按 §9.8 的 1–11 项裁定冻结（2026-12-16 全部按推荐接受），仍未改 `src/`；AD1 动 `src/` 以本稿为准。现行的实现依据：`src/project-memory/journal.ts`（`appendMemoryOp`、`parseJournalEntries`、`foldMemoryJournalWithDrop`、`rotateMemoryJournalIfNeeded`）、`sections.ts`（`sectionsFromMarkdown`、`renderMemoryDocument`、`normalizeMemoryEntry`）、`retirement.ts`（`entryTid`、`tidFor`、`stampEntryIds`、`documentIds`、`supersededIds`）、`record.ts`（`recordMemoryDocument`、`adoptExternalEdit`）、`load.ts`。
+**状态**：已按 §9.8 的 1–11 项裁定冻结（2026-12-16 全部按推荐接受），AD1 已于 2026-12-16 按本稿落地（`src/project-memory/oplog.ts`、`ops-tool.ts`、`journal.ts`、`record.ts`、`consolidate.ts`，见 `CHANGELOG.md` 未发布；`memoryOpLog` 开关默认关），AD2–AD4 仍待办，动 `src/` 以本稿为准。现行的实现依据：`src/project-memory/journal.ts`（`appendMemoryOp`、`parseJournalEntries`、`foldMemoryJournalWithDrop`、`rotateMemoryJournalIfNeeded`）、`sections.ts`（`sectionsFromMarkdown`、`renderMemoryDocument`、`normalizeMemoryEntry`）、`retirement.ts`（`entryTid`、`tidFor`、`stampEntryIds`、`documentIds`、`supersededIds`）、`record.ts`（`recordMemoryDocument`、`adoptExternalEdit`）、`load.ts`。
 
 ### 9.1 不变量
 

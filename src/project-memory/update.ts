@@ -124,6 +124,8 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 			written.set(projectRoot, outcome.version);
 
 			let memoryKeptStale = false;
+			/** Named write refusal from the operation-log path, when the reply could not be recorded. */
+			let memoryWriteRefused: string | undefined;
 			let memoryWriteDroppedChars = 0;
 			/** The rewrite loss gate's observation of the bytes that landed. */
 			let memoryLiteralLoss: MissingLiterals | undefined;
@@ -138,7 +140,7 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 				// what actually landed, not what was attempted.
 				const snapshot = await withMemoryLock(memoryFile(projectRoot), async () => {
 					const backup = await backupMemoryBeforeWrite(memoryFile(projectRoot));
-					const result = await recordMemoryDocument(projectRoot, memoryText, config.maxMemoryChars, { basisKey: outcome.basisKey });
+					const result = await recordMemoryDocument(projectRoot, memoryText, config.maxMemoryChars, { basisKey: outcome.basisKey, opLog: config.memoryOpLog });
 					// The bytes this pass wrote, read while the lock still holds them. Read after it is
 					// released and a concurrent host may have replaced the file already: the measure would
 					// then describe a document that did not land here — a wrong cause, which is the one
@@ -153,10 +155,11 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 							await logError(projectRoot, "memory", `the retrieval catalog could not be rebuilt: ${diagnosticMessage(error)}`);
 						}
 					}
-					return { backup, written: result.written, landed };
+					return { backup, written: result.written, landed, refused: result.written ? undefined : result.refused };
 				});
 				wroteMemory = snapshot.written;
-				memoryKeptStale = !snapshot.written;
+				memoryKeptStale = !snapshot.written && snapshot.refused === undefined;
+				memoryWriteRefused = snapshot.written ? undefined : snapshot.refused;
 				// The write path caps the document once more: an opaque reply never reaches the section
 				// renderer, and an oversized one lands with a truncation marker instead. Nothing else
 				// reports that, so the count comes from the same normalizer the write used — its own cut,
@@ -281,7 +284,7 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 			// with an empty store there is no memory to have been kept, and a first context write loses
 			// nothing by landing.
 			const memoryKeptUnderSkeleton = outcome.semanticEmpty && outcome.basisKey.trim().length > 0;
-			const contextRefused = memoryRefused || memoryKeptStale || memoryKeptUnderSkeleton;
+			const contextRefused = memoryRefused || memoryKeptStale || memoryKeptUnderSkeleton || memoryWriteRefused !== undefined;
 			// The document this session owns: its task's, or the project-level context. Both halves of
 			// this block read and write the same path, so a bound session can never replace `CONTEXT.md`
 			// and an unbound one can never touch a task file.
@@ -358,10 +361,12 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 			// A torn journal tail is skipped at read time; record it so a silent loss of history is
 			// diagnosable. This is the only place the damage counter is reported.
 			const damage = await readMemoryDamage(projectRoot);
-			if (damage.unreadable || damage.damaged > 0) {
+			if (damage.unreadable || damage.damaged > 0 || damage.unsupported > 0) {
 				await logError(projectRoot, "memory", damage.unreadable
 					? `memory journal exists but cannot be read: ${memoryJournalFile(projectRoot)}`
-					: `memory journal has ${damage.damaged} unusable line(s); they were skipped`);
+					: damage.unsupported > 0
+						? `memory journal has ${damage.unsupported} record(s) from an unsupported memory format (unsupported-record); they were not skipped silently`
+						: `memory journal has ${damage.damaged} unusable line(s); they were skipped`);
 			}
 
 			const wrote = wroteMemory || wroteContext;
@@ -381,6 +386,12 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 				...(staleness === undefined ? {} : { staleness }),
 			};
 			if (memoryKeptStale) return { status: "stale", ...loss };
+			if (memoryWriteRefused !== undefined) {
+				// Nothing landed: the operation log refused the reply by name. Release the version claim so
+				// a later forced pass really re-runs, and report the code rather than a generic failure.
+				if (!wroteMemory) written.delete(projectRoot);
+				return { status: "write-refused", ...loss, writeRefused: memoryWriteRefused };
+			}
 			if (memoryRefused) {
 				// A refusal is a terminal outcome of this pass but not a write, so the claim is released
 				// on the catch block's own rule: a later forced pass must really re-run instead of

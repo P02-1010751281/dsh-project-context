@@ -302,7 +302,7 @@ type RetireResult =
  * @param limit - the character cap, the project's `maxMemoryChars`.
  * @returns what happened, for the receipt.
  */
-export async function retireEntry(projectRoot: string, text: string, tid: string, limit: number): Promise<RetireResult> {
+export async function retireEntry(projectRoot: string, text: string, tid: string, limit: number, opLog: boolean = false): Promise<RetireResult> {
 	const sections = sectionsFromMarkdown(text);
 	if (sections === undefined) return { kind: "unreadable-store" };
 	let removed: string | undefined;
@@ -327,7 +327,7 @@ export async function retireEntry(projectRoot: string, text: string, tid: string
 	let written = false;
 	await withMemoryLock(memoryFile(projectRoot), async () => {
 		await backupMemoryBeforeWrite(memoryFile(projectRoot));
-		const result = await recordMemoryDocument(projectRoot, render.text, limit);
+		const result = await recordMemoryDocument(projectRoot, render.text, limit, { opLog });
 		written = result.written;
 	});
 	if (!written) return { kind: "refused-write" };

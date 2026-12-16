@@ -93,6 +93,11 @@ function tidFor(body: string, taken: ReadonlySet<string>): string {
 	throw new Error("entry id space exhausted: 4096 salts could not find a free three-hex id");
 }
 
+/** Mint one stable entry id for an `add` operation; the same derivation the document stamping uses. */
+export function mintEntryId(body: string, taken: ReadonlySet<string>): string {
+	return tidFor(body, taken);
+}
+
 /** A document whose entries all carry an id, plus what the stamping did. */
 type StampedSections = {
 	sections: MemorySections;

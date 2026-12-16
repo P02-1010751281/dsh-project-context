@@ -141,7 +141,7 @@ type RetireResult = {
  * @param limit - the character cap, the project's `maxMemoryChars`.
  * @returns what happened, for the receipt.
  */
-export declare function retireEntry(projectRoot: string, text: string, tid: string, limit: number): Promise<RetireResult>;
+export declare function retireEntry(projectRoot: string, text: string, tid: string, limit: number, opLog?: boolean): Promise<RetireResult>;
 /**
  * The `/memory retire <id>` reply.
  *

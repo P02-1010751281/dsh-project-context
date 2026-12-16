@@ -10,7 +10,7 @@ import { type Agent, type HostPorts } from "../host/contract.js";
 import { type PluginConfig } from "../shared/config.js";
 import { MAX_CONTEXT_CHARS, cachedProjectRoot, contextFile, diagnosticMessage, getProjectRoot, getProjectRootSync, logError, readOptional, taskFile } from "../shared/project-state.js";
 import { boundTaskSync, dateStamp } from "./tasks.js";
-import { loadMemory } from "./memory-store.js";
+import { loadMemory, memoryJournalFile, readMemoryJournal } from "./memory-store.js";
 import { type MemoryInput, conversationText, fitMemoryInput, userTurnCount } from "../shared/conversation.js";
 import { type CompletionOutcome, type PluginTool, type ToolsFallbackState, auxiliaryReasoningEffort, callWithToolsFallback, resolveModelMetadata, resolveTarget, toolCallIsTruncated } from "../shared/model-call.js";
 import { RETRY_OUTPUT_HEADROOM_TOKENS } from "../shared/output-budget.js";
@@ -18,13 +18,17 @@ import { type ConsolidationResult } from "../shared/reply-json.js";
 import { MAX_CONSOLE_REPLY_CHARS, replyHead } from "../shared/text.js";
 import { type MemoryRender, type MemorySections, RECORD_MEMORY_TOOL, renderMemoryDocument, sectionsFromMarkdown } from "./sections.js";
 import { readTombstones, tombstoneDigestLines } from "./retired.js";
-import { type RetirementResult, documentIds, readEntryDates, retireReply, retireWithinBudget } from "./retirement.js";
+import { type RetirementResult, documentIds, entryTid, readEntryDates, retireReply, retireWithinBudget } from "./retirement.js";
+import { emptyOpLogState, foldOpLog, usedIds } from "./oplog.js";
+import { RECORD_MEMORY_OPS_TOOL } from "./ops-tool.js";
 import { repairLostEntries } from "./lost-entry-repair.js";
 import type { ConsolidationOutcome, ResolvedReply } from "./consolidate-types.js";
 import {
 	CONSOLIDATION_PROMPT_RULES,
 	CONVERSATION_CAPTION,
 	MEMORY_ENTRY_ID_RULE,
+	MEMORY_OP_LOG_PROMPT_RULES,
+	MEMORY_OP_LOG_SURVIVAL_CAPTION,
 	MEMORY_SURVIVAL_CAPTION,
 	TRUNCATED_REPLY_RULE,
 	expiryRuleFor,
@@ -59,6 +63,17 @@ const throttle = new Map<string, ConsolidationState>();
 
 const lastOutcome = new Map<string, { version: number; at: number; cap: number; outcome: ConsolidationOutcome }>();
 
+/** Drop the entries whose ids are in `ids`; used to keep explicitly operated entries out of loss reports. */
+function withoutEntries(sections: MemorySections, ids: ReadonlySet<string>): MemorySections {
+	const kept = {} as MemorySections;
+	for (const key of Object.keys(sections) as (keyof MemorySections)[]) {
+		kept[key] = sections[key].filter((entry) => {
+			const tid = entryTid(entry);
+			return tid === undefined || !ids.has(tid);
+		});
+	}
+	return kept;
+}
 
 /**
  * Run the consolidation pass (durable memory + session context).
@@ -115,7 +130,7 @@ export function consolidateProjectState(
 		const existing = await loadMemory(projectRoot, config.maxMemoryChars);
 		// The pass continues with whatever is readable, but a broken source must stay diagnosable:
 		// the prompt would otherwise look as if the project had no memory at all.
-		if (existing.unreadable) await logError(projectRoot, "memory", `project memory exists but cannot be read: ${existing.source}`);
+		if (existing.unreadable) await logError(projectRoot, "memory", `project memory exists but cannot be read${existing.problem === undefined ? "" : ` (${existing.problem})`}: ${existing.source}`);
 		else if (existing.damaged) await logError(projectRoot, "memory", `memory journal has ${existing.damaged} unusable line(s); they were skipped`);
 		const existingContextText = await readOptional(taskSlug === undefined ? contextFile(projectRoot) : taskFile(projectRoot, taskSlug));
 		const existingContext = existingContextText.slice(0, MAX_CONTEXT_CHARS);
@@ -183,6 +198,28 @@ export function consolidateProjectState(
 			if (rendered.sectionDropped === 0 && rendered.itemTruncated === 0) promptMemory = rendered.text;
 			else await logError(projectRoot, "memory", `the stored memory could not be re-rendered cleanly, so the pass is shown it verbatim: ${rendered.droppedItems} whole entry(ies) would have been dropped from ${rendered.sectionDropped} section(s)`);
 		}
+		// Batch AD1: when the operation log is on, the reply is an operation batch over the shown memory.
+		// The journal fold supplies the used-id set add ids are minted against, so the id this pass
+		// materializes is the id the write path records (the write re-derives the same target document).
+		let opsBaseline: { baseline: MemorySections; taken: ReadonlySet<string> } | undefined;
+		if (config.memoryOpLog) {
+			const journalFile = memoryJournalFile(projectRoot);
+			const journalNow = await readMemoryJournal(journalFile);
+			if (journalNow.unreadable) throw new Error(`the memory journal exists but cannot be read: ${journalFile}`);
+			if (journalNow.unsupported > 0) throw new Error(`the memory journal holds ${journalNow.unsupported} record(s) in an unsupported memory format (unsupported-record)`);
+			const folded = journalNow.entries.length === 0 ? { ok: true as const, state: emptyOpLogState() } : foldOpLog(journalNow.entries);
+			if (!folded.ok) throw new Error(`the memory operation log cannot be used: the journal could not be folded (${folded.code}): ${folded.message}`);
+			const baseline = plan?.sections ?? sectionsFromMarkdown(promptMemory);
+			if (baseline === undefined) throw new Error("the memory operation log needs a four-section memory document, and the stored memory could not be read as one");
+			const taken = new Set(usedIds(folded.state));
+			for (const key of Object.keys(baseline) as (keyof MemorySections)[]) {
+				for (const entry of baseline[key]) {
+					const tid = entryTid(entry);
+					if (tid !== undefined) taken.add(tid);
+				}
+			}
+			opsBaseline = { baseline, taken };
+		}
 		const target = resolveTarget(agent, config);
 		if (!target) throw new Error("no provider/model available for the learn pass: route one request, set AgentOptions, or configure provider+model");
 		// One resolve for both facts: the adapter's own output cap bounds the adaptive cap, and its
@@ -247,7 +284,7 @@ export function consolidateProjectState(
 		// Batch AA2b's transition: measured once, before any attempt, so a retry states the same entries.
 	const expiryRule = await expiryRuleFor(projectRoot, promptMemory, config);
 	const promptFor = (input: MemoryInput, extra: readonly string[]): string => [
-			...CONSOLIDATION_PROMPT_RULES,
+			...(config.memoryOpLog ? MEMORY_OP_LOG_PROMPT_RULES : CONSOLIDATION_PROMPT_RULES),
 			memorySectionRule(config.maxMemoryChars),
 			memoryBudgetRule(config.maxMemoryChars, input.text.length),
 			MEMORY_ENTRY_ID_RULE,
@@ -258,7 +295,7 @@ export function consolidateProjectState(
 			"",
 			`Project root: ${projectRoot}`,
 			"",
-			MEMORY_SURVIVAL_CAPTION,
+			config.memoryOpLog ? MEMORY_OP_LOG_SURVIVAL_CAPTION : MEMORY_SURVIVAL_CAPTION,
 			"<existing-memory>",
 			input.text || "(none)",
 			"</existing-memory>",
@@ -311,7 +348,7 @@ export function consolidateProjectState(
 		/** Read a reply, backing off before rethrowing when the reply is unusable by policy. */
 		const read = (completion: CompletionOutcome, allowTools: boolean): ResolvedReply | undefined => {
 			try {
-				const reply = resolveReply(completion, allowTools);
+				const reply = resolveReply(completion, allowTools, opsBaseline);
 				// Batch Q2 applies to every reply this pass reads, the tier-C retry included: a retry that
 				// answers with a partial document must not get a second chance to replace the store.
 				return reply === undefined ? undefined : applyPartialGuard(reply, existing.text);
@@ -337,7 +374,7 @@ export function consolidateProjectState(
 			);
 			return { reply: { ...reply, sections: applied.sections }, applied };
 		};
-		let attempt = await call(fitted, [], [RECORD_MEMORY_TOOL]);
+		let attempt = await call(fitted, [], [config.memoryOpLog ? RECORD_MEMORY_OPS_TOOL : RECORD_MEMORY_TOOL]);
 		// A cut-off tool call is never accepted: the adapter repairs a truncated arguments string into
 		// a shape-valid object, so "there is a tool call" is not evidence that its contents arrived.
 		// A *text* reply that stopped at the cap is the old case. Both are retried: the untrusted call
@@ -513,6 +550,11 @@ export function consolidateProjectState(
 				// Held in a local so every later read of it describes the document that will land, and so
 				// the repair below cannot widen the narrowing this branch already proved.
 				let current: MemorySections = resolved.sections;
+				// Batch AD1: an entry the reply explicitly retired or merged away is a deliberate
+				// decision, not a silent drop — the repair and the regression report must not treat it
+				// as lost content and put it back.
+				const opsRemoved = new Set(resolved.opsRemoved ?? []);
+				const baseline = opsRemoved.size === 0 ? oldSections : withoutEntries(oldSections, opsRemoved);
 				// The mechanical half of the loss gate (batch AC). `MEMORY_KEEP_RULE` and
 				// `MEMORY_SURVIVAL_CAPTION` already ask for verbatim survival, and three real passes on
 				// 2026-11-21 dropped entries anyway, so a dropped entry whose literals vanished with it is
@@ -524,8 +566,8 @@ export function consolidateProjectState(
 					// strips the `supersedes:` markers before it returns, so a scan for them here would
 					// never see a declaration and would put a replaced entry back (measured on 2026-11-21:
 					// the restored line landed next to the tombstone that retired it).
-					const retiredIds = new Set([...(plan?.droppedIds ?? []), ...(applied?.droppedIds ?? []), ...(applied?.supersededIds ?? [])]);
-					const repair = repairLostEntries(oldSections, current, config.maxMemoryChars, retiredIds);
+					const retiredIds = new Set([...(plan?.droppedIds ?? []), ...(applied?.droppedIds ?? []), ...(applied?.supersededIds ?? []), ...opsRemoved]);
+					const repair = repairLostEntries(baseline, current, config.maxMemoryChars, retiredIds);
 					if (repair.kind === "restored") {
 						current = repair.sections;
 						resolved = { ...resolved, sections: repair.sections };
@@ -544,7 +586,7 @@ export function consolidateProjectState(
 				// Computed here, logged at the write site: a removal claim must describe a document that
 				// actually landed, and tier C / the basis-key race are decided later than this point. It
 				// reads the repaired sections, so the count names what is still missing, not what was.
-				removedEntries = removedSectionEntries(oldSections, current);
+				removedEntries = removedSectionEntries(baseline, current);
 			}
 		}
 		const result: ConsolidationResult = { ...resolved.result, memory: render === undefined ? resolved.result.memory : render.text };
@@ -569,14 +611,16 @@ export function consolidateProjectState(
 		// was retired while it is still stored. `ids` is every id the landed document owns — the carried
 		// ones and the content-derived ones a partial stamp left without a marker — so the prune removes
 		// only entries that are genuinely gone and never resets the clock of one the budget postponed.
-		const retirement = !semanticEmpty && !memoryLossyRefused && !partialRefused && (plan !== undefined || applied !== undefined)
+		const opsRetired = resolved.opsRetired ?? [];
+		const opsAdded = resolved.opsAdded ?? [];
+		const retirement = !semanticEmpty && !memoryLossyRefused && !partialRefused && (plan !== undefined || applied !== undefined || opsRetired.length > 0 || opsAdded.length > 0)
 			? {
-				tombstones: [...(plan?.retired ?? []), ...(applied?.retired ?? [])],
+				tombstones: [...(plan?.retired ?? []), ...(applied?.retired ?? []), ...opsRetired.map((entry) => ({ date: today, title: entry.title, reason: entry.reason }))],
 				// Every id the landed document carries that the sidecar does not know yet, dated today —
 				// not just the ones this call minted. A document restored from git, or hand-edited with
 				// ids of its own, would otherwise carry ids whose age is unknown forever, and an entry
 				// with no age can never be unconfirmed.
-				added: [...new Set([...(plan?.added ?? []), ...(applied?.added ?? []), ...(applied?.keepIds ?? [])])]
+				added: [...new Set([...(plan?.added ?? []), ...(applied?.added ?? []), ...opsAdded, ...(applied?.keepIds ?? [])])]
 					.filter((tid) => !entryDates.has(tid))
 					.map((tid): [string, string] => [tid, today]),
 				...(applied === undefined ? {} : { ids: [...applied.keepIds] }),

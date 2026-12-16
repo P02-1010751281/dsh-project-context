@@ -31,6 +31,7 @@ export interface ProjectContextSettings {
 	memoryEnabled: boolean;
 	consolidateTurns: number;
 	consolidateIntervalMs: number;
+	memoryOpLog: boolean;
 	forceDedupeMs: number;
 	maxTokens: number;
 	maxOutputTokens: number;
@@ -134,6 +135,7 @@ export const MEMORY_SECTIONS_TABLE: readonly FieldSection[] = [
 			{ key: "memoryEnabled", kind: "boolean" },
 			{ key: "consolidateTurns", kind: "number" },
 			{ key: "consolidateIntervalMs", kind: "number" },
+			{ key: "memoryOpLog", kind: "boolean" },
 		],
 	},
 ];

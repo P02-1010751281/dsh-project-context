@@ -30,7 +30,7 @@ export const CARD_KEYS = {
 		"model",
 		"handoffLang",
 	],
-	memory: ["memoryEnabled", "consolidateTurns", "consolidateIntervalMs"],
+	memory: ["memoryEnabled", "consolidateTurns", "consolidateIntervalMs", "memoryOpLog"],
 	autolearn: ["autolearnEnabled", "autolearnExpireSkills", "autolearnTurns", "autolearnIntervalMs"],
 	handoff: [
 		"handoffEnabled",

@@ -46,6 +46,12 @@ export interface PluginConfig {
 	/** Cap on the rendered memory document, in characters; an over-cap memory is cut on a line boundary and marked. */
 	maxMemoryChars: number;
 	/**
+	 * Write memory journal records in the v1 operation-log shape (Batch AD1). Default off: the write
+	 * path keeps appending legacy whole-document `replace` records. The read path always understands
+	 * v1, and once a journal holds any v1 record a legacy whole-document write is refused.
+	 */
+	memoryOpLog: boolean;
+	/**
 	 * How a task may come into existence, and what may change its status.
 	 *
 	 * `assisted` (the default) and `manual` both refuse a bare slug that names no existing task, so
@@ -102,6 +108,7 @@ export const DEFAULT_CONFIG: PluginConfig = {
 	maxTokens: 8192,
 	maxOutputTokens: 32_768,
 	maxMemoryChars: MAX_MEMORY_CHARS,
+	memoryOpLog: false,
 	taskMode: "assisted",
 	provider: "",
 	model: "",
@@ -238,6 +245,7 @@ export function resolvePluginConfig(raw: unknown): PluginConfig {
 		maxTokens: positive("maxTokens", DEFAULT_CONFIG.maxTokens, 256),
 		maxOutputTokens: positive("maxOutputTokens", DEFAULT_CONFIG.maxOutputTokens, 256),
 		maxMemoryChars: bounded("maxMemoryChars", DEFAULT_CONFIG.maxMemoryChars, MIN_MEMORY_CHARS, MAX_MEMORY_CHARS_LIMIT),
+		memoryOpLog: boolean("memoryOpLog", DEFAULT_CONFIG.memoryOpLog),
 		sessionSettledDays: bounded("sessionSettledDays", DEFAULT_CONFIG.sessionSettledDays, 1, 365),
 		taskMode: taskMode ?? DEFAULT_CONFIG.taskMode,
 		provider,
@@ -277,7 +285,7 @@ export const SHARED_KEYS = [
 	"handoffLang",
 ] as const;
 
-export const MEMORY_KEYS = ["memoryEnabled", "consolidateTurns", "consolidateIntervalMs"] as const;
+export const MEMORY_KEYS = ["memoryEnabled", "consolidateTurns", "consolidateIntervalMs", "memoryOpLog"] as const;
 
 export const AUTOLEARN_KEYS = ["autolearnEnabled", "autolearnExpireSkills", "autolearnTurns", "autolearnIntervalMs"] as const;
 

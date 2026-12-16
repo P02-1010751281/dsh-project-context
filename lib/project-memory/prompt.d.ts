@@ -51,6 +51,13 @@ export declare const NO_OP_RULE = "A pass with nothing to change still returns t
  * a mis-shaped reply hollow out CONTEXT.md silently.
  */
 export declare const CONSOLIDATION_PROMPT_RULES: readonly string[];
+/** The no-op rule for the operation-log tool: an empty ops batch is the answer, not prose. */
+export declare const NO_OP_RULE_OPS = "A pass with nothing to change still returns the tool call: send the ops object with all four arrays empty plus the context, instead of replying that there is nothing to do \u2014 a conversational reply is not a memory document, and the write path refuses it, leaving the stored memory untouched.";
+/**
+ * The fixed instructions when `memoryOpLog` is on (Batch AD1): the model submits operations instead of
+ * the whole document. The fallback text reply keeps the old four-section memory_markdown shape.
+ */
+export declare const MEMORY_OP_LOG_PROMPT_RULES: readonly string[];
 /**
  * The compression ladder both prompt layers state (batch L, ported from pi v0.4.4).
  *
@@ -83,6 +90,11 @@ export declare const MEMORY_KEEP_RULE = "Keep every entry that is still true \u2
  * (`missing-literals.ts`). The cheap move is the opposite order, so the caption names it.
  */
 export declare const MEMORY_SURVIVAL_CAPTION = "The existing-memory block below is what has to survive this pass: every entry that is still true must reappear unless it is superseded or another entry already states it, and a document that does not fit its cap is fixed by merging duplicates and pointing at a skill or document the entry itself already names \u2014 not by dropping entries and not by shortening a still-true entry's wording.";
+/**
+ * The survival caption when the reply is an operation batch (Batch AD1): unchanged entries need no
+ * operation at all, so "must reappear" would be read as "add them again".
+ */
+export declare const MEMORY_OP_LOG_SURVIVAL_CAPTION = "The existing-memory block below is what has to survive this pass: entries you do not operate on stay as they are, and an entry that is still true must not be retired or replaced \u2014 send only the operations that change memory (new facts, rewrites, merges, retirements). Do not re-add entries that are already there; a document that does not fit its cap is fixed by merging duplicates and pointing at a skill or document the entry itself already names \u2014 not by dropping entries and not by shortening a still-true entry's wording.";
 /**
  * The memory layout the pass actually writes, stated with the real per-section budgets.
  *

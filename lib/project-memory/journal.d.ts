@@ -3,19 +3,30 @@
  * on read, rotated (archived, never deleted) once it grows past the size limit.
  */
 import { type NormalizedMemory } from "./document.js";
+import { type LegacyJournalRecord, type MemoryJournalRecord } from "./oplog.js";
 /** The append-only memory journal for one project. */
 export declare function memoryJournalFile(projectRoot: string): string;
-/** One journal record: a whole-document replacement or an appended fragment. */
-type MemoryJournalEntry = {
-    op: "replace" | "append";
-    text: string;
-};
-/** Append one record with a single `write` call; the file is append-only by construction. */
-export declare function appendMemoryOp(file: string, op: MemoryJournalEntry["op"], text: string): Promise<void>;
-/** Parse journal text in file order, tolerating a torn or hand-edited line without losing the rest. */
+/** One journal record: a legacy whole-document edit, or a v1 batch/snapshot (Batch AD1). */
+type MemoryJournalEntry = MemoryJournalRecord;
+/** Append one legacy record (`replace` or `append`) with a single durable write. */
+export declare function appendMemoryOp(file: string, op: LegacyJournalRecord["op"], text: string): Promise<void>;
+/** Append one v1 batch record (one line, one atomic transaction). Callers validate before calling. */
+export declare function appendMemoryBatch(file: string, ops: readonly unknown[]): Promise<void>;
+/** Append one v1 rotation snapshot record. */
+export declare function appendMemorySnapshot(file: string, state: unknown): Promise<void>;
+/** Whether a parsed journal contains any v1 record. */
+export declare function journalHasV1(entries: readonly MemoryJournalRecord[]): boolean;
+/**
+ * Parse journal text in file order, tolerating a torn or hand-edited line without losing the rest.
+ *
+ * A torn or malformed line is still `damaged` (the crash-tolerance contract). A record this build
+ * does not understand — an unknown `op` or a v1 record with another `v` — is counted as `unsupported`
+ * instead of being silently skipped: skipping a batch would drop facts (AD0 §9.1.5).
+ */
 export declare function parseJournalEntries(raw: string): {
-    entries: MemoryJournalEntry[];
+    entries: MemoryJournalRecord[];
     damaged: number;
+    unsupported: number;
 };
 /**
  * Read the journal in file order, tolerating a torn or hand-edited line without losing the rest.
@@ -25,6 +36,7 @@ export declare function parseJournalEntries(raw: string): {
 export declare function readMemoryJournal(file: string): Promise<{
     entries: MemoryJournalEntry[];
     damaged: number;
+    unsupported: number;
     unreadable: boolean;
 }>;
 /** Apply journal records in order: a replacement supersedes the document, an append extends it. */
@@ -42,6 +54,25 @@ export declare function foldMemoryJournal(entries: readonly MemoryJournalEntry[]
  * @returns the rendered document plus the characters this call's cap dropped (0 when it fit).
  */
 export declare function foldMemoryJournalWithDrop(entries: readonly MemoryJournalEntry[], limit?: number): NormalizedMemory;
+/** The result of folding any journal record sequence, legacy or v1. */
+export type JournalFoldResult = {
+    ok: true;
+    text: string;
+    dropped: number;
+} | {
+    ok: false;
+    code: "inconsistent" | "unreadable-store" | "unsupported-record";
+    message: string;
+};
+/**
+ * Fold a journal into its rendered core document (AD0 §9.3).
+ *
+ * A legacy-only journal keeps the old byte-for-byte fold. Once a v1 record exists, the whole sequence
+ * goes through `foldOpLog` (a legacy `replace` there sets only the core view) and the core view is
+ * rendered through the section renderer; what the read cap hides is reported as `dropped`, computed
+ * against the uncapped render of the same state.
+ */
+export declare function foldJournalRecords(entries: readonly MemoryJournalEntry[], limit?: number): JournalFoldResult;
 /** Collapse an oversized journal into one replacement, archiving the previous bytes first. */
 export declare function rotateMemoryJournalIfNeeded(projectRoot: string, limit?: number): Promise<void>;
 /**

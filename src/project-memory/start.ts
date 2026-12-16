@@ -337,7 +337,7 @@ export function start(host: HostContext, entry: PluginConfig): void {
 				// Retiring writes the document, so the id has to be the one this read carries: the same cap
 				// the reconcile and doubt verbs use keeps a read-cut entry from reading as unknown.
 				const memory = await loadMemory(projectRoot, config.maxMemoryChars);
-				return memoryRetireReply(await retireEntry(projectRoot, memory.text, tid, config.maxMemoryChars), tid, language);
+				return memoryRetireReply(await retireEntry(projectRoot, memory.text, tid, config.maxMemoryChars, config.memoryOpLog), tid, language);
 			}
 			// `status` is a word here, not only the bare form: every sibling command spells it out
 			// (`/handoff status`, `/session-log status`, `/autolearn status`), so rejecting the spelling

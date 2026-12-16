@@ -20,6 +20,8 @@ import type { Tombstone } from "./retired.js";
 export declare function entryTid(entry: string): string | undefined;
 /** The entry with its id removed. */
 export declare function stripEntryTid(entry: string): string;
+/** Mint one stable entry id for an `add` operation; the same derivation the document stamping uses. */
+export declare function mintEntryId(body: string, taken: ReadonlySet<string>): string;
 /** A document whose entries all carry an id, plus what the stamping did. */
 type StampedSections = {
     sections: MemorySections;

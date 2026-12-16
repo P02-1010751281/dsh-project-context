@@ -10,6 +10,41 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**Batch AD1：记忆操作日志（v1 `batch`/`snapshot`、`memoryOpLog` 开关、`record_memory` 操作形状）（2026-12-16）**
+
+- 新增：`memory.jsonl` 接受 v1 `batch`（一次原子事务：add/replace/merge/retire/promote/demote）与 `snapshot`
+  （轮转保真记录），旧 `replace`/`append` 永久可读。`src/project-memory/oplog.ts` 拥有 fold（core/archive 两视图、
+  tier、别名、墓碑）、校验与拒绝词表（`unknown-section`/`unknown-id`/`ambiguous-id`/`invalid-entry`/
+  `invalid-tier-transition`/`empty-batch`/`batch-too-large`/`lossy-refused`/`unsupported-record`）；`add` 的 3-hex id
+  由写端铸造并写进记录、重放不重铸；超 512 KiB 的轮转把状态写成 `snapshot`（条目/别名/墓碑）。
+- 新增配置键 `memoryOpLog`（默认关，记忆卡片四份接线面）：关闭时写整篇 `replace`；打开后 `record_memory` 改接
+  ops 形状（add/replace/merge/retire + context，strict schema；归档可见后的 promote/demote 留给 AD3/AD4），
+  整理 pass 把回复物化为四段视图后走既有损失闸、退休管线与回执，写端以 diff 生成 `batch`。journal 一旦含 v1
+  记录，旧式整篇 `replace` 写请求被具名拒绝 `legacy-write-refused`（新状态 `write-refused`，回执点出这个开关）；
+  外部手改仍按 AD0 §9.6.2 追加一条只替换 core 的 `replace`；`/memory retire` 在开关打开时走同一写路径。
+- 读路径遇到不认识的 `op`/`v` 计为 `unsupported-record` 并拒绝（不再当 damaged 跳过）；v1 读回的 core 由
+  `renderMemoryDocument` 渲染，读上限的隐藏字符仍报告；`memory-store` 新导出 `foldJournalRecords`、`recordMemoryOps`、
+  `appendMemoryBatch` 与 `MemoryWriteResult`。
+- 用例（`test/memory-oplog.test.mjs`）：`an add operation keeps the id recorded in the batch and replay never re-mints it`、
+  `a batch is atomic: a failing later operation leaves the earlier ones unapplied`、
+  `a batch whose core view would render lossily is refused whole`、
+  `a snapshot preserves both views, ids, aliases and tombstones through a fold`、
+  `rotation collapses a v1 journal into a snapshot whose fold matches the original state`、
+  `a legacy replace in a v1 journal replaces only the core view`、
+  `the parser counts an unknown operation or version as unsupported, not damaged`、
+  `a journal that already holds v1 records refuses a legacy whole-document write by name`、
+  `recordMemoryOps records the model's batch and refuses an invalid one without touching the journal`、
+  `the operation-log pass offers the ops tool and records the model's batch`、
+  `an invalid operation reply fails the pass with the named rejection code`、
+  `the fallback whole-document reply under the operation log still lands as one batch`、
+  `the operation-log tool is strict-by-construction and declares the four operation arrays`、
+  `the write-refused receipt names the rejection code and the memoryOpLog lever`。
+- 变异校验：① `legacy-write-refused` 分支条件取向反 → 该用例红；② 未知 op 计 damaged → 解析用例红；③ `add` 忽略
+  记录 id 重新铸造 → 身份用例红；④ `cloneState` 不再复制 → 原子性用例红；⑤ 损失闸放过 `itemTruncated` → 拒绝用例红；
+  ⑥ v1 轮转记录写成 `replace` → 快照用例红；⑦ 旧 `replace` 在 v1 日志里丢掉 archive → 两个混合用例红。每条变异经
+  `pnpm build` 编译并确认进入 `lib/` 后由具名用例捕获，还原后 `sha256sum -c` 全过。
+- 文档：`docs/architecture.md`/`docs/GLOSSARY.md`/`docs/retrieval-index-design.md` 的行号锚点随 `consolidate.ts` 增长更新。
+
 **交接：种子收窄复核范围并可选携带 Timeline 任务树（2026-12-15）**
 
 - 修复：交接种子的固定提示只说「动手前先用工具核对磁盘上的文件」，没有收口条件，新会话会重跑上一轮已通过的门禁。

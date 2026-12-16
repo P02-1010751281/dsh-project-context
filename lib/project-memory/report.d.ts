@@ -26,7 +26,7 @@ export interface ConsolidateOptions {
     track?: ((work: Promise<unknown>) => void) | undefined;
 }
 /** What one consolidation attempt did, so the `/memory update` reply can be truthful. */
-export type ConsolidateStatus = "updated" | "unchanged" | "deduped" | "failed" | "stale" | "lossy-refused" | "partial-refused" | "read-capped-refused" | "fit-capped-refused";
+export type ConsolidateStatus = "updated" | "unchanged" | "deduped" | "failed" | "stale" | "lossy-refused" | "partial-refused" | "read-capped-refused" | "fit-capped-refused" | "write-refused";
 /**
  * What a refused reply would have lost, kept apart from the landed counts on purpose.
  *
@@ -167,6 +167,12 @@ export type ConsolidateReport = {
         memoryHiddenChars: number;
         contextHiddenChars: number;
     };
+    /**
+     * Named refusal code of the memory write path (Batch AD1): the reply was built, but the operation
+     * log refused to record it (for example `legacy-write-refused` when the switch is off over a v1
+     * journal, or an operation rejection such as `invalid-entry`). Nothing landed.
+     */
+    writeRefused?: string;
 };
 /** The no-loss half of a report: nothing landed and nothing was dropped. */
 export type ConsolidateLoss = Omit<ConsolidateReport, "status">;

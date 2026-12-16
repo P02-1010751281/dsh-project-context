@@ -34,6 +34,12 @@ export interface PluginConfig {
     /** Cap on the rendered memory document, in characters; an over-cap memory is cut on a line boundary and marked. */
     maxMemoryChars: number;
     /**
+     * Write memory journal records in the v1 operation-log shape (Batch AD1). Default off: the write
+     * path keeps appending legacy whole-document `replace` records. The read path always understands
+     * v1, and once a journal holds any v1 record a legacy whole-document write is refused.
+     */
+    memoryOpLog: boolean;
+    /**
      * How a task may come into existence, and what may change its status.
      *
      * `assisted` (the default) and `manual` both refuse a bare slug that names no existing task, so
@@ -91,7 +97,7 @@ export declare function resolvePluginConfig(raw: unknown): PluginConfig;
  * would make a mis-placed profile line look applied while nothing reads it.
  */
 export declare const SHARED_KEYS: readonly ["archiveEnabled", "sessionSettledDays", "forceDedupeMs", "maxTokens", "maxOutputTokens", "maxMemoryChars", "taskMode", "provider", "model", "handoffLang"];
-export declare const MEMORY_KEYS: readonly ["memoryEnabled", "consolidateTurns", "consolidateIntervalMs"];
+export declare const MEMORY_KEYS: readonly ["memoryEnabled", "consolidateTurns", "consolidateIntervalMs", "memoryOpLog"];
 export declare const AUTOLEARN_KEYS: readonly ["autolearnEnabled", "autolearnExpireSkills", "autolearnTurns", "autolearnIntervalMs"];
 export declare const HANDOFF_KEYS: readonly ["handoffEnabled", "handoffThreshold", "handoffBudgetSummaryTokens", "handoffBudgetRecentTokens", "handoffPendingQuestion", "handoffRetireReplaced"];
 /** The shared/archive card's ten keys. Also the only resolver that enforces the provider/model pairing. */

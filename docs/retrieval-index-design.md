@@ -27,7 +27,7 @@
 ## 2 缺口：超限即不可见，而且写路径会锁死
 
 读上限藏掉任何字符时，整理 pass 整次不跑——`consolidateProjectState`
-（src/project-memory/consolidate.ts:69）在函数内（同一函数的 :135 处）比较
+（src/project-memory/consolidate.ts:84）在函数内（同一函数的 :150 处）比较
 `cappedDroppedChars` 与上下文切片差值，非零就记一行
 `the consolidation pass was not run: … would have been hidden from the model` 并返回 `kind: "none"`。
 闸本身是对的（否则回复会拿缩短视图覆写原文件），但它与「外部持续追加」叠加就成了死锁：

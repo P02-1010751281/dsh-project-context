@@ -24,6 +24,12 @@ export type ResolvedReply = {
 	mergedFromStore?: string[];
 	/** Why an unmergeable partial reply was refused (batch Q2): which side could not be read. */
 	partialRefusal?: PartialRefusalReason;
+	/** Batch AD1: tombstones the model's explicit retire operations created. */
+	opsRetired?: Array<{ id: string; title: string; reason: string }>;
+	/** Batch AD1: ids that left the core view through an explicit operation (retired or merged away). */
+	opsRemoved?: string[];
+	/** Batch AD1: ids minted for the model's add operations. */
+	opsAdded?: string[];
 };
 
 /**
@@ -156,4 +162,3 @@ export type ConsolidationOutcome = {
 	 */
 	retirement?: { tombstones: Tombstone[]; added: [string, string][]; ids?: string[] };
 };
-

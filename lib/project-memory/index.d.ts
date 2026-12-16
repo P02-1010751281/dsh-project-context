@@ -27,10 +27,12 @@ export declare const Config: import("@deepseek-ai/schemastery").default<Schemast
     memoryEnabled: import("@deepseek-ai/schemastery").default<boolean, boolean>;
     consolidateTurns: import("@deepseek-ai/schemastery").default<number, number>;
     consolidateIntervalMs: import("@deepseek-ai/schemastery").default<number, number>;
+    memoryOpLog: import("@deepseek-ai/schemastery").default<boolean, boolean>;
 }>, Schemastery.ObjectT<{
     memoryEnabled: import("@deepseek-ai/schemastery").default<boolean, boolean>;
     consolidateTurns: import("@deepseek-ai/schemastery").default<number, number>;
     consolidateIntervalMs: import("@deepseek-ai/schemastery").default<number, number>;
+    memoryOpLog: import("@deepseek-ai/schemastery").default<boolean, boolean>;
 }>>;
 export declare const inject: string[];
 /**

@@ -20,6 +20,8 @@ import type { PartialRefusalReason, ResolvedReply } from "./consolidate-types.js
 import { normalizeMemoryWithDrop } from "./document.js";
 import type { RestoredEntry } from "./lost-entry-repair.js";
 import { stripEntryTid } from "./retirement.js";
+import { draftsFromOpsToolArgs } from "./ops-tool.js";
+import { materializeDraftOps } from "./oplog.js";
 import {
 	type MemoryRender,
 	type MemorySectionOverage,
@@ -124,7 +126,11 @@ export async function requestConsolidationText(
  * the Markdown, so both entries render through one renderer and one set of budgets. `allowTools` is
  * false for the retry prompt, which deliberately carries no tool.
  */
-export function resolveReply(completion: CompletionOutcome, allowTools: boolean): ResolvedReply | undefined {
+export function resolveReply(
+	completion: CompletionOutcome,
+	allowTools: boolean,
+	ops?: { baseline: MemorySections; taken: ReadonlySet<string> },
+): ResolvedReply | undefined {
 	if (allowTools) {
 		// Throws when the reply called some other tool and carried no text: there is nothing to fall
 		// back to, and returning undefined would feed "" to the parser and read as a silent success.
@@ -145,6 +151,31 @@ export function resolveReply(completion: CompletionOutcome, allowTools: boolean)
 						...(contextUnusable ? { contextUnusable: true } : {}),
 					},
 				};
+			}
+			if (parsed !== undefined && ops !== undefined) {
+				// Batch AD1's operation shape: the reply submits one validated batch over the shown memory;
+				// the materialized sections then run through the same loss gates and retirement pipeline.
+				const parsedOps = draftsFromOpsToolArgs(parsed);
+				if (parsedOps.ok) {
+					const materialized = materializeDraftOps(ops.baseline, ops.taken, parsedOps.drafts);
+					if (!materialized.ok) {
+						throw new Error(`the ${RECORD_MEMORY_TOOL.name} operation batch is invalid (${materialized.error.code} at op ${materialized.error.index}): ${materialized.error.message}`);
+					}
+					const context = parseContextMember(parsed.context);
+					const contextUnusable = context === undefined && parsed.context !== undefined && parsed.context !== null;
+					return {
+						kind: "structured",
+						sections: materialized.sections,
+						result: {
+							memory: "",
+							...(context === undefined ? {} : { context }),
+							...(contextUnusable ? { contextUnusable: true } : {}),
+						},
+						opsRetired: materialized.retired,
+						opsRemoved: materialized.removed,
+						opsAdded: materialized.added,
+					};
+				}
 			}
 			// The expected tool was called with arguments this pass cannot read. With text to fall back
 			// to the text path still applies; with nothing to parse it is an error, not an empty memory.
@@ -283,4 +314,3 @@ export function replyIsSemanticallyEmpty(resolved: ResolvedReply, render: Memory
 	}
 	return sectionsSemanticallyEmpty(resolved.sections) || (render !== undefined && isHeadingOnlyDocument(render.text));
 }
-

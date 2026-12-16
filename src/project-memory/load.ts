@@ -9,7 +9,7 @@ import { readFileSync, statSync, type Stats } from "node:fs";
 import path from "node:path";
 import { MAX_MEMORY_CHARS, legacyOmpDir, legacyPiDir, memoryFile, readOptional } from "../shared/project-state.js";
 import { clipToLineBoundary, type NormalizedMemory } from "./document.js";
-import { foldMemoryJournal, foldMemoryJournalWithDrop, memoryJournalFile, newestMemoryArchive, newestMemoryArchiveSync, parseJournalEntries, readMemoryJournal } from "./journal.js";
+import { foldJournalRecords, memoryJournalFile, newestMemoryArchive, newestMemoryArchiveSync, parseJournalEntries, readMemoryJournal } from "./journal.js";
 import { decodePoisonedMemory, decodePoisonedMemoryWithDrop, memoryComparisonKeyWithDrop } from "./poison.js";
 
 /** What one memory read produced, and how trustworthy it is. */
@@ -31,6 +31,8 @@ export type LoadedMemory = {
 	 * bytes, which would fold normalization's edits into the cap's count.
 	 */
 	cappedDroppedChars: number;
+	/** Why the journal could not be used when `unreadable` is true (a named v1 refusal). */
+	problem?: "unsupported-record" | "inconsistent" | "unreadable-store" | "unreadable";
 };
 
 /** A clipped document plus the characters the clip kept back; the clip is the cap site on this path. */
@@ -152,13 +154,15 @@ export async function loadMemory(projectRoot: string, limit: number = MAX_MEMORY
 	const target = memoryFile(projectRoot);
 	const journal = memoryJournalFile(projectRoot);
 	const journalState = await readMemoryJournal(journal);
-	if (journalState.unreadable) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0 };
+	if (journalState.unreadable) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0, problem: "unreadable" };
+	if (journalState.unsupported > 0) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0, problem: "unsupported-record" };
 	// Content that yields no usable record means the journal cannot be reconstructed; report it
 	// instead of silently showing a render that the journal has already superseded.
-	if (journalState.entries.length === 0 && journalState.damaged > 0) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0 };
+	if (journalState.entries.length === 0 && journalState.damaged > 0) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0, problem: "unreadable" };
 	if (journalState.entries.length > 0) {
-		const folded = foldMemoryJournalWithDrop(journalState.entries, limit);
-		if (!folded.text) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0 };
+		const folded = foldJournalRecords(journalState.entries, limit);
+		if (!folded.ok) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0, problem: folded.code };
+		if (!folded.text) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0, problem: "unreadable" };
 		// One consistent read: the render's bytes and its time describe one version, so a replacement
 		// landing under the read cannot hand this path the older bytes wearing the newer file's mtime.
 		const render = await readRenderWithMtime(target);
@@ -187,8 +191,10 @@ export async function loadMemory(projectRoot: string, limit: number = MAX_MEMORY
 	const archive = await newestMemoryArchive(projectRoot);
 	if (archive) {
 		const archived = await readMemoryJournal(archive);
-		const recovered = foldMemoryJournalWithDrop(archived.entries, limit);
-		if (recovered.text) return { text: recovered.text, source: archive, poisoned: false, damaged: archived.damaged, cappedDroppedChars: recovered.dropped };
+		if (archived.unsupported === 0) {
+			const recovered = foldJournalRecords(archived.entries, limit);
+			if (recovered.ok && recovered.text) return { text: recovered.text, source: archive, poisoned: false, damaged: archived.damaged, cappedDroppedChars: recovered.dropped };
+		}
 	}
 	const current = raw.trim();
 	if (current) {
@@ -219,9 +225,9 @@ export async function loadMemory(projectRoot: string, limit: number = MAX_MEMORY
 }
 
 /** Whether this path holds a record that no longer parses (used by callers that report damage). */
-export async function readMemoryDamage(projectRoot: string): Promise<{ damaged: number; unreadable: boolean }> {
+export async function readMemoryDamage(projectRoot: string): Promise<{ damaged: number; unreadable: boolean; unsupported: number }> {
 	const state = await readMemoryJournal(memoryJournalFile(projectRoot));
-	return { damaged: state.damaged, unreadable: state.unreadable };
+	return { damaged: state.damaged, unreadable: state.unreadable, unsupported: state.unsupported };
 }
 
 /**
@@ -239,13 +245,16 @@ export function loadMemorySync(projectRoot: string, limit: number = MAX_MEMORY_C
 	const target = memoryFile(projectRoot);
 	try {
 		const raw = readFileSync(journal, "utf8");
-		const { entries, damaged } = parseJournalEntries(raw);
+		const { entries, damaged, unsupported } = parseJournalEntries(raw);
+		if (unsupported > 0) return "";
 		if (entries.length > 0) {
 			// A damaged line never invalidates the records around it, and the render is an optional
 			// input: a crash between the journal append and the render leaves it missing or stale,
 			// and dropping the fold for that would lose memory the journal already holds. Mirrors
 			// the async reader, which folds whenever there is at least one record.
-			const folded = foldMemoryJournal(entries, limit);
+			const foldedResult = foldJournalRecords(entries, limit);
+			if (!foldedResult.ok) return "";
+			const folded = foldedResult.text;
 			if (!folded) return "";
 			// The decision is shared with the async reader, so the two cannot drift apart again: the key
 			// is the render's own normalization (its `.text` is what `memoryComparisonKey` returns).
@@ -267,8 +276,10 @@ export function loadMemorySync(projectRoot: string, limit: number = MAX_MEMORY_C
 	if (archive) {
 		const archived = readMemorySync(archive);
 		if (archived.unreadable) return "";
-		const recovered = foldMemoryJournal(parseJournalEntries(archived.text).entries, limit);
-		if (recovered) return recovered;
+		const parsedArchive = parseJournalEntries(archived.text);
+		if (parsedArchive.unsupported > 0) return "";
+		const recovered = foldJournalRecords(parsedArchive.entries, limit);
+		if (recovered.ok && recovered.text) return recovered.text;
 	}
 	// An existing but unreadable source fails closed, exactly like the async reader: falling
 	// through to a legacy file would silently serve a memory the project already superseded.

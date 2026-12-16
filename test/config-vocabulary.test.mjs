@@ -208,7 +208,7 @@ test("each entry accepts its own card's keys and names the card that owns a fore
 	// property this pins — a mis-placed profile line must fail loudly, once, on the entry that read it.
 	const CARDS = {
 		shared: ["archiveEnabled", "sessionSettledDays", "forceDedupeMs", "maxTokens", "maxOutputTokens", "maxMemoryChars", "taskMode", "provider", "model", "handoffLang"],
-		memory: ["memoryEnabled", "consolidateTurns", "consolidateIntervalMs"],
+		memory: ["memoryEnabled", "consolidateTurns", "consolidateIntervalMs", "memoryOpLog"],
 		autolearn: ["autolearnEnabled", "autolearnExpireSkills", "autolearnTurns", "autolearnIntervalMs"],
 		handoff: ["handoffEnabled", "handoffThreshold", "handoffBudgetSummaryTokens", "handoffBudgetRecentTokens", "handoffPendingQuestion", "handoffRetireReplaced"],
 	};

@@ -196,6 +196,7 @@ const VALUE = {
 	memoryEnabled: true,
 	consolidateTurns: 12,
 	consolidateIntervalMs: 600000,
+	memoryOpLog: false,
 	forceDedupeMs: 60000,
 	maxTokens: 4096,
 	maxOutputTokens: 8192,
@@ -546,4 +547,3 @@ test("the card has no tab strip and shows every row at once", () => {
 	const hidden = occurrences(rendered.html, "hidden");
 	assert.equal(hidden, 0, "nothing is hidden: every row is on screen");
 });
-

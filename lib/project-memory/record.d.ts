@@ -5,6 +5,7 @@
  * path would make the two modules import each other.
  */
 import { readMemoryJournal } from "./journal.js";
+import { type MemoryOp } from "./oplog.js";
 /**
  * True when what is on disk now is a different, non-empty document than the one this pass read, so
  * publishing the reply would overwrite a newer edit. Exported because the pre-publish check is
@@ -12,11 +13,12 @@ import { readMemoryJournal } from "./journal.js";
  */
 export declare function nextRenderSupersedes(renderKey: string, nowKey: string, publishKey: string): boolean;
 /** What one write of the memory document did: published the reply, or kept newer stored bytes. */
-type MemoryWriteResult = {
+export type MemoryWriteResult = {
     written: true;
 } | {
     written: false;
     kept: string;
+    refused?: string;
 };
 /**
  * Fold an edit made outside the plugin (a hand edit, or an older build's render) into the journal so
@@ -52,6 +54,15 @@ export declare function adoptExternalEdit(projectRoot: string, limit?: number, p
  */
 export declare function recordMemoryDocument(projectRoot: string, text: string, limit?: number, options?: {
     basisKey?: string;
+    opLog?: boolean;
+}): Promise<MemoryWriteResult>;
+/**
+ * Record one operation batch (the tool-shape write path). The add ids were minted by the caller
+ * against the state it read; a collision is refused by name (`invalid-entry`), never re-minted, so
+ * replay keeps the id the batch recorded (AD0 ruling 2).
+ */
+export declare function recordMemoryOps(projectRoot: string, ops: readonly MemoryOp[], limit?: number, options?: {
+    basisKey?: string;
 }): Promise<MemoryWriteResult>;
 /**
  * Import a legacy `.omp` memory document into the journal, once, on first use.
@@ -65,4 +76,3 @@ export declare function recordMemoryDocument(projectRoot: string, text: string, 
  * @returns true when a legacy document was imported.
  */
 export declare function importLegacyMemory(projectRoot: string, limit?: number): Promise<boolean>;
-export {};

@@ -22,6 +22,8 @@ export type MemorySections = {
  * the headings are the only place the section names and their order are written down.
  */
 type SectionKey = keyof MemorySections;
+/** The four section keys in document order; exported for the operation log (Batch AD1). */
+export declare const SECTION_KEYS: SectionKey[];
 /**
  * One entry, in the shape the renderer can place on a single bullet: whitespace runs collapsed (so an
  * embedded newline cannot forge a heading), no bullet prefix, no surrounding space.

@@ -34,7 +34,7 @@ export interface ConsolidateOptions {
 }
 
 /** What one consolidation attempt did, so the `/memory update` reply can be truthful. */
-export type ConsolidateStatus = "updated" | "unchanged" | "deduped" | "failed" | "stale" | "lossy-refused" | "partial-refused" | "read-capped-refused" | "fit-capped-refused";
+export type ConsolidateStatus = "updated" | "unchanged" | "deduped" | "failed" | "stale" | "lossy-refused" | "partial-refused" | "read-capped-refused" | "fit-capped-refused" | "write-refused";
 
 /**
  * What a refused reply would have lost, kept apart from the landed counts on purpose.
@@ -160,6 +160,12 @@ export type ConsolidateReport = {
 	 * `maxOutputTokens` (or a shorter document), never `maxMemoryChars`.
 	 */
 	fitCappedRefused?: { maxOutputTokens: number; memoryHiddenChars: number; contextHiddenChars: number };
+	/**
+	 * Named refusal code of the memory write path (Batch AD1): the reply was built, but the operation
+	 * log refused to record it (for example `legacy-write-refused` when the switch is off over a v1
+	 * journal, or an operation rejection such as `invalid-entry`). Nothing landed.
+	 */
+	writeRefused?: string;
 };
 
 /** The no-loss half of a report: nothing landed and nothing was dropped. */
@@ -344,6 +350,21 @@ export function memoryUpdateReply(report: ConsolidateReport, language: DocumentL
 			text: [
 				pick(language, "记忆：未重写——构建本轮回复期间它被改动过。", "Memory: was not rewritten — it changed while this pass's reply was being built."),
 				pick(language, "较新的记忆继续生效；再跑一次 /memory update 以从它整理。", "The newer memory stays effective; run /memory update again to consolidate from it."),
+			].join("\n"),
+		};
+	}
+	if (report.status === "write-refused") {
+		const code = report.writeRefused ?? "unknown";
+		const hint = report.writeRefused === "legacy-write-refused"
+			? pick(language,
+				"这个宿主的记忆操作日志开关还是关的，而记忆库已经是 v1 操作日志：在设置卡片打开 memoryOpLog 后再试。",
+				"This host still has the memory operation log switch off while the store is already v1: turn on memoryOpLog in the settings card and retry.")
+			: pick(language, "查看 .agents/memory/errors.log 里这条拒绝的详情。", "See .agents/memory/errors.log for the refusal details.");
+		return {
+			kind: "error",
+			text: [
+				pick(language, `记忆：写入被拒绝（${code}）；MEMORY.md 与 memory.jsonl 未变。`, `Memory: the write was refused (${code}); MEMORY.md and memory.jsonl are unchanged.`),
+				hint,
 			].join("\n"),
 		};
 	}

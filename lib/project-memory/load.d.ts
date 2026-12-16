@@ -24,6 +24,8 @@ export type LoadedMemory = {
      * bytes, which would fold normalization's edits into the cap's count.
      */
     cappedDroppedChars: number;
+    /** Why the journal could not be used when `unreadable` is true (a named v1 refusal). */
+    problem?: "unsupported-record" | "inconsistent" | "unreadable-store" | "unreadable";
 };
 /** Read one memory source, distinguishing "absent" from "exists but unreadable". */
 export declare function readMemorySource(file: string): Promise<{
@@ -84,6 +86,7 @@ export declare function loadMemory(projectRoot: string, limit?: number): Promise
 export declare function readMemoryDamage(projectRoot: string): Promise<{
     damaged: number;
     unreadable: boolean;
+    unsupported: number;
 }>;
 /**
  * Synchronous memory read for prompt assembly, which dsh calls synchronously and therefore cannot

@@ -34,7 +34,8 @@ function sectionKey(heading: string): SectionKey {
 	return heading.toLowerCase() as SectionKey;
 }
 
-const SECTION_KEYS: SectionKey[] = MEMORY_SECTIONS.map((section) => sectionKey(section.heading));
+/** The four section keys in document order; exported for the operation log (Batch AD1). */
+export const SECTION_KEYS: SectionKey[] = MEMORY_SECTIONS.map((section) => sectionKey(section.heading));
 
 /**
  * Heading text (lower-cased) to section. Both readers of a `## <section>` heading — the shape gate and

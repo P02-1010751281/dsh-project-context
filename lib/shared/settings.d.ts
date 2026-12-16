@@ -60,10 +60,12 @@ export declare const MemorySettingsSchema: z<Schemastery.ObjectS<{
     memoryEnabled: z<boolean, boolean>;
     consolidateTurns: z<number, number>;
     consolidateIntervalMs: z<number, number>;
+    memoryOpLog: z<boolean, boolean>;
 }>, Schemastery.ObjectT<{
     memoryEnabled: z<boolean, boolean>;
     consolidateTurns: z<number, number>;
     consolidateIntervalMs: z<number, number>;
+    memoryOpLog: z<boolean, boolean>;
 }>>;
 /** The autolearn entry's own four keys. */
 export declare const AutolearnSettingsSchema: z<Schemastery.ObjectS<{
