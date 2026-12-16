@@ -1,39 +1,33 @@
 # Project Context
 
-Last updated: 2026-12-15T05:09:38.918Z
+Last updated: 2026-12-16T02:02:33.986Z
 
 ## Summary
 
-本会话从 session-990fedea 交接而来。上一段已完成 @deepseek-ai/dsh@0.3.0-rc.2 的类型面兼容预检：用 .agents/evidence/2026-12-15-dsh-030rc2-api-compat/mk-flat-probe.mjs 从 npm 装 rc1（控行）与 rc2（候选）两棵扁平化 pnpm 树，分别对 src/ 与 client/ 跑 tsc，四条 leg 全 0 error 且 0 条解析回落；敏感度控制（把 dsh-session 指到 dsh-llm 声明）rc=2 / 15 error。结论是抬到 rc2 不改代码，但 devDependencies 仍钉 0.3.0-rc.1，是否抬版本待用户裁定。本轮处理交接后的两件事：过度复核与 Timeline 自动携带。Timeline 取证结论：@deepseek-ai/dsh-timeline 在 packages/experimental/timeline、插件 id timeline-experimental，只有 desktop profile 的 bundle 加载它（web 与 ctxdev 没有）；包根只导出 Config/name/inject/apply，Context.timeline 的模块增强只在 lib/types/storage.d.ts，./src/* 只对源码树可用，安装 profile 的 node_modules 里没有它（只在 desktop nix-project 分发树里），静态 import 会在加载期报 ERR_MODULE_NOT_FOUND。据此建议不引入依赖，改用运行期可选读取 ctx.get('timeline') 加种子内文本摘要携带（树标题、任务 id/parent、状态、进度、note 与 timeline_* 重建指引）；服务缺失或形状不对就整段不写、不伪造值；这是内容携带不是状态精确迁移，精确迁移等公开 API。过度复核方面已查实：交接用 controller.create 新建空会话而非 fork，种子哈希 seedIdentityOf 只证未被改过不证结论仍成立；固定种子提示（language.ts:178 英文、:214 中文）只说动手前用工具核对磁盘文件而无收口条件；用户选 all（三条都做）。建议把收口条件与分层可信合并为一句提示（只复核影响当前判断的磁盘事实，上一轮已给命令与退出码的结论默认可信、不重跑已通过门禁），已验证清单只做指向带入消息的指针、不另建摘要或启发式解析。计划顺序：先改种子提示（language.ts 文案 + 用例 + 变异），再做 timeline 摘要携带（src/host/dsh/ 可选读取加种子渲染器），精确自动迁移暂不做记待办。本轮尚未改 src/，等用户确认顺序后开工。宿主上下文已越过 157,000 膝点；自动交接只在 turn/end 评估，本轮不会切走。
+本会话从 session-17d27198 续接，把 Batch AD 从已冻结的 AD0 裁定推进到 AD1、AD2、AD3：实现、测试、提交并推送到 origin/main（HEAD == origin/main == acb23f6，`feat(memory): split the core and archive views with the coreChars budget (Batch AD3)`）。两个本地 profile（~/.dsh/profiles/{desktop,web}/package.json）都钉 acb23f6b7968f3b25e7a1c6ff8b7f0eae5d41363。用户说「已重启」后，我核对了本机 desktop 宿主：进程 pid 151783，启动于 09:58:16，晚于最后碰 src/ 的 acb23f6（09:52:31）；用 Inspector（9230）读驻留模块并与 git show acb23f6:lib/... 逐字节比对，lib/project-memory/{archive-doc,start,record}.js 与 lib/shared/config.js 的 sha256 全部一致，probe 判词为 the running host executes the code on disk；errors.log 自 09:34 未变，无 crash-*-host.log。磁盘现状：.agents/memory/memory.jsonl 末条仍是旧式整篇 replace（没有 v1 batch/snapshot），memoryOpLog 默认关，所以磁盘上没有 MEMORY.archive.md 属预期。工作树未提交的改动：.agents/memory/.gitignore（新增 MEMORY.archive.md 一行）、CONTEXT.md、MEMORY.md。下一步是 AD4（整理提示词、升降级规则、回执文案），因改动提示词与工具定义按约定需用户先同意；本轮结束时已向用户确认。
 
 ## Key points
 
-- 0.3.0-rc.2 预检结论：src/ 与 client/ 对 rc1 和 rc2 四条 leg 全 0 error、0 条解析回落，无需改代码；敏感度控制 rc=2 / 15 error，证明探针能红。
-- rc2 依赖面：@deepseek-ai/dsh 直接依赖少一个本仓不用的 dsh-cua-bundle；被 import 的 13 个包 exports 逐包相同；rc2 的 peer 包都不声明 engines，peer 下限 >=0.2.2-rc.5 在 includePrerelease 下已接受 rc2。
-- 探针缺陷已修：只映射包根不映射源码子路径（dsh-client-ui-plugin-manager/client）会让 SlotMap 增强消失、控行假错 4 个；pnpm 虚拟库位置是 .pnpm/@deepseek-ai+<pkg>@<ver>*/node_modules/...，dsh-client-store 不在树里会回落 3 条；证据在 .agents/evidence/2026-12-15-dsh-030rc2-api-compat/。
-- Timeline 是实验插件：@deepseek-ai/dsh-timeline 在 packages/experimental/timeline，插件 id timeline-experimental；只有 desktop profile 的 bundle 加载它，web 与 ctxdev 没有。
-- Timeline 包根只导出 Config/name/inject/apply；Context.timeline 的模块增强只在 lib/types/storage.d.ts（TimelineStorage extends Service，super(ctx,'timeline')）；./src/* 只对源码树可用，没有干净公开入口拿到 TimelineStorage/Checkpoint。
-- 两个安装 profile 的 node_modules 里都没有 dsh-timeline（只在 desktop 的 nix-project 分发树里），静态 import 会把插件加载期炸成 ERR_MODULE_NOT_FOUND。
-- 推荐路线：不引入依赖，交接时经 ctx.get('timeline') 可选读取父会话任务树，把摘要与 timeline_* 重建指引写进种子；服务缺失整段不写、不伪造值；不导出 checkpoint、不写时间线事件；属于内容携带非状态精确迁移。
-- 交接是 controller.create 新建空会话而非 fork；种子哈希 seedIdentityOf 只证明种子未被改过、不证明结论仍成立。
-- 固定种子提示（src/project-handoff/language.ts:178 英文、:214 中文）只说动手前用工具核对磁盘文件，没有收口条件——这是过度复核的结构化成因。
-- 用户对过度复核选 all；建议把收口条件与分层可信合并成一句（只复核影响当前判断的磁盘事实；上一轮带命令与退出码的结论默认可信、不重跑已通过门禁），已验证清单只做指针指向带入消息而不新建解析器。
-- devDependencies 仍精确钉 0.3.0-rc.1；抬 rc2 要重装 lockfile、重建 lib/、跑完整门禁、重装两侧 profile 并由用户重启。
-- 工作树未提交改动只有 .agents/memory/{MEMORY,CONTEXT}.md 与新增证据目录，等待本 pass 整理。
+- AD1：src/project-memory/oplog.ts 拥有 v1 操作日志（batch 原子批次 add/replace/merge/retire/promote/demote 与 snapshot，纯 fold），journal.ts/record.ts/consolidate.ts/ops-tool.ts 接线，开关 memoryOpLog 默认关。
+- AD2：src/project-memory/views.ts 读核心+档案两视图，/memory find 与 /memory show <id> 覆盖两视图，目录从两视图重建，档案缺失时退化，档案条目可经 /memory retire 退役。
+- AD3（acb23f6）：新增共享键 coreChars（默认 16000、范围 4000–200000）；核心视图渲染到 MEMORY.md 并按其校验与注入；档案视图由 archive-doc.ts 写成 .agents/memory/MEMORY.archive.md（同四段语法、无渲染 cap、被 .gitignore 与 MEMORY_GITIGNORE_LINES 忽略），v1 写入后重建，空档案删除；legacy 整篇文档仍用 maxMemoryChars。
+- 提示注入只含核心视图；档案文档存在、可解析且不比 memory.jsonl 旧时追加一行 Archive: 指针，点名模型读文件与用户 /memory show <id>；指针行缺失或过期时不阻塞提示组装。
+- 用例 test/memory-core-archive.test.mjs（8 条）钉住核心/档案行为；CHANGELOG.md 未发布段有 Batch AD3 条目。
+- 重启验证：本机 desktop 宿主 pid 151783 启动于 09:58:16，四个驻留模块 sha256 与 git show acb23f6:lib/... 一致，判词 the running host executes the code on disk；errors.log 自 09:34 起未变。
+- 本机 desktop 与 web 两个 profile 的 package.json 都钉 acb23f6b7968f3b25e7a1c6ff8b7f0eae5d41363。
+- 磁盘状态：memory.jsonl 仍是旧式 replace 记录，memoryOpLog 关闭，故磁盘无 MEMORY.archive.md 属预期。
+- 未提交改动：.agents/memory/.gitignore（MEMORY.archive.md 一行）、CONTEXT.md、MEMORY.md。
+- 本会话上下文约 227K / 1,048,576（22%），已越过 157,000 自动交接阈值；自动交接只在 turn/end 评估。
 
 ## Open tasks
 
-- 等用户确认建议顺序：1) 改种子提示（language.ts:178/:214 收口条件 + 分层可信 + 用例 + 变异）；2) 做 timeline 摘要携带（src/host/dsh/ 可选读取 + 种子渲染器）；3) 精确自动迁移暂不做，记待办等公开 API。
-- 过度复核三条按用户选的 all 落地：收口条件、分层可信、已验证清单（建议做指针不新建解析器）——需改 language.ts 与种子载荷，注意六个 <handoff> 收尾与 isHandoffContinuationText 的约束。
-- 是否把 devDependencies 从 0.3.0-rc.1 抬到 0.3.0-rc.2（重装 lock、重建 lib/、两侧 profile 重装、用户重启），待用户裁定。
-- 406-12 与 Windows 两处宿主重启后才加载 632418f 构建；Windows 更新器已下载 0.3.0-rc.1 但未应用。
-- 406-12 的 cordis.patch.yml 仍写 maxMemoryChars 48000（与两个 profile 现为 64000 的说法需现读核对），宿主重启后需在该机跑 /memory update 并验 /memory find handoff 与提示末尾目录行。
-- 本机 desktop/web profile 的 pin 仍钉 d51fb63（其 lib/ 与 632418f 逐字节相同），是否形式上对齐待用户发话。
-- 记忆治本仍是 Batch AD：docs/batch-ad-memory-mechanism-spec.md 的 AD0 冻结数据模型 → AD1 操作日志 → AD2 档案读取 → AD3 两个预算 → AD4 提示词。
-- 记忆文档已贴近 64000 cap，下一次 pass 需先合并同义重述或指针化买余量。
-- 召回缺口：bb6/c95 的正文措辞缺口；RETRIEVAL_FIND_LIMIT 5 是否放宽；是否给 MEMORY_KEEP_RULE 补独立用例。
-- 待用户裁定：rejectCandidate 无拒绝账本是否补一条拒绝记录；是否跑 /autolearn bind 给未建基线的技能补基线；desktop profile 的 created-plugins/5f035490-… 残留是否删除；subagent-codex 的 pin 失效如何处理。
+- AD4（整理提示词：何时进核心、何时降级档案，promote/demote 规则与回执文案）——改动提示词与工具定义，按约定需用户先同意；已向用户发问，等回答。
+- 提交工作树中未提交的 .agents/memory 改动：.gitignore（MEMORY.archive.md 一行）、CONTEXT.md、MEMORY.md。
+- 本机 web 宿主的重启与加载未确认（只验证了 desktop 宿主）；406-12 desktop 本会话未核对。
 - SH-10 接线前仍差：真实 performHandoff/scheduleRetirement 与压缩的端到端交叠、压缩后 gate 重算、自动压缩三条路径、其余五个 ManualCompactionError 码。
+- 召回缺口：bb6/c95 的正文措辞缺口；RETRIEVAL_FIND_LIMIT 5 是否放宽；是否给 MEMORY_KEEP_RULE 补独立用例。
+- 待用户裁定：rejectCandidate 无拒绝账本是否补拒绝记录；是否跑 /autolearn bind 给未建基线的技能补基线；desktop profile 的 created-plugins 残留是否删除；subagent-codex 的 pin 失效如何处理。
 - 技能语料剩余项：白话书面语只能靠审查；references/ 通道已建（75c78ee）但尚未把任何技能正文迁进去。
+- Windows 分区（nvme0n1p3）上的 desktop profile 本会话未重查，需 udisksctl mount 才可读。
 
-<!-- latest-session-title: rc2 兼容预检完成；Timeline 携带与交接种子复核方案待确认 -->
+<!-- latest-session-title: Batch AD1–AD3 落地推送，重启后验证宿主跑 AD3 -->
