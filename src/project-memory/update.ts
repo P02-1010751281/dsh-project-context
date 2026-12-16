@@ -57,6 +57,9 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 		const projectRoot = await getProjectRoot(projectCwd(session));
 		let wroteMemory = false;
 		let wroteContext = false;
+		/** Batch AD4: tier moves the memory write landed, reported only when the write landed. */
+		let promoted = 0;
+		let demoted = 0;
 		/** What had already landed if something throws later: a failure receipt must not hide it. */
 		let loss: ConsolidateLoss = NO_LOSS;
 		/**
@@ -140,7 +143,13 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 				// what actually landed, not what was attempted.
 				const snapshot = await withMemoryLock(memoryFile(projectRoot), async () => {
 					const backup = await backupMemoryBeforeWrite(memoryFile(projectRoot));
-					const result = await recordMemoryDocument(projectRoot, memoryText, config.maxMemoryChars, { basisKey: outcome.basisKey, opLog: config.memoryOpLog, coreChars: config.coreChars });
+					const result = await recordMemoryDocument(projectRoot, memoryText, config.maxMemoryChars, {
+						basisKey: outcome.basisKey,
+						opLog: config.memoryOpLog,
+						coreChars: config.coreChars,
+						...(outcome.archiveSections === undefined ? {} : { archive: outcome.archiveSections }),
+						...(outcome.archiveBaseIds === undefined ? {} : { archiveBase: new Set(outcome.archiveBaseIds) }),
+					});
 					// The bytes this pass wrote, read while the lock still holds them. Read after it is
 					// released and a concurrent host may have replaced the file already: the measure would
 					// then describe a document that did not land here — a wrong cause, which is the one
@@ -155,9 +164,18 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 							await logError(projectRoot, "memory", `the retrieval catalog could not be rebuilt: ${diagnosticMessage(error)}`);
 						}
 					}
-					return { backup, written: result.written, landed, refused: result.written ? undefined : result.refused };
+					return {
+						backup,
+						written: result.written,
+						landed,
+						refused: result.written ? undefined : result.refused,
+						promoted: result.written ? (result.promoted ?? 0) : 0,
+						demoted: result.written ? (result.demoted ?? 0) : 0,
+					};
 				});
 				wroteMemory = snapshot.written;
+				promoted = snapshot.promoted;
+				demoted = snapshot.demoted;
 				memoryKeptStale = !snapshot.written && snapshot.refused === undefined;
 				memoryWriteRefused = snapshot.written ? undefined : snapshot.refused;
 				// The write path caps the document once more: an opaque reply never reaches the section
@@ -269,6 +287,8 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 				...(wroteMemory && outcome.restoredEntries !== undefined ? { restoredEntries: outcome.restoredEntries } : {}),
 				...(wroteMemory && outcome.unrestoredEntries !== undefined ? { unrestoredEntries: outcome.unrestoredEntries } : {}),
 				...(wroteMemory && memoryLiteralLoss !== undefined ? { missingLiterals: memoryLiteralLoss } : {}),
+				promoted: wroteMemory ? promoted : 0,
+				demoted: wroteMemory ? demoted : 0,
 			};
 
 			// A refused pass publishes neither artifact. The reply was built from a memory that is no

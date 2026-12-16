@@ -10,6 +10,7 @@ import { type CompletionOutcome, type PluginTool } from "../shared/model-call.js
 import { type ContextUpdate } from "../shared/reply-json.js";
 import type { PartialRefusalReason, ResolvedReply } from "./consolidate-types.js";
 import type { RestoredEntry } from "./lost-entry-repair.js";
+import { type MaterializeBaseline } from "./oplog.js";
 import { type MemoryRender, type MemorySectionOverage, type MemorySections } from "./sections.js";
 /** What storing this reply right now would lose. */
 export type ReplyLoss = {
@@ -46,10 +47,7 @@ export declare function requestConsolidationText(host: HostPorts, agent: Agent, 
  * the Markdown, so both entries render through one renderer and one set of budgets. `allowTools` is
  * false for the retry prompt, which deliberately carries no tool.
  */
-export declare function resolveReply(completion: CompletionOutcome, allowTools: boolean, ops?: {
-    baseline: MemorySections;
-    taken: ReadonlySet<string>;
-}): ResolvedReply | undefined;
+export declare function resolveReply(completion: CompletionOutcome, allowTools: boolean, ops?: MaterializeBaseline): ResolvedReply | undefined;
 /**
  * The stored-side half of the opaque gate: whether the store holds a document worth protecting.
  *

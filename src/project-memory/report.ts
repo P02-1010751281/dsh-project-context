@@ -169,6 +169,13 @@ export type ConsolidateReport = {
 	 * journal, or an operation rejection such as `invalid-entry`). Nothing landed.
 	 */
 	writeRefused?: string;
+	/**
+	 * Batch AD4: entries the landed operation batch moved from the archive into the core (`promoted`)
+	 * and from the core into the archive (`demoted`). Counted from the ops that actually landed, so a
+	 * refused or legacy write reports 0.
+	 */
+	promoted: number;
+	demoted: number;
 };
 
 /** The no-loss half of a report: nothing landed and nothing was dropped. */
@@ -183,6 +190,8 @@ export const NO_LOSS: ConsolidateLoss = {
 	droppedItems: 0,
 	itemTruncated: 0,
 	partialRefused: false,
+	promoted: 0,
+	demoted: 0,
 };
 
 /** A report for a status that landed no write, so it can never claim a loss. */
@@ -489,6 +498,8 @@ export function memoryUpdateReply(report: ConsolidateReport, language: DocumentL
 	if (report.restoredEntries !== undefined && report.restoredEntries.count > 0) counts.push(pick(language, `补回 ${report.restoredEntries.count}`, `restored ${report.restoredEntries.count}`));
 	if (report.unrestoredEntries !== undefined && report.unrestoredEntries.count > 0) counts.push(pick(language, `未补回 ${report.unrestoredEntries.count}`, `not restored ${report.unrestoredEntries.count}`));
 	if (report.contextMissingLiterals !== undefined && report.contextMissingLiterals.count > 0) counts.push(pick(language, `上下文缺失 ${report.contextMissingLiterals.count}`, `context missing ${report.contextMissingLiterals.count}`));
+	if (report.promoted > 0) counts.push(pick(language, `提升核心 ${report.promoted}`, `promoted ${report.promoted}`));
+	if (report.demoted > 0) counts.push(pick(language, `降级档案 ${report.demoted}`, `demoted ${report.demoted}`));
 	const headText = detail === ""
 		? pick(language, `记忆：已更新 ${target}`, `Memory: updated ${target}`)
 		: pick(language, `记忆：已更新 ${target}，但重写有损`, `Memory: updated ${target}, but the rewrite was lossy`);
@@ -532,6 +543,16 @@ export function memoryUpdateReply(report: ConsolidateReport, language: DocumentL
 		lines.push(pick(language,
 			`上下文缺失字面量：上一版 ${report.contextTarget ?? "CONTEXT.md"} 里的 ${report.contextMissingLiterals.count} 个反引号字面量已不再出现（例如 ${report.contextMissingLiterals.samples.slice(0, 2).join(" | ")}）。`,
 			`Context missing literals: ${report.contextMissingLiterals.count} backticked literal(s) the previous ${report.contextTarget ?? "CONTEXT.md"} carried no longer appear (e.g. ${report.contextMissingLiterals.samples.slice(0, 2).join(" | ")}).`));
+	}
+	if (report.promoted > 0) {
+		lines.push(pick(language,
+			`提升核心：${report.promoted} 个条目移入每轮注入的核心视图。`,
+			`Promoted: ${report.promoted} entry(ies) moved into the core, injected every turn.`));
+	}
+	if (report.demoted > 0) {
+		lines.push(pick(language,
+			`降级档案：${report.demoted} 个条目移出每轮注入；仍可用 /memory find 或 /memory show <id> 读取。`,
+			`Demoted: ${report.demoted} entry(ies) left the per-turn injection; they remain readable with /memory find or /memory show <id>.`));
 	}
 	return { kind: "success", text: lines.join("\n") };
 }

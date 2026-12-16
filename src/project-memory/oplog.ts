@@ -39,15 +39,17 @@ export type MemoryOp =
 	| { op: "demote"; id: string };
 
 /**
- * What a reply may ask for (Batch AD1): `add` has no id yet; the code mints it when the batch is
- * materialized. Tier moves are part of the journal vocabulary but not of the AD1 reply shape — the
- * core-only render cannot show an archive entry to name, so AD3/AD4 add promote/demote to the prompt.
+ * What a reply may ask for: `add` has no id yet; the code mints it when the batch is materialized.
+ * Batch AD4 adds the tier moves to the reply shape, because the prompt now shows the archive view's
+ * ids (digest) and the per-turn core budget needs a way to shed entries without retiring them.
  */
 export type MemoryOpDraft =
 	| { op: "add"; section: SectionKey; text: string; tier?: MemoryTier }
 	| { op: "replace"; id: string; text: string }
 	| { op: "merge"; ids: string[]; text: string }
-	| { op: "retire"; id: string; reason: string };
+	| { op: "retire"; id: string; reason: string }
+	| { op: "promote"; id: string }
+	| { op: "demote"; id: string };
 
 /** Tombstones derived from `retire` operations: the id, the day and the title the fact left with. */
 export type OpLogTombstone = { id: string; date: string; title: string; reason: string };
@@ -505,9 +507,28 @@ export type DocumentOpsPlan =
  * Entries are matched by the ids the document carries: same section and text means no op, a changed
  * body is `replace`, an archived entry brought into the document is `promote`, and any other new
  * entry gets a fresh id (the recorded id when it is a valid unused one, else minted against the used
- * set). Core entries the document no longer carries are retired; archived entries are left alone.
+ * set). Core entries the document no longer carries are retired; archived entries are left alone
+ * unless `archive` is supplied.
+ *
+ * Batch AD4: when `archive` is given, it is the desired archive view the pass materialized (core +
+ * archive entries), so the same diff covers the whole store: an archived entry in the document is
+ * promoted, a core entry missing from the document but present in the archive is demoted (not
+ * retired), an archived entry whose body changed is replaced, a new archive entry is added with
+ * `tier: "archive"`, and any entry absent from both views is retired. Without `archive` the old
+ * core-only rule stands, so every existing caller keeps its bytes.
+ *
+ * `archiveBase` is the set of archive ids the pass was shown. An archived entry missing from the
+ * desired archive view is retired only when it was in that set, so an archive entry another host
+ * added after the prompt is never deleted by this pass's diff; core entries are always authoritative
+ * because the core document is the complete per-turn view.
  */
-export function opsFromDocument(state: OpLogState, documentText: string, retireReason = "removed"): DocumentOpsPlan {
+export function opsFromDocument(
+	state: OpLogState,
+	documentText: string,
+	retireReason = "removed",
+	options?: { archive?: MemorySections; archiveBase?: ReadonlySet<string> },
+): DocumentOpsPlan {
+	const { archive, archiveBase } = options ?? {};
 	const sections = sectionsFromMarkdown(documentText);
 	if (sections === undefined) {
 		return { ok: false, message: "the document is not a plain four-section bullet document" };
@@ -515,35 +536,53 @@ export function opsFromDocument(state: OpLogState, documentText: string, retireR
 	const used = usedIds(state);
 	const live = new Map(state.entries.map((entry) => [entry.id, entry]));
 	const kept = new Set<string>();
+	const viewed = new Set<string>();
 	const updates: MemoryOp[] = [];
 	const adds: MemoryOp[] = [];
-	for (const section of SECTION_KEYS) {
-		for (const rawEntry of sections[section]) {
-			const normalized = normalizeMemoryEntry(rawEntry);
-			if (normalized === "") continue;
-			const rawId = entryTid(normalized);
-			const body = normalizeMemoryEntry(stripEntryTid(normalized));
-			const existing = rawId === undefined ? undefined : live.get(rawId);
-			if (existing !== undefined && existing.section === section && existing.tier === "core") {
-				kept.add(existing.id);
-				if (existing.text !== body) updates.push({ op: "replace", id: existing.id, text: body });
-				continue;
+	const collect = (view: MemorySections, tier: MemoryTier): string | undefined => {
+		for (const section of SECTION_KEYS) {
+			for (const rawEntry of view[section]) {
+				const normalized = normalizeMemoryEntry(rawEntry);
+				if (normalized === "") continue;
+				const rawId = entryTid(normalized);
+				const body = normalizeMemoryEntry(stripEntryTid(normalized));
+				if (rawId !== undefined) {
+					if (viewed.has(rawId)) return `entry id ${rawId} appears in both the core and the archive view`;
+					viewed.add(rawId);
+				}
+				const existing = rawId === undefined ? undefined : live.get(rawId);
+				if (existing !== undefined && existing.section === section && existing.tier === tier) {
+					kept.add(existing.id);
+					if (existing.text !== body) updates.push({ op: "replace", id: existing.id, text: body });
+					continue;
+				}
+				if (existing !== undefined && existing.section === section) {
+					kept.add(existing.id);
+					updates.push(tier === "core" ? { op: "promote", id: existing.id } : { op: "demote", id: existing.id });
+					if (existing.text !== body) updates.push({ op: "replace", id: existing.id, text: body });
+					continue;
+				}
+				let id: string;
+				if (rawId !== undefined && ENTRY_ID.test(rawId) && !used.has(rawId)) id = rawId;
+				else id = mintEntryId(body, used);
+				used.add(id);
+				adds.push({ op: "add", id, section, text: body, tier });
 			}
-			if (existing !== undefined && existing.section === section && existing.tier === "archive") {
-				kept.add(existing.id);
-				updates.push({ op: "promote", id: existing.id });
-				if (existing.text !== body) updates.push({ op: "replace", id: existing.id, text: body });
-				continue;
-			}
-			let id: string;
-			if (rawId !== undefined && ENTRY_ID.test(rawId) && !used.has(rawId)) id = rawId;
-			else id = mintEntryId(body, used);
-			used.add(id);
-			adds.push({ op: "add", id, section, text: body, tier: "core" });
 		}
+		return undefined;
+	};
+	const coreProblem = collect(sections, "core");
+	if (coreProblem !== undefined) return { ok: false, message: coreProblem };
+	if (archive !== undefined) {
+		const archiveProblem = collect(archive, "archive");
+		if (archiveProblem !== undefined) return { ok: false, message: archiveProblem };
 	}
 	for (const entry of state.entries) {
-		if (entry.tier !== "core" || kept.has(entry.id)) continue;
+		if (kept.has(entry.id)) continue;
+		if (entry.tier === "archive") {
+			if (archive === undefined) continue;
+			if (archiveBase !== undefined && !archiveBase.has(entry.id)) continue;
+		}
 		updates.push({ op: "retire", id: entry.id, reason: retireReason });
 	}
 	const ops = [...updates, ...adds];
@@ -553,38 +592,53 @@ export function opsFromDocument(state: OpLogState, documentText: string, retireR
 	return { ok: true, ops };
 }
 
+/** The baseline a draft batch is materialized over (Batch AD4): both views plus the used-id set. */
+export type MaterializeBaseline = {
+	/** The core view the model was shown, after the pre-prompt retirement plan. */
+	core: MemorySections;
+	/** The archive entries as the fold holds them; the prompt's digest names their ids. */
+	archive: readonly OpLogEntry[];
+	/** Every id already used by the store (live entries, aliases, tombstones, the shown core). */
+	taken: ReadonlySet<string>;
+};
+
 /** What materializing a reply's draft operations produced. */
 export type MaterializedOps =
 	| {
 		ok: true;
 		/** The resulting core view (the document the pipeline gates see). */
 		sections: MemorySections;
+		/** The resulting archive view (Batch AD4), carried to the write path so tier moves land. */
+		archiveSections: MemorySections;
 		/** Tombstones the explicit retire ops created. */
 		retired: Array<{ id: string; title: string; reason: string }>;
-		/** Ids that left the core view through an explicit op (retired or absorbed by a merge). */
+		/** Ids that left the live views through an explicit op (retired or absorbed by a merge). */
 		removed: string[];
 		/** Ids minted for the add ops. */
 		added: string[];
+		/** The archive ids the model was shown; the write path retires archived entries only from this set. */
+		archiveBaseIds: string[];
 	}
 	| { ok: false; error: OpError };
 
 /**
- * Turn a reply's draft operations into the core view they produce, over the shown memory.
+ * Turn a reply's draft operations into both views they produce, over the shown memory (Batch AD4).
  *
- * The baseline is the document the model was shown (ids included); entries without a shown id get the
- * same content-derived id the journal will stamp. `add` ids are minted here against the used-id set
- * the caller passes (so the journal write, which re-derives the target document, keeps the same id),
- * and the whole batch is validated atomically — an invalid op leaves the baseline untouched.
+ * The baseline is the core document the model was shown plus the archive entries it was told about;
+ * entries without a shown id get the same content-derived id the journal will stamp. `add` ids are
+ * minted here against the used-id set the caller passes (so the journal write, which re-derives the
+ * target views, keeps the same id), and the whole batch is validated atomically — an invalid op
+ * leaves the baseline untouched. Promote and demote move an entry between the two views instead of
+ * removing it, which is what lets the pass shed core budget without losing facts.
  */
 export function materializeDraftOps(
-	baseline: MemorySections,
-	taken: ReadonlySet<string>,
+	baseline: MaterializeBaseline,
 	drafts: readonly MemoryOpDraft[],
 ): MaterializedOps {
-	const used = new Set(taken);
+	const used = new Set(baseline.taken);
 	const entries: OpLogEntry[] = [];
 	for (const section of SECTION_KEYS) {
-		for (const rawEntry of baseline[section]) {
+		for (const rawEntry of baseline.core[section]) {
 			const normalized = normalizeMemoryEntry(rawEntry);
 			if (normalized === "") continue;
 			const text = normalizeMemoryEntry(stripEntryTid(normalized));
@@ -593,6 +647,10 @@ export function materializeDraftOps(
 			used.add(id);
 			entries.push({ id, section, tier: "core", text });
 		}
+	}
+	for (const entry of baseline.archive) {
+		used.add(entry.id);
+		entries.push({ ...entry });
 	}
 	const added: string[] = [];
 	const ops: MemoryOp[] = [];
@@ -614,8 +672,19 @@ export function materializeDraftOps(
 	}
 	const applied = applyMemoryOps({ entries, aliases: new Map(), tombstones: [] }, ops, "");
 	if (!applied.ok) return { ok: false, error: applied.error };
-	const live = new Set(applied.state.entries.map((entry) => entry.id));
-	const removed = entries.map((entry) => entry.id).filter((id) => !live.has(id));
+	// Ids that left the CORE view through an explicit operation: retired, merged away, or demoted. A
+	// demoted entry is still live in the archive, but it is a deliberate core removal, so the
+	// regression report and the lost-entry repair must not treat it as a dropped fact (Batch AD4).
+	const appliedCore = new Set(applied.state.entries.filter((entry) => entry.tier === "core").map((entry) => entry.id));
+	const removed = entries.filter((entry) => entry.tier === "core").map((entry) => entry.id).filter((id) => !appliedCore.has(id));
 	const retired = applied.state.tombstones.map((tombstone) => ({ id: tombstone.id, title: tombstone.title, reason: tombstone.reason }));
-	return { ok: true, sections: sectionsFromState(applied.state, "core"), retired, removed, added };
+	return {
+		ok: true,
+		sections: sectionsFromState(applied.state, "core"),
+		archiveSections: sectionsFromState(applied.state, "archive"),
+		retired,
+		removed,
+		added,
+		archiveBaseIds: baseline.archive.map((entry) => entry.id),
+	};
 }

@@ -21,7 +21,7 @@ import { normalizeMemoryWithDrop } from "./document.js";
 import type { RestoredEntry } from "./lost-entry-repair.js";
 import { stripEntryTid } from "./retirement.js";
 import { draftsFromOpsToolArgs } from "./ops-tool.js";
-import { materializeDraftOps } from "./oplog.js";
+import { materializeDraftOps, type MaterializeBaseline } from "./oplog.js";
 import {
 	type MemoryRender,
 	type MemorySectionOverage,
@@ -129,7 +129,7 @@ export async function requestConsolidationText(
 export function resolveReply(
 	completion: CompletionOutcome,
 	allowTools: boolean,
-	ops?: { baseline: MemorySections; taken: ReadonlySet<string> },
+	ops?: MaterializeBaseline,
 ): ResolvedReply | undefined {
 	if (allowTools) {
 		// Throws when the reply called some other tool and carried no text: there is nothing to fall
@@ -157,7 +157,7 @@ export function resolveReply(
 				// the materialized sections then run through the same loss gates and retirement pipeline.
 				const parsedOps = draftsFromOpsToolArgs(parsed);
 				if (parsedOps.ok) {
-					const materialized = materializeDraftOps(ops.baseline, ops.taken, parsedOps.drafts);
+					const materialized = materializeDraftOps(ops, parsedOps.drafts);
 					if (!materialized.ok) {
 						throw new Error(`the ${RECORD_MEMORY_TOOL.name} operation batch is invalid (${materialized.error.code} at op ${materialized.error.index}): ${materialized.error.message}`);
 					}
@@ -174,6 +174,8 @@ export function resolveReply(
 						opsRetired: materialized.retired,
 						opsRemoved: materialized.removed,
 						opsAdded: materialized.added,
+						archiveSections: materialized.archiveSections,
+						archiveBaseIds: materialized.archiveBaseIds,
 					};
 				}
 			}
@@ -312,5 +314,10 @@ export function replyIsSemanticallyEmpty(resolved: ResolvedReply, render: Memory
 	if (resolved.sections === undefined) {
 		return isHeadingOnlyDocument(resolved.result.memory) || isConversationalOpaque(resolved.result.memory, storedText);
 	}
+	// Batch AD4: an operation batch whose core view is empty is still a real memory when the archive
+	// holds entries (a demote of the last core entry, or an archive-only add on a fresh store). The
+	// gate exists to stop a conversational reply from hollowing a stored document, not to refuse a
+	// deliberate tier move that keeps every fact.
+	if (resolved.archiveSections !== undefined && !sectionsSemanticallyEmpty(resolved.archiveSections)) return false;
 	return sectionsSemanticallyEmpty(resolved.sections) || (render !== undefined && isHeadingOnlyDocument(render.text));
 }

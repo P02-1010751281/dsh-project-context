@@ -430,17 +430,18 @@ function toolCallFixture(root, argumentsText) {
 	return { calls, ctx, agent };
 }
 
-test("the operation-log tool is strict-by-construction and declares the four operation arrays", () => {
+test("the operation-log tool is strict-by-construction and declares the six operation arrays", () => {
 	assert.equal(RECORD_MEMORY_OPS_TOOL.name, "record_memory");
 	const parameters = RECORD_MEMORY_OPS_TOOL.parameters;
 	assert.equal(parameters.additionalProperties, false);
 	assert.deepEqual(parameters.required, ["ops", "context"]);
 	const ops = parameters.properties.ops;
 	assert.equal(ops.additionalProperties, false);
-	assert.deepEqual(ops.required, ["add", "replace", "merge", "retire"]);
-	for (const key of ["add", "replace", "merge", "retire"]) {
+	assert.deepEqual(ops.required, ["add", "replace", "merge", "retire", "promote", "demote"]);
+	for (const key of ["add", "replace", "merge", "retire", "promote", "demote"]) {
 		assert.equal(ops.properties[key].type, "array", `${key} is an array`);
 	}
+	assert.deepEqual(ops.properties.add.items.required, ["section", "text", "tier"], "add names its tier");
 	const flat = JSON.stringify(parameters);
 	for (const banned of ["maxItems", "maxLength", "$ref", "anyOf", "oneOf"]) assert.ok(!flat.includes(banned), banned);
 });

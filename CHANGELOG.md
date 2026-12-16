@@ -10,6 +10,26 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**Batch AD4：核心/档案的提示词规则、升降级操作与回执（2026-12-16）**
+
+- 整理提示词：`src/project-memory/prompt.ts` 新增 `CORE_ARCHIVE_RULE`（核心每轮注入、只放无条件成立的规则与身份，档案按需检索、放流程与细节）与 `archiveDigestRule` / `archiveDigestBlock`（`<archive-index>` 块列段、id、标题，上限 100 条 / 6000 字符，超出点名省略条数）；`MEMORY_OP_LOG_SURVIVAL_CAPTION` 说明降级不是丢失，核心到 cap 时用 `demote` 而不是 `retire`。`src/project-memory/consolidate.ts` 在 v1 操作日志下把 archive 摘要注入整理提示，并给物化基线带上档案条目，使模型能按 id promote/demote。
+- 工具形状：`RECORD_MEMORY_OPS_TOOL` 的 ops 增加 `promote`、`demote` 数组（required 六组），`add` 增加必填 `tier`（core/archive）；`draftsFromOpsToolArgs` 解析它们；`MemoryOpDraft` 增加 promote/demote；`materializeDraftOps` 的基线扩展为 `{core, archive, taken}`，输出 `archiveSections` 与 `archiveBaseIds`，`removed` 只记离开核心视图的 id（含 demote），降级不再被回归报告当成丢条。
+- 写路径：`opsFromDocument` 接受可选目标 archive 视图与 `archiveBase`：档案条目进入核心文档→`promote`，核心条目进入目标档案视图→`demote`，档案正文变化→`replace`，新档案条目→`add tier:"archive"`，本 pass 见过的旧档案条目缺席→`retire`（未见过的并发新档案条目不删）；`recordMemoryDocument` 透传 `archive`/`archiveBase` 并在落地时回传 `promoted`/`demoted` 计数；`consolidate.ts`→`update.ts` 贯通 `archiveSections`/`archiveBaseIds`；`replyIsSemanticallyEmpty` 在操作批次带非空档案时不再把空核心判为语义空，使“核心清空 + 档案新增/全量降级”能落地。
+- 回执：`ConsolidateReport` 增加 `promoted`/`demoted`（只记真正落地的写入）；`memoryUpdateReply` 中英双语在首行 counts 与正文两行报告提升/降级，降级行点明仍可用 `/memory find` 或 `/memory show <id>` 读取。
+- 用例（`test/memory-promotion.test.mjs` 10 条，`test/memory-oplog.test.mjs` 的 schema 断言更新为六组）：
+  `the operation-log tool declares promote and demote, and add names its tier`、
+  `materialization moves entries between the two views and reports what left the core`、
+  `a promote and a demote land as tier moves in the journal, not as retires`、
+  `an entry added straight to the archive stays out of MEMORY.md and in the archive view`、
+  `an archive-only add lands on a store whose core view is empty`、
+  `a demote lets a full core land instead of being refused lossy`、
+  `an archived entry can be retired by id and is not re-added`、
+  `the write diff never retires an archive entry the pass was not shown`、
+  `the archive digest is bounded and names how many entries it left out`、
+  `the update receipt reports promoted and demoted counts in both languages and omits zeros`。
+- 变异校验（10 个；每个都先 `pnpm build` 编译、确认标记进入 `lib/`、打红具名用例，再经 `sha256sum -c` 从 `/tmp/src-ad4` 还原）：① ops 工具 required 丢掉 promote/demote；② promote id 被转大写；③ 档案基线被物化成 core；④ 写路径忽略目标 archive 视图（demote 变 retire）；⑤ archive 摘要多列一行；⑥ 回执首行漏掉 demoted 计数；⑦ 回执 promoted 计数多 1；⑧ demote 条目仍 live 而进不了 removed；⑨ archiveBase 守卫反转；⑩ 空核心的语义空闸忽略档案。证据 `.agents/evidence/2026-12-16-ad4-promotion/README.md`。
+- 文档：`README.md`、`docs/architecture.md`、`docs/settings.md`、`docs/GLOSSARY.md` 与 `docs/batch-ad-memory-mechanism-spec.md`（AD4 状态）。
+
 **Batch AD3：核心/档案两份视图、`coreChars` 与注入切换（2026-12-16）**
 
 - 新增共享设置键 `coreChars`（默认 16000，范围 4000–200000），接 `config.ts`、`settings.ts`、

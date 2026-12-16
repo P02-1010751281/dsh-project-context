@@ -176,6 +176,13 @@ export type ConsolidateReport = {
      * journal, or an operation rejection such as `invalid-entry`). Nothing landed.
      */
     writeRefused?: string;
+    /**
+     * Batch AD4: entries the landed operation batch moved from the archive into the core (`promoted`)
+     * and from the core into the archive (`demoted`). Counted from the ops that actually landed, so a
+     * refused or legacy write reports 0.
+     */
+    promoted: number;
+    demoted: number;
 };
 /** The no-loss half of a report: nothing landed and nothing was dropped. */
 export type ConsolidateLoss = Omit<ConsolidateReport, "status">;

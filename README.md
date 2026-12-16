@@ -39,7 +39,7 @@ dsh --profile web --dump-config | grep -A3 project-         # 验证
 | `/context find <query>` | 只读检索 `.agents/memory`：记忆条目、CONTEXT.md、任务文档、每个会话的元数据，以及最近 20 个会话的 `HANDOFF.md` / `session.jsonl`（按事件正文投影，行号取 JSONL 行）；输出 Top 8（同一文档最多 3 条），带 `path:line` 与原文行。排序＝整串 > 全词 > 任一词，同分新到旧；英文按词边界（`cat` 不命中 `catalog`），中文按相邻 bigram 兜底。不调模型、不建索引、不写盘 |
 | `/context export [--write]` | 打印 `AGENTS.md` 兼容的四节摘要（Project / Invariants / Pitfalls + 指针）；`--write` 只写 `.agents/memory/EXPORT.md`，**永不改项目自己的 `AGENTS.md`**；同一份记忆重复导出字节稳定 |
 | `/context task` | 列出任务（slug / 状态 / 标题 / 绑定会话数 / 未完成 todo 数 / 最近活动）；`/context task <slug>` 绑定；`new` 新建并绑定；`none` 解绑；`archive` / `activate` 改状态 |
-| `/memory update` | 立即整理一次（②）：更新 MEMORY.md 与 CONTEXT.md；回执按实际结果区分已更新 / 被截断 / 无新内容 / 被去重 / 失败 |
+| `/memory update` | 立即整理一次（②）：更新 MEMORY.md 与 CONTEXT.md；回执按实际结果区分已更新 / 被截断 / 无新内容 / 被去重 / 失败，并报告本次提升进核心 / 降级到档案的条目数（v1 操作日志下） |
 | `/memory find <关键词>` | 只读：搜核心与档案两份视图，按标题与正文匹配排序，打印前 5 条（层 · 段 · id · 标题）与总数；目录缺失、过期或记忆日志不可读时各有具名回执 |
 | `/memory show <id>` | 只读：按 id 打印核心或档案条目的层、段、id 与完整正文；旧 id 先经别名表解析 |
 | `/memory retire <id>` | 把核心或档案条目移出并记墓碑；档案条目写一条 `retire` 操作，核心渲染不变 |

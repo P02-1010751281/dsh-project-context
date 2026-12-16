@@ -111,7 +111,7 @@ docs/                  机制文档、规格与索引（docs/README.md）
 - 权威：journal 是记忆唯一的权威，`MEMORY.md` 是派生（`src/project-memory/load.ts:151`；损坏行跳过并计数，整份不可读时 fail closed）。v1 日志的核心视图按 `coreChars` 渲染、校验与注入（Batch AD3）；legacy 整篇文档仍按 `maxMemoryChars`。
 - 归档权威：`session.jsonl`；`INDEX.md` 由 `reconcileSessionIndexOnce`（`src/project-context/session-index.ts:495`）按目录重建，无行数截断。
 - 派生目录：`index.json` 从两份记忆视图重建（`src/project-memory/views.ts` 的 `readMemoryViews`：journal 折叠出的核心与档案条目、别名；比 journal 新的外部手改渲染覆盖核心视图），重建点在整理 pass 落地写之后、`/memory prune --apply`、`agent/created` 的 ensure；目录 mtime 早于 `MEMORY.md` 或 `memory.jsonl`、或目录损坏时视为不存在，注入行消失、`/memory find` 报过期，不阻塞提示组装。`/memory find` 搜核心与档案并在行首标层，`/memory show <id>` 先把 id 经别名表解析再打印任一层条目的正文；两者都是只读。`/memory retire <id>` 也能退役档案条目（写一条 `retire` op，核心渲染不变）。
-- 派生文档：`MEMORY.archive.md` 由档案视图渲染（`src/project-memory/archive-doc.ts` 的 `renderArchiveDocument`/`writeArchiveDocument`，无渲染 cap），v1 写入落地后重建，`agent/created` 的 `ensureArchiveDocument` 补建或删除空档案；提示注入只含核心视图，档案文档存在且不比 `memory.jsonl` 旧时多一行 `Archive:` 指针（`archiveInjectionLineSync`），否则那一行消失。
+- 派生文档：`MEMORY.archive.md` 由档案视图渲染（`src/project-memory/archive-doc.ts` 的 `renderArchiveDocument`/`writeArchiveDocument`，无渲染 cap），v1 写入落地后重建，`agent/created` 的 `ensureArchiveDocument` 补建或删除空档案；提示注入只含核心视图，档案文档存在且不比 `memory.jsonl` 旧时多一行 `Archive:` 指针（`archiveInjectionLineSync`），否则那一行消失。`promote`/`demote` 操作只移动 `tier`，不改条目 id 与正文；整理提示词给出核心/档案分工（`CORE_ARCHIVE_RULE`）与降级作为核心超预算时的出口，回执报告本次落地的提升/降级条数。
 - 忽略规则在 `src/shared/gitignore.ts:25`。
 
 ## 9 外部服务
@@ -127,9 +127,9 @@ docs/                  机制文档、规格与索引（docs/README.md）
    `throttle` 表（`src/project-memory/consolidate.ts:62`）。
 3. 读入：`loadMemory`（`src/project-memory/load.ts:151`）+ 上下文，再经 `fitMemoryInput` 按输出预算裁一次（`src/shared/conversation.ts:41`）。
 4. 模型调用：`requestPluginTextWithMeta`（`src/shared/model-call.ts:192`）；`tools` 被拒时换一次无工具重试。
-5. 解析回复：`resolveReply`（`src/project-memory/reply.ts:129`）优先 `record_memory` 工具调用，其次四段 Markdown，最后不透明文本。
+5. 解析回复：`resolveReply`（`src/project-memory/reply.ts:129`）优先 `record_memory` 工具调用（开操作日志时是 `add`/`replace`/`merge`/`retire`/`promote`/`demote` 的原子批次，Batch AD4），其次四段 Markdown，最后不透明文本。操作批次在核心视图之外还物化出档案视图（`materializeDraftOps`），写路径把两视图的差异落成 journal 操作：核心文档里的档案 id 是 `promote`、档案视图里的核心 id 是 `demote`、新档案条目是带 `tier: "archive"` 的 `add`；提示里的 `<archive-index>` 用 id/段/标题摘要（上限 100 条 / 6000 字符）让模型能按 id 指定升降级。
 6. 有损闸（tier C）：会丢整条目的回复先定向重试，仍丢则整次拒绝、零写入，状态 `lossy-refused`
-   （判定 `src/project-memory/consolidate.ts:477` 的 `memoryLossyRefused`，回执行 `memoryUpdateReply`（`src/project-memory/report.ts:310`））。
+   （判定 `src/project-memory/consolidate.ts:486` 的 `memoryLossyRefused`，回执行 `memoryUpdateReply`（`src/project-memory/report.ts:322`））。
 7. 回填闸：tier C 与退休之后补回措辞级丢失（`src/project-memory/lost-entry-repair.ts:119`），`no-room` 时不写。
 8. 渲染：`renderMemoryDocument` 只在到 cap 时丢整条目（`src/project-memory/sections.ts:173`）。
 9. 落盘：`withMemoryLock`（`src/shared/lock.ts:213`）→ `backupMemoryBeforeWrite`（`src/project-memory/backup.ts:33`）→ `recordMemoryDocument`（`src/project-memory/record.ts:106`，基线变了就拒绝 `src/project-memory/record.ts:116`）→ `writeAtomic`（`src/shared/files.ts:68`）→ 锁内重建检索目录（`rebuildCatalog`，`src/project-memory/retrieval.ts`）→ 上下文文档（`contextPath`，`src/project-memory/update.ts:282`）。

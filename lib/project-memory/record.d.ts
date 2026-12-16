@@ -6,15 +6,22 @@
  */
 import { readMemoryJournal } from "./journal.js";
 import { type MemoryOp } from "./oplog.js";
+import { type MemorySections } from "./sections.js";
 /**
  * True when what is on disk now is a different, non-empty document than the one this pass read, so
  * publishing the reply would overwrite a newer edit. Exported because the pre-publish check is
  * otherwise only reachable through a race.
  */
 export declare function nextRenderSupersedes(renderKey: string, nowKey: string, publishKey: string): boolean;
-/** What one write of the memory document did: published the reply, or kept newer stored bytes. */
+/**
+ * What one write of the memory document did: published the reply, or kept newer stored bytes.
+ * `promoted`/`demoted` (Batch AD4) count the tier moves the operation-log batch actually carried; they
+ * are absent on the legacy whole-document path, which has no tiers to move.
+ */
 export type MemoryWriteResult = {
     written: true;
+    promoted?: number;
+    demoted?: number;
 } | {
     written: false;
     kept: string;
@@ -52,13 +59,17 @@ export declare function adoptExternalEdit(projectRoot: string, limit?: number, p
  * @param text - the new memory document.
  * @param limit - the legacy character cap; the project's `maxMemoryChars`.
  * @param options - `basisKey` opts into the stale-reply refusal; `coreChars` is the v1 core render
- * budget (Batch AD3) used by every operation-log write.
+ * budget (Batch AD3) used by every operation-log write; `archive` is the desired archive view (Batch
+ * AD4) the operation batch materialized, so the diff emits promote/demote/archive-add instead of
+ * treating a demoted entry as retired.
  * @returns whether the reply was published, and the bytes that stayed effective when it was not.
  */
 export declare function recordMemoryDocument(projectRoot: string, text: string, limit?: number, options?: {
     basisKey?: string;
     opLog?: boolean;
     coreChars?: number;
+    archive?: MemorySections;
+    archiveBase?: ReadonlySet<string>;
 }): Promise<MemoryWriteResult>;
 /**
  * Record one operation batch (the tool-shape write path). The add ids were minted by the caller

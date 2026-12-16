@@ -42,9 +42,9 @@ export type MemoryOp = {
     id: string;
 };
 /**
- * What a reply may ask for (Batch AD1): `add` has no id yet; the code mints it when the batch is
- * materialized. Tier moves are part of the journal vocabulary but not of the AD1 reply shape — the
- * core-only render cannot show an archive entry to name, so AD3/AD4 add promote/demote to the prompt.
+ * What a reply may ask for: `add` has no id yet; the code mints it when the batch is materialized.
+ * Batch AD4 adds the tier moves to the reply shape, because the prompt now shows the archive view's
+ * ids (digest) and the per-turn core budget needs a way to shed entries without retiring them.
  */
 export type MemoryOpDraft = {
     op: "add";
@@ -63,6 +63,12 @@ export type MemoryOpDraft = {
     op: "retire";
     id: string;
     reason: string;
+} | {
+    op: "promote";
+    id: string;
+} | {
+    op: "demote";
+    id: string;
 };
 /** Tombstones derived from `retire` operations: the id, the day and the title the fact left with. */
 export type OpLogTombstone = {
@@ -219,34 +225,65 @@ export type DocumentOpsPlan = {
  * Entries are matched by the ids the document carries: same section and text means no op, a changed
  * body is `replace`, an archived entry brought into the document is `promote`, and any other new
  * entry gets a fresh id (the recorded id when it is a valid unused one, else minted against the used
- * set). Core entries the document no longer carries are retired; archived entries are left alone.
+ * set). Core entries the document no longer carries are retired; archived entries are left alone
+ * unless `archive` is supplied.
+ *
+ * Batch AD4: when `archive` is given, it is the desired archive view the pass materialized (core +
+ * archive entries), so the same diff covers the whole store: an archived entry in the document is
+ * promoted, a core entry missing from the document but present in the archive is demoted (not
+ * retired), an archived entry whose body changed is replaced, a new archive entry is added with
+ * `tier: "archive"`, and any entry absent from both views is retired. Without `archive` the old
+ * core-only rule stands, so every existing caller keeps its bytes.
+ *
+ * `archiveBase` is the set of archive ids the pass was shown. An archived entry missing from the
+ * desired archive view is retired only when it was in that set, so an archive entry another host
+ * added after the prompt is never deleted by this pass's diff; core entries are always authoritative
+ * because the core document is the complete per-turn view.
  */
-export declare function opsFromDocument(state: OpLogState, documentText: string, retireReason?: string): DocumentOpsPlan;
+export declare function opsFromDocument(state: OpLogState, documentText: string, retireReason?: string, options?: {
+    archive?: MemorySections;
+    archiveBase?: ReadonlySet<string>;
+}): DocumentOpsPlan;
+/** The baseline a draft batch is materialized over (Batch AD4): both views plus the used-id set. */
+export type MaterializeBaseline = {
+    /** The core view the model was shown, after the pre-prompt retirement plan. */
+    core: MemorySections;
+    /** The archive entries as the fold holds them; the prompt's digest names their ids. */
+    archive: readonly OpLogEntry[];
+    /** Every id already used by the store (live entries, aliases, tombstones, the shown core). */
+    taken: ReadonlySet<string>;
+};
 /** What materializing a reply's draft operations produced. */
 export type MaterializedOps = {
     ok: true;
     /** The resulting core view (the document the pipeline gates see). */
     sections: MemorySections;
+    /** The resulting archive view (Batch AD4), carried to the write path so tier moves land. */
+    archiveSections: MemorySections;
     /** Tombstones the explicit retire ops created. */
     retired: Array<{
         id: string;
         title: string;
         reason: string;
     }>;
-    /** Ids that left the core view through an explicit op (retired or absorbed by a merge). */
+    /** Ids that left the live views through an explicit op (retired or absorbed by a merge). */
     removed: string[];
     /** Ids minted for the add ops. */
     added: string[];
+    /** The archive ids the model was shown; the write path retires archived entries only from this set. */
+    archiveBaseIds: string[];
 } | {
     ok: false;
     error: OpError;
 };
 /**
- * Turn a reply's draft operations into the core view they produce, over the shown memory.
+ * Turn a reply's draft operations into both views they produce, over the shown memory (Batch AD4).
  *
- * The baseline is the document the model was shown (ids included); entries without a shown id get the
- * same content-derived id the journal will stamp. `add` ids are minted here against the used-id set
- * the caller passes (so the journal write, which re-derives the target document, keeps the same id),
- * and the whole batch is validated atomically — an invalid op leaves the baseline untouched.
+ * The baseline is the core document the model was shown plus the archive entries it was told about;
+ * entries without a shown id get the same content-derived id the journal will stamp. `add` ids are
+ * minted here against the used-id set the caller passes (so the journal write, which re-derives the
+ * target views, keeps the same id), and the whole batch is validated atomically — an invalid op
+ * leaves the baseline untouched. Promote and demote move an entry between the two views instead of
+ * removing it, which is what lets the pass shed core budget without losing facts.
  */
-export declare function materializeDraftOps(baseline: MemorySections, taken: ReadonlySet<string>, drafts: readonly MemoryOpDraft[]): MaterializedOps;
+export declare function materializeDraftOps(baseline: MaterializeBaseline, drafts: readonly MemoryOpDraft[]): MaterializedOps;

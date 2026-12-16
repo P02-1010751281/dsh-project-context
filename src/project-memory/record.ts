@@ -14,7 +14,7 @@ import { loadMemory, readMemorySource, readRenderWithMtime, renderIsNewerThanJou
 import { decodePoisonedMemory, memoryComparisonKey } from "./poison.js";
 import { withMemoryLock } from "../shared/lock.js";
 import { applyMemoryBatch, foldOpLog, opsFromDocument, sectionsFromState, type MemoryOp, type OpLogState } from "./oplog.js";
-import { renderMemoryDocument } from "./sections.js";
+import { renderMemoryDocument, type MemorySections } from "./sections.js";
 import { writeArchiveDocument } from "./archive-doc.js";
 
 /**
@@ -31,8 +31,14 @@ function renderKeyOf(raw: string, limit: number): string {
 	return raw.trim() ? memoryComparisonKey(raw, limit) : "";
 }
 
-/** What one write of the memory document did: published the reply, or kept newer stored bytes. */
-export type MemoryWriteResult = { written: true } | { written: false; kept: string; refused?: string };
+/**
+ * What one write of the memory document did: published the reply, or kept newer stored bytes.
+ * `promoted`/`demoted` (Batch AD4) count the tier moves the operation-log batch actually carried; they
+ * are absent on the legacy whole-document path, which has no tiers to move.
+ */
+export type MemoryWriteResult =
+	| { written: true; promoted?: number; demoted?: number }
+	| { written: false; kept: string; refused?: string };
 
 /**
  * Fold an edit made outside the plugin (a hand edit, or an older build's render) into the journal so
@@ -100,14 +106,16 @@ export async function adoptExternalEdit(
  * @param text - the new memory document.
  * @param limit - the legacy character cap; the project's `maxMemoryChars`.
  * @param options - `basisKey` opts into the stale-reply refusal; `coreChars` is the v1 core render
- * budget (Batch AD3) used by every operation-log write.
+ * budget (Batch AD3) used by every operation-log write; `archive` is the desired archive view (Batch
+ * AD4) the operation batch materialized, so the diff emits promote/demote/archive-add instead of
+ * treating a demoted entry as retired.
  * @returns whether the reply was published, and the bytes that stayed effective when it was not.
  */
 export async function recordMemoryDocument(
 	projectRoot: string,
 	text: string,
 	limit: number = MAX_MEMORY_CHARS,
-	options: { basisKey?: string; opLog?: boolean; coreChars?: number } = {},
+	options: { basisKey?: string; opLog?: boolean; coreChars?: number; archive?: MemorySections; archiveBase?: ReadonlySet<string> } = {},
 ): Promise<MemoryWriteResult> {
 	const file = memoryJournalFile(projectRoot);
 	const opLimit = options.coreChars ?? limit;
@@ -133,13 +141,13 @@ export async function recordMemoryDocument(
 			return { written: false, kept: (await loadMemory(projectRoot, limit, opLimit)).text, refused: "legacy-write-refused" };
 		}
 		return recordWithOps(projectRoot, limit, opLimit, options, renderKey, (state) => {
-			const plan = opsFromDocument(state, text, "removed-by-pass");
+			const plan = opsFromDocument(state, text, "removed-by-pass", { archive: options.archive, archiveBase: options.archiveBase });
 			return plan.ok ? plan : { ok: false, message: plan.message, refused: "invalid-entry" };
 		});
 	}
 	if (options.opLog === true) {
 		return recordWithOps(projectRoot, limit, opLimit, options, renderKey, (state) => {
-			const plan = opsFromDocument(state, text, "removed-by-pass");
+			const plan = opsFromDocument(state, text, "removed-by-pass", { archive: options.archive, archiveBase: options.archiveBase });
 			return plan.ok ? plan : { ok: false, message: plan.message, refused: "invalid-entry" };
 		});
 	}
@@ -193,7 +201,7 @@ async function recordWithOps(
 	projectRoot: string,
 	limit: number,
 	coreLimit: number,
-	options: { basisKey?: string },
+	options: { basisKey?: string; archive?: MemorySections; archiveBase?: ReadonlySet<string> },
 	renderKey: string,
 	plan: (state: OpLogState) => OpBatchPlan,
 ): Promise<MemoryWriteResult> {
@@ -234,6 +242,8 @@ async function recordWithOps(
 	const day = new Date().toISOString().slice(0, 10);
 	let publishText: string;
 	let finalState: OpLogState;
+	let promoted = 0;
+	let demoted = 0;
 	if (planned.ops.length === 0) {
 		// The document equals the fold: there is no operation to record (an empty batch is invalid by
 		// the frozen model), so only the canonical render is refreshed, byte for byte what the fold holds.
@@ -249,6 +259,10 @@ async function recordWithOps(
 		}
 		finalState = checked.state;
 		publishText = checked.render.text;
+		for (const op of planned.ops) {
+			if (op.op === "promote") promoted += 1;
+			else if (op.op === "demote") demoted += 1;
+		}
 	}
 	// The pre-publish race check compares the bytes on disk with these same bytes: the cap must be the
 	// one the on-disk render was written under (legacy: maxMemoryChars; v1: coreChars), not the cap the
@@ -265,7 +279,7 @@ async function recordWithOps(
 	await ensureMemoryGitignore(memoryDir(projectRoot));
 	await writeAtomic(memoryFile(projectRoot), publishText);
 	if (journalV1 || planned.ops.length > 0) await writeArchiveDocument(projectRoot, finalState);
-	return { written: true };
+	return { written: true, promoted, demoted };
 }
 
 /**

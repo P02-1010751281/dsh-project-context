@@ -31,6 +31,10 @@ export type ResolvedReply = {
     opsRemoved?: string[];
     /** Batch AD1: ids minted for the model's add operations. */
     opsAdded?: string[];
+    /** Batch AD4: the archive view the reply's operation batch produced; absent for text replies. */
+    archiveSections?: MemorySections;
+    /** Batch AD4: the archive ids the model was shown; the write path retires archived entries only from this set. */
+    archiveBaseIds?: string[];
 };
 /**
  * Which half of batch Q2's merge could not be read: the stored document (nothing to merge into) or the
@@ -181,5 +185,13 @@ export type ConsolidationOutcome = {
         added: [string, string][];
         ids?: string[];
     };
+    /**
+     * Batch AD4: the archive view the operation batch materialized, carried to the write path so a
+     * demote lands as a tier move instead of a retire. Absent for every reply without an operation batch
+     * (text fallback, refusal), where the write path keeps its core-only diff.
+     */
+    archiveSections?: MemorySections;
+    /** Batch AD4: the archive ids this pass was shown, paired with {@link archiveSections}. */
+    archiveBaseIds?: string[];
 };
 export {};

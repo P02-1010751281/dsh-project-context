@@ -6,6 +6,7 @@
  */
 import { type PluginConfig } from "../shared/config.js";
 import { type MemoryEntryState } from "./entry-states.js";
+import type { SectionKey } from "./oplog.js";
 import { type MemorySectionOverage } from "./sections.js";
 /**
  * The cross-project boundary, stated as a rule.
@@ -54,8 +55,37 @@ export declare const CONSOLIDATION_PROMPT_RULES: readonly string[];
 /** The no-op rule for the operation-log tool: an empty ops batch is the answer, not prose. */
 export declare const NO_OP_RULE_OPS = "A pass with nothing to change still returns the tool call: send the ops object with all four arrays empty plus the context, instead of replying that there is nothing to do \u2014 a conversational reply is not a memory document, and the write path refuses it, leaving the stored memory untouched.";
 /**
- * The fixed instructions when `memoryOpLog` is on (Batch AD1): the model submits operations instead of
- * the whole document. The fallback text reply keeps the old four-section memory_markdown shape.
+ * The core/archive split (Batch AD4): what stays in the per-turn core, what is demoted to the archive,
+ * and when an archived entry earns promotion. The budget number itself is stated by `memoryBudgetRule`.
+ */
+export declare const CORE_ARCHIVE_RULE = "Each entry lives in one of two views. The core view (MEMORY.md) is injected into every turn and its total is capped, so keep there only what must be read unconditionally: hard invariants, recurring pitfalls, the project's identity and pointers that change every decision. The archive view is not injected; it is searched on demand with /memory find and read with /memory show <id>, so it holds procedures, details, measurements and history. Add each new entry with its tier: core for an unconditional rule, archive for anything needed only when its topic comes up. When the core approaches or exceeds its cap, demote the least universally needed entries with demote {id} instead of retiring them \u2014 demoting keeps the fact in the archive and only removes it from the per-turn prompt. Promote {id} only when an archived entry must apply on every turn; never promote merely because it is interesting. Never retire or shorten a still-true entry to make room in the core.";
+/** How many archive entries one digest lists, and the character ceiling on that block. */
+export declare const ARCHIVE_DIGEST_MAX_LINES = 100;
+export declare const ARCHIVE_DIGEST_MAX_CHARS = 6000;
+/**
+ * The archive digest the operation-log prompt carries (Batch AD4): id, section and title of archived
+ * entries, so the model can name one to promote. Titles only — the full body is not shown, so the
+ * rule below forbids blind rewrites of an archive entry. Bounded in lines and characters; the omitted
+ * count is named rather than silently dropped.
+ * @param entries - archived entries in document order.
+ */
+export declare function archiveDigestRule(entries: readonly {
+    id: string;
+    section: SectionKey;
+    text: string;
+}[]): string;
+/**
+ * Where one archive digest block goes in the prompt: with the memory it describes, never inside the
+ * injected core.
+ * @param entryCount - how many archive entries exist, so an empty archive adds no block.
+ * @param digest - the block text from {@link archiveDigestRule}.
+ * @returns the lines to append, or an empty array.
+ */
+export declare function archiveDigestBlock(entryCount: number, digest: string): string[];
+/**
+ * The fixed instructions when `memoryOpLog` is on (Batch AD1; Batch AD4 adds the tier moves): the
+ * model submits operations instead of the whole document. The fallback text reply keeps the old
+ * four-section memory_markdown shape.
  */
 export declare const MEMORY_OP_LOG_PROMPT_RULES: readonly string[];
 /**
@@ -94,7 +124,7 @@ export declare const MEMORY_SURVIVAL_CAPTION = "The existing-memory block below 
  * The survival caption when the reply is an operation batch (Batch AD1): unchanged entries need no
  * operation at all, so "must reappear" would be read as "add them again".
  */
-export declare const MEMORY_OP_LOG_SURVIVAL_CAPTION = "The existing-memory block below is what has to survive this pass: entries you do not operate on stay as they are, and an entry that is still true must not be retired or replaced \u2014 send only the operations that change memory (new facts, rewrites, merges, retirements). Do not re-add entries that are already there; a document that does not fit its cap is fixed by merging duplicates and pointing at a skill or document the entry itself already names \u2014 not by dropping entries and not by shortening a still-true entry's wording.";
+export declare const MEMORY_OP_LOG_SURVIVAL_CAPTION = "The existing-memory block below is what has to survive this pass: entries you do not operate on stay as they are, and an entry that is still true must not be retired or replaced \u2014 send only the operations that change memory (new facts, rewrites, merges, retirements, promotions, demotions). Demoting an entry to the archive is not a loss: the fact stays stored and searchable, only its per-turn injection stops. Do not re-add entries that are already there; a core that does not fit its cap is fixed by demoting the least universally needed entries or merging duplicates and pointing at a skill or document the entry itself already names \u2014 not by dropping entries and not by shortening a still-true entry's wording.";
 /**
  * The memory layout the pass actually writes, stated with the real per-section budgets.
  *

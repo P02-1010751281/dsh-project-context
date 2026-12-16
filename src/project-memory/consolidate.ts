@@ -19,7 +19,7 @@ import { MAX_CONSOLE_REPLY_CHARS, replyHead } from "../shared/text.js";
 import { type MemoryRender, type MemorySections, RECORD_MEMORY_TOOL, renderMemoryDocument, sectionsFromMarkdown } from "./sections.js";
 import { readTombstones, tombstoneDigestLines } from "./retired.js";
 import { type RetirementResult, documentIds, entryTid, readEntryDates, retireReply, retireWithinBudget } from "./retirement.js";
-import { emptyOpLogState, foldOpLog, usedIds } from "./oplog.js";
+import { emptyOpLogState, foldOpLog, usedIds, type MaterializeBaseline } from "./oplog.js";
 import { RECORD_MEMORY_OPS_TOOL } from "./ops-tool.js";
 import { repairLostEntries } from "./lost-entry-repair.js";
 import type { ConsolidationOutcome, ResolvedReply } from "./consolidate-types.js";
@@ -31,6 +31,8 @@ import {
 	MEMORY_OP_LOG_SURVIVAL_CAPTION,
 	MEMORY_SURVIVAL_CAPTION,
 	TRUNCATED_REPLY_RULE,
+	archiveDigestBlock,
+	archiveDigestRule,
 	expiryRuleFor,
 	memoryBudgetRule,
 	memoryLossRetryRule,
@@ -206,10 +208,13 @@ export function consolidateProjectState(
 			if (rendered.sectionDropped === 0 && rendered.itemTruncated === 0) promptMemory = rendered.text;
 			else await logError(projectRoot, "memory", `the stored memory could not be re-rendered cleanly, so the pass is shown it verbatim: ${rendered.droppedItems} whole entry(ies) would have been dropped from ${rendered.sectionDropped} section(s)`);
 		}
-		// Batch AD1: when the operation log is on, the reply is an operation batch over the shown memory.
-		// The journal fold supplies the used-id set add ids are minted against, so the id this pass
-		// materializes is the id the write path records (the write re-derives the same target document).
-		let opsBaseline: { baseline: MemorySections; taken: ReadonlySet<string> } | undefined;
+		// Batch AD1/AD4: when the operation log is on, the reply is an operation batch over the shown
+		// memory plus the archive view. The journal fold supplies the used-id set add ids are minted
+		// against, so the id this pass materializes is the id the write path records; the archive entries
+		// let promote/demote name an archived entry, and the digest tells the model which ids exist.
+		let opsBaseline: MaterializeBaseline | undefined;
+		let archiveDigest = "";
+		let archiveCount = 0;
 		if (config.memoryOpLog) {
 			const journalFile = memoryJournalFile(projectRoot);
 			const journalNow = await readMemoryJournal(journalFile);
@@ -226,7 +231,10 @@ export function consolidateProjectState(
 					if (tid !== undefined) taken.add(tid);
 				}
 			}
-			opsBaseline = { baseline, taken };
+			const archive = folded.state.entries.filter((entry) => entry.tier === "archive");
+			opsBaseline = { core: baseline, archive, taken };
+			archiveDigest = archiveDigestRule(archive);
+			archiveCount = archive.length;
 		}
 		const target = resolveTarget(agent, config);
 		if (!target) throw new Error("no provider/model available for the learn pass: route one request, set AgentOptions, or configure provider+model");
@@ -308,6 +316,7 @@ export function consolidateProjectState(
 			"<existing-memory>",
 			input.text || "(none)",
 			"</existing-memory>",
+			...archiveDigestBlock(archiveCount, archiveDigest),
 			"",
 			"<existing-context>",
 			input.contextText || "(none)",
@@ -658,6 +667,8 @@ export function consolidateProjectState(
 			...(restoredEntries === undefined ? {} : { restoredEntries }),
 			...(unrestoredEntries === undefined ? {} : { unrestoredEntries }),
 			...(retirement === undefined ? {} : { retirement }),
+			...(resolved.archiveSections === undefined ? {} : { archiveSections: resolved.archiveSections }),
+			...(resolved.archiveBaseIds === undefined ? {} : { archiveBaseIds: resolved.archiveBaseIds }),
 		};
 		lastOutcome.set(projectRoot, { version, at: Date.now(), cap, outcome });
 		return outcome;

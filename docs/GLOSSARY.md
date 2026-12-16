@@ -21,6 +21,9 @@
 | 记忆日志（journal） | `memory.jsonl`，append-only，记忆的唯一权威 | `src/project-memory/journal.ts` |
 | 核心视图（core view） | 由操作日志折叠出的可注入视图，`MEMORY.md` 是它的渲染 | `src/project-memory/views.ts` |
 | 档案视图（archive view） | 不进提示的派生视图，渲染为 `MEMORY.archive.md`；经提示里的档案指针、`/memory find`、`/memory show` 与退休可达 | `src/project-memory/views.ts` |
+| 提升（promote） | 把档案条目移入核心视图的 `promote {id}` 操作：id 与正文不变，开始每轮注入 | `src/project-memory/oplog.ts`（`MemoryOp`） |
+| 降级（demote） | 把核心条目移入档案视图的 `demote {id}` 操作：id 与正文不变，停止每轮注入但可按需检索；核心超预算时的出口 | `src/project-memory/oplog.ts` |
+| 档案摘要（archive index） | 整理提示里的 `<archive-index>` 块：档案条目的段、id 与标题（上限 100 条 / 6000 字符），让模型按 id 指定升降级 | `src/project-memory/prompt.ts`（`archiveDigestRule`） |
 | 条目（entry） | 记忆文档里一个 `- ` 项目符号事实，带 3 位十六进制 id | `src/project-memory/retirement.ts:61`（`entryTid`）、`src/project-memory/sections.ts`（语法） |
 | 段落（section） | 记忆文档的四个固定 `##` 段：Project / Invariants / Pitfalls / Index | `src/project-memory/memory-schema.ts` |
 | 整理（consolidation） | ② 的模型 pass：`/memory update`，产出记忆与上下文 | `src/project-memory/consolidate.ts:84`（`consolidateProjectState`） |
