@@ -10,6 +10,16 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**Batch AD5：操作日志回复的输出预算只算它真正重吐的内容（2026-12-16）**
+
+- 输出预算门：新增 `fitConsolidationInput`（`src/project-memory/consolidate.ts`）作为这道门的唯一入口。文本回复仍按两份文档整篇计费（`fitMemoryInput`，行为不变）；操作日志回复只按上下文文档加 `OPS_REPLY_ALLOWANCE_TOKENS`（`MAX_OPS_PER_BATCH` × 64 字符 / 4）计费——这类回复只吐 ops 与 context，从不重吐记忆文档。旧口径把整篇记忆也按重吐计费，于是 49,152 的输出预算在模型调用前拒掉每一次 pass（`errors.log` 15:55 与 17:06 两次 `cannot hold both stored documents`，藏 462 字符记忆 + 22 字符上下文），而死锁正在于「唯一能缩小文档的 pass 被文档太大挡住」。
+- 拒绝措辞随形态：操作日志形态的拒绝行说 `the stored context and the operation-batch allowance`，文本形态仍是 `both stored documents`，既有回执与错误行判据不变。
+- 可观测性：`recordWithOps`（`src/project-memory/record.ts`）的 archive-basis 拒绝行现在印两侧形状（`shown to the pass: N entries / M characters; the journal now folds to …`）。旧措辞让「pass 自己的基线陈旧」与「渲染不确定」共用一句话，16:10 与 17:17 两次拒绝都因此无法归因。
+- 用例：`an operation-log reply is budgeted for what it re-emits, not for the memory it reads`、`an operation-log pass reaches the model instead of being refused over a document it never re-emits`，以及 `a pass refuses a reply built on an archive view that changed under it` 追加的形状断言。
+- 变异校验（3 个；每个都先 `npx tsc` 编译确认标记进入 `lib/`，再从 `/tmp/ad5-backup` 按 `sha256sum` 还原）：① 调用点改传 `false`（把 ops pass 当文本 pass 计费）→ 打红第二条用例；② ops 分支仍把记忆文档算进内容 → 打红第一条；③ 拒绝行去掉两侧形状 → 打红第三条。
+- 实测：本仓 47,043 字符记忆 + 3,736 字符上下文的同一对文档，文本口径报 `clipped true`，ops 口径报 `clipped false`；修复前该 pass 在同一份库上连续两次被拒。
+- 门禁：typecheck 0、build 0（`lib/client.js` 84766 B）、test 969/969、boundary 134 源文件 0 失败、docs 138 项 0 失败、labels 175/175、skill-style 0。
+
 **Batch AD4 迁移补丁：重号条目 id 的重铸与拒绝措辞（2026-12-16）**
 
 - 迁移：`stampEntryIds`（`src/project-memory/retirement.ts`）改为在同一文档内按出现顺序保留首个 stamp、把重复的那条按其正文重新铸造。三位 hex 只有 4096 个，250 条左右就会撞出真实的三对（本仓是 `eaf`、`6f0`、`228`）；旧实现把已有 stamp 原样保留，于是带重号的 legacy 文档一旦开 `memoryOpLog` 就永远写不进去——回复必然重复 id，`opsFromDocument` 每次都拒，写端停摆且没有修复路径。现在重号在解析与写入两侧都消失，首个 id 的身份与首次见日期不变。

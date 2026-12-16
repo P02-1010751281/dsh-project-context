@@ -19,7 +19,7 @@ import { MAX_CONSOLE_REPLY_CHARS, replyHead } from "../shared/text.js";
 import { type MemoryRender, type MemorySections, RECORD_MEMORY_TOOL, renderMemoryDocument, sectionsFromMarkdown } from "./sections.js";
 import { readTombstones, tombstoneDigestLines } from "./retired.js";
 import { type RetirementResult, documentIds, entryTid, readEntryDates, retireReply, retireWithinBudget } from "./retirement.js";
-import { emptyOpLogState, foldOpLog, usedIds, type MaterializeBaseline } from "./oplog.js";
+import { MAX_OPS_PER_BATCH, emptyOpLogState, foldOpLog, usedIds, type MaterializeBaseline } from "./oplog.js";
 import { RECORD_MEMORY_OPS_TOOL } from "./ops-tool.js";
 import { repairLostEntries } from "./lost-entry-repair.js";
 import type { ConsolidationOutcome, ResolvedReply } from "./consolidate-types.js";
@@ -58,6 +58,44 @@ interface ConsolidationOptions {
 type ConsolidationState = { session: string; turns: number; at: number };
 
 let nextVersion = 0;
+
+/**
+ * Output room one operation batch may need (Batch AD5): a pass under the operation log answers with
+ * ops plus the context document, and the frozen batch limit bounds how many entries one reply can
+ * name. Charged at roughly 64 characters of JSON per op, the same /4-style estimate the rest of the
+ * budget uses; a heavier batch truncates and takes the existing `max-tokens` retry, which asks for
+ * `RETRY_OUTPUT_HEADROOM_TOKENS` more.
+ */
+export const OPS_REPLY_ALLOWANCE_TOKENS = Math.ceil((MAX_OPS_PER_BATCH * 64) / 4);
+
+/**
+ * Fit the pass input to the output budget under the reply shape that pass will actually use.
+ *
+ * Batch AD5. A text reply re-emits both stored documents, so both are charged (and clipped when the
+ * budget cannot hold them). An operation-log reply re-emits neither document: it names ops against
+ * the memory the prompt already showed it, plus the context section. Charging the memory document
+ * there refused every pass above ~63K characters before the model call (2026-12-16 15:55 and
+ * 17:06, `cannot hold both stored documents`), which is a deadlock: the one pass that could shrink
+ * the document was the one being refused because the document was large.
+ * @param memory - the memory document the prompt shows (input only under the operation log).
+ * @param context - the stored context document, which an ops reply does re-emit.
+ * @param configuredMaxTokens - the pass's starting output cap.
+ * @param model - the resolved model's capabilities.
+ * @param ceilingTokens - the configured ceiling the adaptive cap may grow to.
+ * @param opsReply - whether this pass replies with an operation batch.
+ * @returns the fitted input; under the operation log `text` is the whole memory document.
+ */
+export function fitConsolidationInput(
+	memory: string,
+	context: string,
+	configuredMaxTokens: number,
+	model: { maxTokens?: number; reasoning?: boolean },
+	ceilingTokens: number,
+	opsReply: boolean,
+): MemoryInput {
+	if (!opsReply) return fitMemoryInput(memory, context, configuredMaxTokens, model, ceilingTokens);
+	return { ...fitMemoryInput("", context, configuredMaxTokens, model, ceilingTokens, OPS_REPLY_ALLOWANCE_TOKENS), text: memory };
+}
 
 /** Single-flight per cwd: concurrent callers join the same pass. */
 const activeConsolidation = new Map<string, Promise<ConsolidationOutcome | undefined>>();
@@ -109,6 +147,9 @@ export function consolidateProjectState(
 		const journalBefore = await readMemoryJournal(memoryJournalFile(projectRoot));
 		const memoryCapKey: "maxMemoryChars" | "coreChars" = journalHasV1(journalBefore.entries) || config.memoryOpLog ? "coreChars" : "maxMemoryChars";
 		const cap = memoryCapKey === "coreChars" ? config.coreChars : config.maxMemoryChars;
+		// The reply shape follows the same switch: an operation-log pass answers with an op batch plus
+		// the context document, and never re-emits the memory document (Batch AD5).
+		const opsReply = memoryCapKey === "coreChars";
 		const session = agent.session;
 		const turns = userTurnCount(session);
 		const sessionId = String(session.id);
@@ -250,11 +291,12 @@ export function consolidateProjectState(
 		// disabled level, makes dsh emit disabled thinking, which a gateway may refuse outright
 		// (`auxiliaryReasoningEffort` carries the mechanism and the measured case).
 		const reasoningEffort = auxiliaryReasoningEffort(info);
-		// The reply must re-emit both artifacts, so the output cap is matched to them (raised up to
-		// the model's own limit and the configured ceiling) and the input is shortened head-and-tail
-		// when even that cannot hold both. An over-long memory is what used to truncate the reply and
-		// leave an unparseable document behind.
-		const fitted = fitMemoryInput(promptMemory, existingContext, config.maxTokens, auxModel, config.maxOutputTokens);
+		// The reply must re-emit its artifacts, so the output cap is matched to them (raised up to the
+		// model's own limit and the configured ceiling) and the input is shortened head-and-tail when
+		// even that cannot hold them. An over-long memory is what used to truncate the reply and leave
+		// an unparseable document behind. Under the operation log the charged artifacts are the context
+		// and a bounded op-batch allowance instead (Batch AD5, `fitConsolidationInput`).
+		const fitted = fitConsolidationInput(promptMemory, existingContext, config.maxTokens, auxModel, config.maxOutputTokens, opsReply);
 		// The read-cap gate above can only see a document the loader cut. This one cuts for a different
 		// reason — the output budget cannot hold both documents whole — and it is the reason a pass still
 		// writes back a shortened view: measured on the built `lib/` (2026-11-07, `.agents/evidence/
@@ -269,7 +311,8 @@ export function consolidateProjectState(
 			const parts: string[] = [];
 			if (fitted.memoryHiddenChars > 0) parts.push(`${fitted.memoryHiddenChars} character(s) of the stored memory`);
 			if (fitted.contextHiddenChars > 0) parts.push(`${fitted.contextHiddenChars} character(s) of the stored context`);
-			await logError(projectRoot, "memory", `the consolidation pass was not run: the ${config.maxOutputTokens}-token output budget cannot hold both stored documents, so ${parts.join(" and ")} would have been hidden from the model, and a reply built from that shortened view would have replaced the stored file with it`);
+			const held = opsReply ? "the stored context and the operation-batch allowance" : "both stored documents";
+			await logError(projectRoot, "memory", `the consolidation pass was not run: the ${config.maxOutputTokens}-token output budget cannot hold ${held}, so ${parts.join(" and ")} would have been hidden from the model, and a reply built from that shortened view would have replaced the stored file with it`);
 			const refusal: ConsolidationOutcome = {
 				result: { memory: "" },
 				...(taskSlug === undefined ? {} : { taskSlug }),

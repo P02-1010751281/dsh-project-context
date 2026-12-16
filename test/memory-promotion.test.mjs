@@ -406,6 +406,14 @@ test("a pass refuses a reply built on an archive view that changed under it", as
 	}
 	const log = await readFile(path.join(root, ".agents", "memory", "errors.log"), "utf8").catch(() => "");
 	assert.match(log, /the memory's archive view changed while this pass's reply was being built/);
+	// Batch AD5: the refusal reports both sides' shape, so a reader can tell a concurrent writer
+	// (different entries or lengths) from a render that is not deterministic (same shape, different
+	// bytes). Here the writer changed only the text, so the entry counts match and the lengths differ.
+	const shape = log.match(/shown to the pass: (\d+) entries \/ (\d+) characters; the journal now folds to (\d+) entries \/ (\d+) characters/);
+	assert.ok(shape, `the refusal names both archive shapes, got ${JSON.stringify(log)}`);
+	assert.equal(shape[1], "1", "one archived entry on each side");
+	assert.equal(shape[3], "1");
+	assert.notEqual(shape[2], shape[4], "the newer text is what moved the bytes");
 });
 
 test("a demote survives the tier-C text retry instead of turning into a retire", async () => {

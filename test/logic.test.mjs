@@ -28,7 +28,7 @@ import { MIN_DROP_TOKENS, qualityLimit, resolveThreshold, thresholdRefusal, thre
 import { measuredContext, projectionEnvelope } from "../lib/project-handoff/runtime.js";
 import { DEFAULT_CONFIG, resolvePluginConfig, resolveSharedConfig } from "../lib/shared/config.js";
 import { renderContextDocument } from "../lib/project-memory/context-doc.js";
-import { consolidateProjectState, CONSOLIDATION_PROMPT_RULES, CONVERSATION_CAPTION, FOREIGN_STATE_RULE, fallbackUpdate, memoryLossRetryRule, memorySectionRule, MEMORY_KEEP_RULE, MEMORY_SURVIVAL_CAPTION } from "../lib/project-memory/consolidate.js";
+import { consolidateProjectState, fitConsolidationInput, CONSOLIDATION_PROMPT_RULES, CONVERSATION_CAPTION, FOREIGN_STATE_RULE, fallbackUpdate, memoryLossRetryRule, memorySectionRule, MEMORY_KEEP_RULE, MEMORY_SURVIVAL_CAPTION } from "../lib/project-memory/consolidate.js";
 import { memorySectionBudgets, memorySectionPromptBudgets } from "../lib/project-memory/memory-schema.js";
 import { adaptiveOutputTokens, MAX_ADAPTIVE_OUTPUT_TOKENS, MAX_REASONING_RESERVE_TOKENS, MIN_REASONING_RESERVE_TOKENS, REASONING_RESERVE_RATIO, REPLY_OUTPUT_MARGIN_TOKENS, RETRY_OUTPUT_HEADROOM_TOKENS, reasoningReserveTokens } from "../lib/shared/output-budget.js";
 import { parseConsolidation, parseContextMember, parseToolArguments } from "../lib/shared/reply-json.js";
@@ -2839,6 +2839,55 @@ test("an input the output budget cannot hold whole refuses the pass before the m
 	const controlReport = await consolidateProject(portsOf(control.ctx), wide, control.agent, { force: true, silent: true });
 	assert.equal(control.calls.length, 1, "with room in the budget the pass runs");
 	assert.equal(controlReport.status, "updated", `the control must land, got ${JSON.stringify(controlReport)}`);
+});
+
+test("an operation-log reply is budgeted for what it re-emits, not for the memory it reads", () => {
+	// Batch AD5. The same stored pair that refuses a text reply must pass under the operation log,
+	// because that reply carries ops plus the context section and never re-emits the memory document.
+	// The text arm is the control: without it this would be a gate that is simply always open.
+	const memory = "字".repeat(39_000);
+	const context = "c".repeat(3_700);
+	const textReply = fitConsolidationInput(memory, context, 8192, { reasoning: true }, 32_768, false);
+	assert.equal(textReply.clipped, true, "control: a text reply pays for the whole document");
+	assert.ok(textReply.memoryHiddenChars > 0, "control: and is handed a shortened document");
+	const opsReply = fitConsolidationInput(memory, context, 8192, { reasoning: true }, 32_768, true);
+	assert.equal(opsReply.clipped, false, "an ops reply has no document to re-emit");
+	assert.equal(opsReply.memoryHiddenChars, 0, "the whole document reaches the model");
+	assert.equal(opsReply.text, memory, "and is not clipped on the way in");
+	assert.equal(opsReply.contextText, context, "the context still fits whole");
+	assert.ok(opsReply.maxTokens <= 32_768, "the adaptive cap stays under the configured ceiling");
+});
+
+test("an operation-log pass reaches the model instead of being refused over a document it never re-emits", async () => {
+	// The call site, not just the helper: `coreChars` is the switch that makes a pass an ops pass, and
+	// a text-mode flag passed here would refuse this pass before the model call exactly like its twin.
+	const entries = Array.from({ length: 60 }, (_, index) => `- entry${index}·rule ${"字".repeat(600)}（${(0x100 + index).toString(16)}）`);
+	const stored = `# Project Memory\n\n## Project\n- repo·root（aaa）\n\n## Invariants\n${entries.join("\n")}\n\n## Pitfalls\n- trap（bbb）\n\n## Index\n- doc（ccc）\n`;
+	const root = await memoryProject("dsh-fit-ops-", stored);
+	const contextText = `# Project Context\n\n## Summary\n\n${"c".repeat(3_700)}\n`;
+	await writeFile(path.join(root, ".agents", "memory", "CONTEXT.md"), contextText, "utf8");
+	assert.ok(fitConsolidationInput(stored, contextText, 8192, { reasoning: true }, 32_768, false).clipped, "fixture: the text-mode fit would refuse this pair");
+	const { calls, ctx, agent } = await consolidationFixture({
+		root,
+		replies: [{
+			toolCall: {
+				name: "record_memory",
+				arguments: {
+					ops: { add: [], replace: [], merge: [], retire: [], promote: [], demote: [{ id: "100" }] },
+					context: { title: "t", summary: "s", key_points: [], open_tasks: [] },
+				},
+			},
+			reason: { kind: "tool-calls" },
+		}],
+	});
+	const config = resolvePluginConfig({ maxTokens: 8192, maxOutputTokens: 32_768, consolidateTurns: 1, maxMemoryChars: 64_000, coreChars: 64_000, memoryOpLog: true, forceDedupeMs: 0 });
+
+	const report = await consolidateProject(portsOf(ctx), config, agent, { force: true, silent: true });
+
+	assert.ok(calls.length >= 1, "the pass reaches the model");
+	assert.notEqual(report.status, "fit-capped-refused", `got ${JSON.stringify(report)}`);
+	const errors = await readFile(path.join(root, ".agents", "memory", "errors.log"), "utf8").catch(() => "");
+	assert.doesNotMatch(errors, /output budget cannot hold/);
 });
 
 test("the fit refusal leaves an existing CONTEXT.md byte-identical", async () => {
