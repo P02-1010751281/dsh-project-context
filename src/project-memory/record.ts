@@ -15,7 +15,7 @@ import { decodePoisonedMemory, memoryComparisonKey } from "./poison.js";
 import { withMemoryLock } from "../shared/lock.js";
 import { applyMemoryBatch, foldOpLog, opsFromDocument, sectionsFromState, type MemoryOp, type OpLogState } from "./oplog.js";
 import { renderMemoryDocument, type MemorySections } from "./sections.js";
-import { writeArchiveDocument } from "./archive-doc.js";
+import { renderArchiveDocument, writeArchiveDocument } from "./archive-doc.js";
 
 /**
  * True when what is on disk now is a different, non-empty document than the one this pass read, so
@@ -108,14 +108,22 @@ export async function adoptExternalEdit(
  * @param options - `basisKey` opts into the stale-reply refusal; `coreChars` is the v1 core render
  * budget (Batch AD3) used by every operation-log write; `archive` is the desired archive view (Batch
  * AD4) the operation batch materialized, so the diff emits promote/demote/archive-add instead of
- * treating a demoted entry as retired.
+ * treating a demoted entry as retired; `archiveBasis` is that view as the pass read it, so a concurrent
+ * archive write refuses the reply instead of being reverted to the text the pass was shown.
  * @returns whether the reply was published, and the bytes that stayed effective when it was not.
  */
 export async function recordMemoryDocument(
 	projectRoot: string,
 	text: string,
 	limit: number = MAX_MEMORY_CHARS,
-	options: { basisKey?: string; opLog?: boolean; coreChars?: number; archive?: MemorySections; archiveBase?: ReadonlySet<string> } = {},
+	options: {
+		basisKey?: string;
+		opLog?: boolean;
+		coreChars?: number;
+		archive?: MemorySections;
+		archiveBase?: ReadonlySet<string>;
+		archiveBasis?: string;
+	} = {},
 ): Promise<MemoryWriteResult> {
 	const file = memoryJournalFile(projectRoot);
 	const opLimit = options.coreChars ?? limit;
@@ -201,7 +209,7 @@ async function recordWithOps(
 	projectRoot: string,
 	limit: number,
 	coreLimit: number,
-	options: { basisKey?: string; archive?: MemorySections; archiveBase?: ReadonlySet<string> },
+	options: { basisKey?: string; archive?: MemorySections; archiveBase?: ReadonlySet<string>; archiveBasis?: string },
 	renderKey: string,
 	plan: (state: OpLogState) => OpBatchPlan,
 ): Promise<MemoryWriteResult> {
@@ -233,6 +241,18 @@ async function recordWithOps(
 	if (!folded.ok) {
 		await logError(projectRoot, "memory", `the memory journal could not be folded into the operation log (${folded.code}): ${folded.message}; the write was refused`);
 		return { written: false, kept: current.text, refused: folded.code };
+	}
+	// Batch AD4 residual: the archive view the pass was shown is the second basis. The core basis above
+	// cannot see a concurrent write that changed only the archive, and the diff below would then revert
+	// that entry to the stale text this pass happened to be shown. A changed archive is the newer
+	// information, so the reply is refused exactly like a changed core. Only a reply that carries an
+	// archive target can write the archive, so a reply without one needs no second check.
+	if (options.archive !== undefined && options.archiveBasis !== undefined) {
+		const archiveNow = renderArchiveDocument(folded.state);
+		if (archiveNow !== options.archiveBasis) {
+			await logError(projectRoot, "memory", "the memory's archive view changed while this pass's reply was being built; the reply was not published and the newer archive entries stay effective");
+			return { written: false, kept: current.text };
+		}
 	}
 	const planned = plan(folded.state);
 	if (!planned.ok) {

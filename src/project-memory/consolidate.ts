@@ -23,6 +23,7 @@ import { emptyOpLogState, foldOpLog, usedIds, type MaterializeBaseline } from ".
 import { RECORD_MEMORY_OPS_TOOL } from "./ops-tool.js";
 import { repairLostEntries } from "./lost-entry-repair.js";
 import type { ConsolidationOutcome, ResolvedReply } from "./consolidate-types.js";
+import { renderArchiveDocument } from "./archive-doc.js";
 import {
 	CONSOLIDATION_PROMPT_RULES,
 	CONVERSATION_CAPTION,
@@ -215,6 +216,8 @@ export function consolidateProjectState(
 		let opsBaseline: MaterializeBaseline | undefined;
 		let archiveDigest = "";
 		let archiveCount = 0;
+		/** The archive view this pass was shown, rendered (Batch AD4 residual): the write path's second basis. */
+		let archiveBasis: string | undefined;
 		if (config.memoryOpLog) {
 			const journalFile = memoryJournalFile(projectRoot);
 			const journalNow = await readMemoryJournal(journalFile);
@@ -235,6 +238,7 @@ export function consolidateProjectState(
 			opsBaseline = { core: baseline, archive, taken };
 			archiveDigest = archiveDigestRule(archive);
 			archiveCount = archive.length;
+			archiveBasis = renderArchiveDocument(folded.state);
 		}
 		const target = resolveTarget(agent, config);
 		if (!target) throw new Error("no provider/model available for the learn pass: route one request, set AgentOptions, or configure provider+model");
@@ -407,6 +411,22 @@ export function consolidateProjectState(
 			resolved = retired.reply;
 			applied = retired.applied;
 		}
+		/**
+		 * The reply's tier dimension, kept across a retry (Batch AD4 residual one). Tier C re-asks
+		 * without tools, so its answer carries the core document only: the demotions/promotions the first
+		 * reply decided describe the same baseline and stay the pass's decision. Dropping them would let
+		 * the write diff read a demoted entry as absent from the core and retire it — a demote silently
+		 * turned into a loss. `opsRemoved` travels with them because it is what keeps the repair gate from
+		 * restoring a demoted entry into the core (and the loss report from calling it a regression).
+		 */
+		const tierCarry: Partial<ResolvedReply> | undefined =
+			resolved === undefined || resolved.archiveSections === undefined
+				? undefined
+				: {
+						archiveSections: resolved.archiveSections,
+						...(resolved.archiveBaseIds === undefined ? {} : { archiveBaseIds: resolved.archiveBaseIds }),
+						...(resolved.opsRemoved === undefined ? {} : { opsRemoved: resolved.opsRemoved }),
+					};
 		// Set only when the truncation retry would have hidden stored content, so the failure below can
 		// name that cause instead of the cut reply's. `undefined` means the retry either ran or was never
 		// eligible.
@@ -528,7 +548,8 @@ export function consolidateProjectState(
 				// reply with one the guard then refuses, turning a landed document into a no-op — and before
 				// this condition existed it replaced the store with the partial's own text.
 				if (retryResolved.kind !== "unmergeable-partial" && !(retryLoss.refuses && !loss.refuses)) {
-					resolved = retryResolved;
+					// A text retry has no tier information of its own; the first reply's tier moves still hold.
+					resolved = tierCarry !== undefined && retryResolved.archiveSections === undefined ? { ...retryResolved, ...tierCarry } : retryResolved;
 					render = retryRender;
 					loss = retryLoss;
 					// The tombstones must describe the reply that lands, so the first attempt's are dropped
@@ -669,6 +690,7 @@ export function consolidateProjectState(
 			...(retirement === undefined ? {} : { retirement }),
 			...(resolved.archiveSections === undefined ? {} : { archiveSections: resolved.archiveSections }),
 			...(resolved.archiveBaseIds === undefined ? {} : { archiveBaseIds: resolved.archiveBaseIds }),
+			...(archiveBasis === undefined ? {} : { archiveBasis }),
 		};
 		lastOutcome.set(projectRoot, { version, at: Date.now(), cap, outcome });
 		return outcome;

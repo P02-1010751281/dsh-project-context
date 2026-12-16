@@ -179,4 +179,12 @@ export type ConsolidationOutcome = {
 	archiveSections?: MemorySections;
 	/** Batch AD4: the archive ids this pass was shown, paired with {@link archiveSections}. */
 	archiveBaseIds?: string[];
+	/**
+	 * Batch AD4 residual: the archive view rendered at the time this pass read it, so the write path can
+	 * refuse a reply built on a stale archive the same way `basisKey` refuses one built on a stale core.
+	 * The core basis alone cannot see a concurrent write that changed only the archive (a replace, or an
+	 * add straight to the archive), and publishing over it would revert the newer entry to the text this
+	 * pass happened to be shown.
+	 */
+	archiveBasis?: string;
 };

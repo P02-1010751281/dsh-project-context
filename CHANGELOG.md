@@ -10,6 +10,14 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**Batch AD4 残余收口：档案视图基线与 tier C 的层信息（2026-12-16）**
+
+- 写路径：`recordMemoryDocument` 新增 `archiveBasis`；`recordWithOps` 发现档案视图与 pass 读到的不一致时拒绝整个写入，与核心 `basisKey` 同语义同口径，避免把并发写入的档案条目回退成这一 pass 偶然看到的旧文本。`consolidate.ts` 在物化基线处渲染该视图并随结果携带，`update.ts` 透传。
+- tier C：文本回退的重试只带核心文档，`consolidate.ts` 把首次回复的 `archiveSections`/`archiveBaseIds`/`opsRemoved` 作为 `tierCarry` 保留，降级因此仍记为 `demote` 而不是被写路径的差异当成 `retire`；`opsRemoved` 同时让回填闸不再把降级条目拉回核心。
+- 用例：`a pass refuses a reply built on an archive view that changed under it`、`a demote survives the tier-C text retry instead of turning into a retire`、`the first operation batch on a legacy journal is refused while its core exceeds coreChars`（开 `memoryOpLog` 的前置条件）。
+- 变异校验（3 个；每个都先 `pnpm build` 编译、确认标记进入 `lib/`、打红具名用例，再经 `sha256sum -c` 从 `/tmp/src-ad4r` 还原）：① 档案比较恒等（从不拒绝）；② 丢掉 `tierCarry` 的合并；③ 批次校验用 legacy 上限而不是 `coreChars`。
+- 文档：`docs/batch-ad-memory-mechanism-spec.md` §9.9 记录打开 `memoryOpLog` 的前置、两步序列与回滚口径。
+
 **Batch AD4：核心/档案的提示词规则、升降级操作与回执（2026-12-16）**
 
 - 整理提示词：`src/project-memory/prompt.ts` 新增 `CORE_ARCHIVE_RULE`（核心每轮注入、只放无条件成立的规则与身份，档案按需检索、放流程与细节）与 `archiveDigestRule` / `archiveDigestBlock`（`<archive-index>` 块列段、id、标题，上限 100 条 / 6000 字符，超出点名省略条数）；`MEMORY_OP_LOG_SURVIVAL_CAPTION` 说明降级不是丢失，核心到 cap 时用 `demote` 而不是 `retire`。`src/project-memory/consolidate.ts` 在 v1 操作日志下把 archive 摘要注入整理提示，并给物化基线带上档案条目，使模型能按 id promote/demote。

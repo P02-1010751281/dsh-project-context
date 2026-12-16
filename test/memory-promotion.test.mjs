@@ -46,7 +46,7 @@ async function seededProject(entries, coreChars = 4000) {
 }
 
 /** A consolidation fixture whose model answers one scripted tool call. */
-function toolCallFixture(root, argumentsText) {
+function toolCallFixture(root, argumentsText, before) {
 	const calls = [];
 	const ctx = {
 		get: () => undefined,
@@ -55,6 +55,49 @@ function toolCallFixture(root, argumentsText) {
 			stream(options) {
 				calls.push(options);
 				return (async function* generate() {
+					if (before !== undefined) await before();
+					yield { type: "tool-call-delta", index: 0, id: "call-1", name: "record_memory", argumentsDelta: "" };
+					yield { type: "tool-call-delta", index: 0, id: "call-1", argumentsDelta: argumentsText };
+					yield { type: "block-end", index: 0, block: { type: "tool-call", id: "call-1", name: "record_memory", arguments: argumentsText } };
+					yield { type: "finish", reason: { kind: "tool-calls" } };
+				})();
+			},
+		},
+	};
+	const agent = {
+		options: { provider: "test-provider", model: "test-model" },
+		session: {
+			id: "session-promotion",
+			header: { cwd: root, createdAt: Date.now() },
+			snapshotEvents: () => [],
+			deriveEventMessage: () => null,
+			deriveMessages: () => [],
+			requestHeader: () => undefined,
+		},
+	};
+	return { calls, ctx, agent };
+}
+
+/**
+ * A fixture whose first answer is the scripted tool call and whose second answer is plain text, which
+ * is the shape every retry takes (the retry prompt carries no tools).
+ */
+function textRetryFixture(root, argumentsText, retryText, before) {
+	const calls = [];
+	const ctx = {
+		get: () => undefined,
+		logger: { info() {}, warn() {} },
+		llm: {
+			stream(options) {
+				calls.push(options);
+				const first = calls.length === 1;
+				return (async function* generate() {
+					if (first && before !== undefined) await before();
+					if (!first) {
+						yield { type: "text-delta", text: retryText };
+						yield { type: "finish", reason: { kind: "stop" } };
+						return;
+					}
 					yield { type: "tool-call-delta", index: 0, id: "call-1", name: "record_memory", argumentsDelta: "" };
 					yield { type: "tool-call-delta", index: 0, id: "call-1", argumentsDelta: argumentsText };
 					yield { type: "block-end", index: 0, block: { type: "tool-call", id: "call-1", name: "record_memory", arguments: argumentsText } };
@@ -319,4 +362,56 @@ test("the update receipt reports promoted and demoted counts in both languages a
 	assert.match(en.text, /Demoted: 3 entry\(ies\) left the per-turn injection/);
 	const clean = memoryUpdateReply({ ...cleanReport("updated"), memoryWritten: true }, "en");
 	assert.doesNotMatch(clean.text, /promoted|demoted|Promoted|Demoted/);
+});
+
+test("a pass refuses a reply built on an archive view that changed under it", async () => {
+	const root = await seededProject([
+		{ op: "add", id: "aaa", section: "invariants", text: "core rule", tier: "core" },
+		{ op: "add", id: "ddd", section: "pitfalls", text: "archived trap", tier: "archive" },
+	]);
+	let landed;
+	const { ctx, agent } = toolCallFixture(root, opsArgs({ replace: [{ id: "aaa", text: "core rule v2" }] }), async () => {
+		// Another host replaces the archived text while this pass is waiting for the model. The core view
+		// is untouched, so only the archive basis can see it.
+		landed = (await recordMemoryOps(root, [{ op: "replace", id: "ddd", text: "archived trap v2" }], 4000, { coreChars: 4000 })).written;
+	});
+	const config = resolvePluginConfig({ consolidateTurns: 1, maxMemoryChars: 4000, coreChars: 4000, memoryOpLog: true });
+	const report = await consolidateProject(portsOf(ctx), config, agent, { force: true, silent: true });
+	assert.equal(landed, true, "fixture: the concurrent archive write landed");
+	assert.equal(report.status, "stale", JSON.stringify(report));
+	const views = await readMemoryViews(root, 4000, 4000);
+	assert.equal(views.ok, true);
+	if (views.ok) {
+		assert.deepEqual(views.views.archive.pitfalls, ["archived trap v2（ddd）"], "the newer archive text stays effective");
+		assert.deepEqual(views.views.core.invariants, ["core rule（aaa）"], "the stale reply's core edit was not published");
+	}
+	const log = await readFile(path.join(root, ".agents", "memory", "errors.log"), "utf8").catch(() => "");
+	assert.match(log, /the memory's archive view changed while this pass's reply was being built/);
+});
+
+test("a demote survives the tier-C text retry instead of turning into a retire", async () => {
+	const root = await seededProject([
+		{ op: "add", id: "aaa", section: "invariants", text: "core rule", tier: "core" },
+		{ op: "add", id: "bbb", section: "pitfalls", text: "kept trap", tier: "core" },
+	]);
+	// The first reply demotes the core rule and grows the core past its budget, so tier C refuses it and
+	// re-asks; that retry answers the core document as text and has no tier information of its own.
+	const inflated = Array.from({ length: 6 }, (_, index) => ({ section: "invariants", text: `grown ${index} ` + "x".repeat(680), tier: "core" }));
+	const { ctx, agent } = textRetryFixture(
+		root,
+		opsArgs({ demote: [{ id: "aaa" }], add: inflated }),
+		"# Project Memory\n\n## Project\n\n## Invariants\n\n## Pitfalls\n\n- kept trap（bbb）\n\n## Index\n",
+	);
+	const config = resolvePluginConfig({ consolidateTurns: 1, maxMemoryChars: 4000, coreChars: 4000, memoryOpLog: true });
+	const report = await consolidateProject(portsOf(ctx), config, agent, { force: true, silent: true });
+	assert.equal(report.status, "updated", JSON.stringify(report));
+	assert.equal(report.demoted, 1, "the receipt counts the carried demote");
+	const last = (await readMemoryJournal(memoryJournalFile(root))).entries.at(-1);
+	assert.equal(last.op, "batch");
+	assert.ok(last.ops.some((op) => op.op === "demote" && op.id === "aaa"), "the demote is recorded");
+	assert.ok(!last.ops.some((op) => op.op === "retire" && op.id === "aaa"), "the demote is not a retire");
+	const views = await readMemoryViews(root, 4000, 4000);
+	assert.equal(views.ok, true);
+	if (views.ok) assert.deepEqual(views.views.archive.invariants, ["core rule（aaa）"], "the demoted entry stays readable in the archive");
+	assert.doesNotMatch((await loadMemory(root, 4000, 4000)).text, /core rule/);
 });

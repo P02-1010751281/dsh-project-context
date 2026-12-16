@@ -61,7 +61,8 @@ export declare function adoptExternalEdit(projectRoot: string, limit?: number, p
  * @param options - `basisKey` opts into the stale-reply refusal; `coreChars` is the v1 core render
  * budget (Batch AD3) used by every operation-log write; `archive` is the desired archive view (Batch
  * AD4) the operation batch materialized, so the diff emits promote/demote/archive-add instead of
- * treating a demoted entry as retired.
+ * treating a demoted entry as retired; `archiveBasis` is that view as the pass read it, so a concurrent
+ * archive write refuses the reply instead of being reverted to the text the pass was shown.
  * @returns whether the reply was published, and the bytes that stayed effective when it was not.
  */
 export declare function recordMemoryDocument(projectRoot: string, text: string, limit?: number, options?: {
@@ -70,6 +71,7 @@ export declare function recordMemoryDocument(projectRoot: string, text: string, 
     coreChars?: number;
     archive?: MemorySections;
     archiveBase?: ReadonlySet<string>;
+    archiveBasis?: string;
 }): Promise<MemoryWriteResult>;
 /**
  * Record one operation batch (the tool-shape write path). The add ids were minted by the caller

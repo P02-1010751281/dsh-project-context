@@ -129,10 +129,10 @@ docs/                  机制文档、规格与索引（docs/README.md）
 4. 模型调用：`requestPluginTextWithMeta`（`src/shared/model-call.ts:192`）；`tools` 被拒时换一次无工具重试。
 5. 解析回复：`resolveReply`（`src/project-memory/reply.ts:129`）优先 `record_memory` 工具调用（开操作日志时是 `add`/`replace`/`merge`/`retire`/`promote`/`demote` 的原子批次，Batch AD4），其次四段 Markdown，最后不透明文本。操作批次在核心视图之外还物化出档案视图（`materializeDraftOps`），写路径把两视图的差异落成 journal 操作：核心文档里的档案 id 是 `promote`、档案视图里的核心 id 是 `demote`、新档案条目是带 `tier: "archive"` 的 `add`；提示里的 `<archive-index>` 用 id/段/标题摘要（上限 100 条 / 6000 字符）让模型能按 id 指定升降级。
 6. 有损闸（tier C）：会丢整条目的回复先定向重试，仍丢则整次拒绝、零写入，状态 `lossy-refused`
-   （判定 `src/project-memory/consolidate.ts:486` 的 `memoryLossyRefused`，回执行 `memoryUpdateReply`（`src/project-memory/report.ts:322`））。
+   （判定 `src/project-memory/consolidate.ts:506` 的 `memoryLossyRefused`，回执行 `memoryUpdateReply`（`src/project-memory/report.ts:322`））。
 7. 回填闸：tier C 与退休之后补回措辞级丢失（`src/project-memory/lost-entry-repair.ts:119`），`no-room` 时不写。
 8. 渲染：`renderMemoryDocument` 只在到 cap 时丢整条目（`src/project-memory/sections.ts:173`）。
-9. 落盘：`withMemoryLock`（`src/shared/lock.ts:213`）→ `backupMemoryBeforeWrite`（`src/project-memory/backup.ts:33`）→ `recordMemoryDocument`（`src/project-memory/record.ts:106`，基线变了就拒绝 `src/project-memory/record.ts:116`）→ `writeAtomic`（`src/shared/files.ts:68`）→ 锁内重建检索目录（`rebuildCatalog`，`src/project-memory/retrieval.ts`）→ 上下文文档（`contextPath`，`src/project-memory/update.ts:282`）。
+9. 落盘：`withMemoryLock`（`src/shared/lock.ts:213`）→ `backupMemoryBeforeWrite`（`src/project-memory/backup.ts:33`）→ `recordMemoryDocument`（`src/project-memory/record.ts:115`，核心基线变了就拒绝 `src/project-memory/record.ts:174`；档案视图也与 pass 读到的不一致就整笔拒绝 `src/project-memory/record.ts:250`）→ `writeAtomic`（`src/shared/files.ts:68`）→ 锁内重建检索目录（`rebuildCatalog`，`src/project-memory/retrieval.ts`）→ 上下文文档（`contextPath`，`src/project-memory/update.ts:282`）。
 10. 回执只报真正落地部分；每次拒绝或裁剪另写一行到 `errors.log`。
 - 失败分支：tier C 拒绝（零写入）、输出上限拒绝（`cut off by the model output limit`）、基线变化拒绝、回填 `no-room`、输出预算装不下两份文档（`fit-capped-refused`）。
 

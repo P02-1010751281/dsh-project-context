@@ -255,3 +255,17 @@ AD2 的读契约（只冻结形状，AD1 不实现）：`/memory find` 与 `/mem
 11. **标签纪律留在提示词层**：`MEMORY_LABEL_RULE` 与 `pnpm check:memory-labels` 仍是标签形状的唯一判据，AD1 的 op 校验不检查标签形状；是否提升为数据模型校验由 AD4 决定。
 
 评审还指出 AD1→AD2 之间 archive 独有条目对 `/memory find` 与检索目录不可见（`update.ts` 的 `rebuildCatalog` 只从 `MEMORY.md` 重建），已写入 §9.7：AD2 之前 `demote` 仅限手动或罕见使用。
+
+### 9.9 打开 `memoryOpLog` 的操作序列（2026-12-16 准备）
+
+开关默认关且只改写入形状，但打开它有两个前置，缺一不可：
+
+1. **同一个记忆库的所有宿主都加载 AD1+ 并已重启。** 本机 desktop 与 web 共用 `/mnt/Data/Projects/dsh-project-context/.agents/memory`，两者都要跑含 AD1 的构建；406-12 与 Windows 各有自己的记忆库，按同一规则各自处理。理由见 §9.7 的混合版本守卫：pre-AD1 宿主不认识 `batch` 记录，会把它计成 damaged 跳过，随后用整篇 `replace` 覆盖。
+2. **核心视图放得进 `coreChars`。** 第一次 `batch` 的基线是此刻的整篇文档（全部 `tier=core`），`applyMemoryBatch` 用 `coreChars` 渲染并校验三零；超预算即 `lossy-refused`，journal 与 `MEMORY.md` 字节不变。用例 `the first operation batch on a legacy journal is refused while its core exceeds coreChars` 钉住这条。
+
+因此不能在同一笔里打开开关又把 `coreChars` 留在默认 16000：2026-12-16 现读整篇 63,746 字符，要在一次 pass 里把约四分之三的条目降级，失败就整批拒绝。建议分两步：
+
+1. 先把 `coreChars` 设到不低于当前整篇（例如 64000，即 `maxMemoryChars`），再打开 `memoryOpLog`；下一个 pass 以全 core 落成第一个 `batch`，可见性不变，只是写入形状换了。
+2. 之后逐级下调 `coreChars`（例如 48000 → 32000 → 24000 → 16000），每次下调由下一个 pass 用 `demote` 腾地方；某一级腾不出空间时回执是 `lossy-refused`、两个视图字节不变，不会半途落地。
+
+两个键都是 volatile：改卡片即生效，不需要重启；换 `lib/` 才需要重启。回滚要连同 journal 一起做——一旦库里有 v1 记录，关掉开关的写端会被 `legacy-write-refused` 拒绝，按 §9.7 的回滚材料恢复 `memory.jsonl` 与派生文档。

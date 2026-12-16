@@ -569,3 +569,31 @@ test("an unparseable legacy replace in a v1 journal is refused as unreadable-sto
 	assert.equal(folded.ok, false);
 	assert.equal(folded.code, "unreadable-store");
 });
+
+test("the first operation batch on a legacy journal is refused while its core exceeds coreChars", async () => {
+	const root = await project();
+	const entries = Array.from({ length: 8 }, (_, index) => `rule ${index}`);
+	const seeded = documentOf({ project: ["project fact（aaa）"], invariants: entries, pitfalls: [], index: [] });
+	await recordMemoryDocument(root, seeded, MAX_MEMORY_CHARS);
+	const journal = memoryJournalFile(root);
+	const before = await readFile(journal, "utf8");
+	const changed = documentOf({ project: ["project fact（aaa）"], invariants: [...entries, "rule eight"], pitfalls: [], index: [] });
+
+	// Enabling the operation log makes the write validate the core view against coreChars: a budget the
+	// legacy document does not fit refuses the batch instead of landing a lossy core.
+	const refused = await recordMemoryDocument(root, changed, MAX_MEMORY_CHARS, { opLog: true, coreChars: 100 });
+	assert.equal(refused.written, false);
+	assert.equal(refused.refused, "lossy-refused");
+	assert.equal(await readFile(journal, "utf8"), before, "the refused first batch left the journal byte-identical");
+
+	// With the core inside its budget the same change is the journal's first batch, over the legacy seed.
+	const accepted = await recordMemoryDocument(root, changed, MAX_MEMORY_CHARS, { opLog: true, coreChars: MAX_MEMORY_CHARS });
+	assert.equal(accepted.written, true);
+	const records = (await readMemoryJournal(journal)).entries;
+	assert.equal(records[0].op, "replace", "the legacy seed stays readable");
+	assert.equal(records.at(-1).op, "batch", "the first v1 batch lands over the legacy journal");
+	// The landed document carries the ids the write stamped; every entry of the reply is present.
+	const landed = (await loadMemory(root, MAX_MEMORY_CHARS, MAX_MEMORY_CHARS)).text;
+	for (const entry of [...entries, "rule eight"]) assert.ok(landed.includes(`- ${entry}（`), `${entry} landed`);
+	assert.equal(sectionsFromMarkdown(landed)?.invariants.length, 9);
+});
