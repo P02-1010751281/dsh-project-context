@@ -10,6 +10,15 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**Batch AD4 迁移补丁：重号条目 id 的重铸与拒绝措辞（2026-12-16）**
+
+- 迁移：`stampEntryIds`（`src/project-memory/retirement.ts`）改为在同一文档内按出现顺序保留首个 stamp、把重复的那条按其正文重新铸造。三位 hex 只有 4096 个，250 条左右就会撞出真实的三对（本仓是 `eaf`、`6f0`、`228`）；旧实现把已有 stamp 原样保留，于是带重号的 legacy 文档一旦开 `memoryOpLog` 就永远写不进去——回复必然重复 id，`opsFromDocument` 每次都拒，写端停摆且没有修复路径。现在重号在解析与写入两侧都消失，首个 id 的身份与首次见日期不变。
+- 归因：`opsFromDocument` 的重号拒绝改为按视图命名。同一视图内重复报 `entry id <id> is carried by more than one entry in the <tier> view`，只有真的跨视图才保留 `… appears in both the core and the archive view`；旧措辞把同视图重号说成跨视图冲突，把排查引向不存在的档案交互。
+- 用例：`a document carrying one id twice keeps the first and re-mints the later entry`、`a duplicate id is refused by the view it repeats in, not as a cross-view clash`。
+- 变异校验（2 个；都先 `pnpm build` 编译，再经 `sha256sum` 从 `/tmp/src-dupfix` 还原）：① 恢复「已有 stamp 原样保留」→ 打红第一条用例；② 把重号措辞改回跨视图 → 打红第二条用例。
+- 实测：本仓 251 条、63,746 字符的 legacy 库带上述三对重号，开 `memoryOpLog` 后首笔批次被 `invalid-entry` 拒绝（`errors.log` `06:16:41`）；经插件自身的 `recordMemoryDocument` + `withMemoryLock` 把后出现的三条重铸为 `592`/`f12`/`796`（正文零变化、251 条、63,746 字符、渲染 0 丢失），journal 随即轮转为单条 `replace`。证据 `.agents/evidence/2026-12-16-ad4-dup-id-migration/repair.mjs`。
+- 门禁：typecheck 0、build 0（`lib/client.js` 84766 B）、test 967/967、boundary 0、docs 0、labels 251/251、skill-style 0。
+
 **Batch AD4 残余收口：档案视图基线与 tier C 的层信息（2026-12-16）**
 
 - 写路径：`recordMemoryDocument` 新增 `archiveBasis`；`recordWithOps` 发现档案视图与 pass 读到的不一致时拒绝整个写入，与核心 `basisKey` 同语义同口径，避免把并发写入的档案条目回退成这一 pass 偶然看到的旧文本。`consolidate.ts` 在物化基线处渲染该视图并随结果携带，`update.ts` 透传。

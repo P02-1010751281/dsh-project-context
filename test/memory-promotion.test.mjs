@@ -330,6 +330,25 @@ test("the write diff never retires an archive entry the pass was not shown", () 
 	assert.ok(!diff.ops.some((op) => op.op === "retire" && op.id === "aaa"), "the core entry stays");
 });
 
+test("a duplicate id is refused by the view it repeats in, not as a cross-view clash", () => {
+	const state = {
+		entries: [{ id: "aaa", section: "invariants", tier: "core", text: "core rule" }],
+		aliases: new Map(),
+		tombstones: [],
+	};
+	// Both copies in the core view: the refusal used to say "in both the core and the archive view" for
+	// this case, which sent the investigation after an archive interaction that never happened.
+	const sameView = opsFromDocument(state, "# Project Memory\n\n## Project\n\n## Invariants\n- one（bbb）\n- two（bbb）\n\n## Pitfalls\n\n## Index\n");
+	assert.equal(sameView.ok, false);
+	assert.equal(sameView.message, "entry id bbb is carried by more than one entry in the core view");
+	// One copy in each view is the real cross-view clash, and keeps its own wording.
+	const crossView = opsFromDocument(state, "# Project Memory\n\n## Project\n\n## Invariants\n- one（bbb）\n\n## Pitfalls\n\n## Index\n", "removed-by-pass", {
+		archive: { project: [], invariants: [], pitfalls: ["two（bbb）"], index: [] },
+	});
+	assert.equal(crossView.ok, false);
+	assert.equal(crossView.message, "entry id bbb appears in both the core and the archive view");
+});
+
 test("the archive digest is bounded and names how many entries it left out", () => {
 	const one = archiveDigestRule([{ id: "ddd", section: "pitfalls", text: "archived trap" }]);
 	assert.equal(one, [

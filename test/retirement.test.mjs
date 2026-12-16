@@ -118,6 +118,25 @@ test("an entry id is preserved, minted deterministically, and never collides", (
 	assert.notEqual(entryTid(twins.sections.project[0]), entryTid(twins.sections.project[1]));
 });
 
+test("a document carrying one id twice keeps the first and re-mints the later entry", () => {
+	// Three hex is a 4096-wide space, so a memory of a few hundred entries meets the birthday bound: the
+	// real store carried `eaf`, `6f0` and `228` twice each. The stamp used to be kept verbatim, so the
+	// duplicate reached the fold state and every operation-log batch was refused
+	// (`entry id eaf appears in both the core and the archive view`) — the write path could never repair
+	// a document it was not allowed to write.
+	const twice = stampEntryIds(sectionsOf({ invariants: ["first rule（eaf）"], pitfalls: ["second rule（eaf）"] }), new Set());
+	assert.equal(entryTid(twice.sections.invariants[0]), "eaf", "the first occurrence keeps the id");
+	const reMinted = entryTid(twice.sections.pitfalls[0]);
+	assert.notEqual(reMinted, "eaf", "the repeat is re-minted, never carried as a duplicate");
+	assert.equal(twice.sections.pitfalls[0], `second rule（${reMinted}）`, "the body survives and its tail is replaced once");
+	assert.match(reMinted, /^[0-9a-f]{3}$/, "the replacement is a full three-hex id");
+
+	// A stamp that appears only in `taken` is not a duplicate *of this document*: the append fold hands
+	// over every id the document itself already carries, so those must all survive unchanged.
+	const appended = stampEntryIds(sectionsOf({ invariants: ["first rule（eaf）", "second rule（bbb）"] }), new Set(["eaf", "bbb"]));
+	assert.deepEqual(appended.sections.invariants, ["first rule（eaf）", "second rule（bbb）"], "no re-stamp against the taken baseline");
+});
+
 test("a stored four-hex id migrates to three hex without changing identity", async () => {
 	// Batch Z8f narrowed the id from four hex to three. The derivation never changed, so the shorter id
 	// is the same fact's identity: truncating it is what keeps `entries.json`'s clock applying instead of

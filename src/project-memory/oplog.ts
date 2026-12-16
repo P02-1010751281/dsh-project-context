@@ -536,7 +536,9 @@ export function opsFromDocument(
 	const used = usedIds(state);
 	const live = new Map(state.entries.map((entry) => [entry.id, entry]));
 	const kept = new Set<string>();
-	const viewed = new Set<string>();
+	// The view each id was seen in, so a repeat names the view it repeats in instead of claiming a
+	// cross-view clash it never saw.
+	const viewed = new Map<string, MemoryTier>();
 	const updates: MemoryOp[] = [];
 	const adds: MemoryOp[] = [];
 	const collect = (view: MemorySections, tier: MemoryTier): string | undefined => {
@@ -547,8 +549,13 @@ export function opsFromDocument(
 				const rawId = entryTid(normalized);
 				const body = normalizeMemoryEntry(stripEntryTid(normalized));
 				if (rawId !== undefined) {
-					if (viewed.has(rawId)) return `entry id ${rawId} appears in both the core and the archive view`;
-					viewed.add(rawId);
+					const seenIn = viewed.get(rawId);
+					if (seenIn !== undefined) {
+						return seenIn === tier
+							? `entry id ${rawId} is carried by more than one entry in the ${tier} view`
+							: `entry id ${rawId} appears in both the core and the archive view`;
+					}
+					viewed.set(rawId, tier);
 				}
 				const existing = rawId === undefined ? undefined : live.get(rawId);
 				if (existing !== undefined && existing.section === section && existing.tier === tier) {

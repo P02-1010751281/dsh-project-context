@@ -112,10 +112,17 @@ export function stampEntryIds(sections: MemorySections, taken: ReadonlySet<strin
 	const ids = new Set(taken);
 	const added: string[] = [];
 	const stamped = {} as MemorySections;
+	// Three hex is a 4096-wide space, so a memory of a few hundred entries meets the birthday bound and
+	// can carry one id twice. A stamp is kept unless this document already carries it: two entries with
+	// one id can never both be addressed by an operation, so the operation-log writer would refuse
+	// every reply that repeats them. The first occurrence keeps the id (document order, the same rule
+	// the four-hex truncation follows) and a repeat is re-minted from its body.
+	const carried = new Set<string>();
 	for (const key of Object.keys(sections) as (keyof MemorySections)[]) {
 		stamped[key] = sections[key].map((entry) => {
 			const existing = entryTid(entry);
-			if (existing !== undefined) {
+			if (existing !== undefined && !carried.has(existing)) {
+				carried.add(existing);
 				ids.add(existing);
 				return entry;
 			}
