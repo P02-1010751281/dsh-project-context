@@ -17,7 +17,8 @@ import { PRUNE_REASON_LABEL, type PruneOutcome, formatBytes } from "./prune.js";
 import { formatMemoryStatus } from "./status-report.js";
 import { loadMemory } from "./memory-store.js";
 import { readMemoryFileFacts } from "./status-source.js";
-import { type FindOutcome } from "./retrieval.js";
+import { type FindOutcome, memorySectionHeading } from "./retrieval.js";
+import type { MemoryViewProblem, ShowOutcome } from "./views.js";
 
 export interface ConsolidateOptions {
 	force: boolean;
@@ -637,9 +638,54 @@ export function memoryPruneReply(outcome: PruneOutcome, projectRoot: string, lan
 export function memoryFindUsage(language: DocumentLanguage = "en"): string {
 	return pick(
 		language,
-		"用法：/memory find <关键词>\n返回命中条目（段 · id · 标题），按标题与正文的匹配排序。",
-		"Usage: /memory find <keyword>\nPrints matching entries (section · id · title), ranked by title and body matches.",
+		"用法：/memory find <关键词>\n返回命中条目（层 · 段 · id · 标题），核心与档案都搜，按标题与正文的匹配排序。",
+		"Usage: /memory find <keyword>\nPrints matching entries (tier · section · id · title) from core and archive, ranked by title and body matches.",
 	);
+}
+
+/** The `/memory show` usage sentence, for a missing or malformed id. */
+export function memoryShowUsage(language: DocumentLanguage = "en"): string {
+	return pick(
+		language,
+		"用法：/memory show <id>\n条目 id 是三个或四个小写十六进制字符（旧 id 会经别名解析）；显示该条目的层、段、id 与正文。",
+		"Usage: /memory show <id>\nAn entry id is three or four lower-case hex characters (old ids resolve through aliases); prints the entry's tier, section, id and body.",
+	);
+}
+
+/** One sentence for a store read refusal, without the command prefix. */
+function viewProblemText(problem: MemoryViewProblem, language: DocumentLanguage): string {
+	switch (problem) {
+		case "unreadable":
+			return pick(
+				language,
+				"记忆库存在但读不出来（unreadable）",
+				"the memory store exists but cannot be read (unreadable)",
+			);
+		case "unreadable-store":
+			return pick(
+				language,
+				"记忆文档不在可解析的形态（unreadable-store）",
+				"the memory document is not in a readable shape (unreadable-store)",
+			);
+		case "unsupported-record":
+			return pick(
+				language,
+				"记忆日志含当前版本不支持的记录（unsupported-record）",
+				"the memory journal carries a record this build does not support (unsupported-record)",
+			);
+		case "inconsistent":
+			return pick(
+				language,
+				"记忆日志无法折叠（inconsistent）",
+				"the memory journal cannot be folded (inconsistent)",
+			);
+		case "unparseable":
+			return pick(
+				language,
+				"MEMORY.md 不在四段语法内（存在非 `- ` 行）",
+				"MEMORY.md is not in the four-section grammar (it carries a non-`- ` line)",
+			);
+	}
 }
 
 /**
@@ -647,15 +693,26 @@ export function memoryFindUsage(language: DocumentLanguage = "en"): string {
  *
  * The first line carries the total, because the printed rows are capped at
  * five rows: a reader who sees five lines must still learn that thirty more
- * exist. The three zero states are different facts and get different sentences — no catalog, a
- * catalog that predates the document, and a query with no hit — since the next move differs for
- * each (run `/memory update`, run it again, or rephrase).
+ * exist. Each row names its tier so a core entry and an archived one are told apart. The zero
+ * states are different facts and get different sentences — no catalog, a catalog that predates its
+ * sources, a store the read path refuses by name, and a query with no hit — since the next move
+ * differs for each.
  * @param outcome - the ranking, or why there is none.
  * @param query - the user's raw query, echoed so a typo is visible.
  * @param language - the receipt's resolved language.
  * @returns the command result.
  */
 export function memoryFindReply(outcome: FindOutcome, query: string, language: DocumentLanguage = "en"): { kind: "success" | "error"; text: string } {
+	if (outcome.state === "unavailable") {
+		return {
+			kind: "error",
+			text: pick(
+				language,
+				`记忆检索：${viewProblemText(outcome.problem, language)}，两个视图读不出来。`,
+				`Memory find: ${viewProblemText(outcome.problem, language)}, so the two views cannot be read.`,
+			),
+		};
+	}
 	if (outcome.state === "missing") {
 		return {
 			kind: "error",
@@ -671,8 +728,8 @@ export function memoryFindReply(outcome: FindOutcome, query: string, language: D
 			kind: "error",
 			text: pick(
 				language,
-				"记忆检索：目录已过期（MEMORY.md 比目录新，或目录损坏）——先跑 /memory update 重建。",
-				"Memory find: the catalog is stale (MEMORY.md is newer, or the catalog is corrupt) — run /memory update to rebuild it.",
+				"记忆检索：目录已过期（MEMORY.md 或 memory.jsonl 比目录新，或目录损坏）——先跑 /memory update 重建。",
+				"Memory find: the catalog is stale (MEMORY.md or memory.jsonl is newer, or the catalog is corrupt) — run /memory update to rebuild it.",
 			),
 		};
 	}
@@ -694,6 +751,62 @@ export function memoryFindReply(outcome: FindOutcome, query: string, language: D
 		`记忆检索：${outcome.total} 条命中，显示前 ${outcome.hits.length} 条：`,
 		`Memory find: ${outcome.total} match(es); showing the first ${outcome.hits.length}:`,
 	);
-	const rows = outcome.hits.map((hit) => `- ${hit.section} · ${hit.id === "" ? "(no id)" : hit.id} · ${hit.title}`);
+	const rows = outcome.hits.map((hit) => {
+		const tier = hit.tier === "archive" ? pick(language, "档案", "archive") : pick(language, "核心", "core");
+		return `- ${tier} · ${hit.section} · ${hit.id === "" ? "(no id)" : hit.id} · ${hit.title}`;
+	});
 	return { kind: "success", text: `${head}\n${rows.join("\n")}` };
+}
+
+/**
+ * The `/memory show <id>` reply: one entry's tier, section, id and full body from either view.
+ *
+ * Aliases are resolved before the lookup; when the id the user typed was an alias, the first line
+ * names the live id and the alias so the reader learns which fact they addressed. This is a read:
+ * nothing is written.
+ * @param outcome - the entry, or why none could be shown.
+ * @param tid - the id the user typed (echoed on failure and when it was an alias).
+ * @param language - the receipt's resolved language.
+ * @returns the command result.
+ */
+export function memoryShowReply(outcome: ShowOutcome, tid: string, language: DocumentLanguage = "en"): { kind: "success" | "error"; text: string } {
+	if (outcome.state === "unavailable") {
+		return {
+			kind: "error",
+			text: pick(
+				language,
+				`记忆读取：${viewProblemText(outcome.problem, language)}。`,
+				`Memory read: ${viewProblemText(outcome.problem, language)}.`,
+			),
+		};
+	}
+	if (outcome.state === "unknown") {
+		return {
+			kind: "error",
+			text: pick(
+				language,
+				`记忆条目：没有条目 ${tid}。\n运行 /memory find <关键词> 先找到它。`,
+				`Memory show: no entry ${tid}.\nRun /memory find <keyword> to locate it first.`,
+			),
+		};
+	}
+	if (outcome.state === "ambiguous") {
+		return {
+			kind: "error",
+			text: pick(
+				language,
+				`记忆条目：id ${tid} 的别名链成环或命中多个条目，无法确定是哪一个。`,
+				`Memory show: the alias chain or live views make "${tid}" ambiguous.`,
+			),
+		};
+	}
+	const entry = outcome.entry;
+	const tier = entry.tier === "archive" ? pick(language, "档案", "archive") : pick(language, "核心", "core");
+	const alias = outcome.viaAlias ? pick(language, `（别名 ${tid}）`, ` (alias ${tid})`) : "";
+	const head = pick(
+		language,
+		`记忆条目 ${entry.id} · ${memorySectionHeading(entry.section)} · ${tier}${alias}`,
+		`Memory entry ${entry.id} · ${memorySectionHeading(entry.section)} · ${tier}${alias}`,
+	);
+	return { kind: "success", text: `${head}\n${entry.text}` };
 }

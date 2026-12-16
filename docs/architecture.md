@@ -8,7 +8,7 @@
 
 ```
 src/project-context/   ① 归档：turn/end 追加、idle/disposed 落盘、/context、/session-log
-src/project-memory/    ② 整理：整理 pass、/memory、/memory update、检索目录与 `/memory find`、todo 机械行、退休与侧车
+src/project-memory/    ② 整理：整理 pass、/memory、/memory update、核心+档案两视图读取、检索目录与 `/memory find`/`/memory show`、todo 机械行、退休与侧车
 src/project-autolearn/ ③ 沉淀：低频 pass、/autolearn、候选与受管技能
 src/project-handoff/   ④ 交接：turn/end 评估、/handoff、种子与子会话
 src/host/              宿主适配层：contract.ts（公开面，不命名宿主包）+ dsh/（类型、服务、日志、模型、生命周期视图）
@@ -94,7 +94,7 @@ docs/                  机制文档、规格与索引（docs/README.md）
   CONTEXT.md                  工作态：摘要 / 关键点 / Open tasks
   tasks/<slug>.md             绑定任务的上下文文档
   entries.json                侧车：条目 id → 日期 / 确认
-  index.json                  派生条目目录（`/memory find` 与注入行；可删可重建，被 .gitignore 忽略）
+  index.json                  派生条目目录 v2（核心+档案两视图、每行带 `tier`；`/memory find`、`/memory show` 与注入行；可删可重建，被 .gitignore 忽略）
   HANDOFF.md                  最近一次交接的种子记录（含种子 id）
   autolearn-state.json        沉淀闸门（本地件，被 .gitignore 忽略）
   skill-candidates/<name>.md  候选
@@ -109,7 +109,7 @@ docs/                  机制文档、规格与索引（docs/README.md）
 
 - 权威：journal 是记忆唯一的权威，`MEMORY.md` 是派生（`src/project-memory/load.ts:151`；损坏行跳过并计数，整份不可读时 fail closed）。
 - 归档权威：`session.jsonl`；`INDEX.md` 由 `reconcileSessionIndexOnce`（`src/project-context/session-index.ts:495`）按目录重建，无行数截断。
-- 派生目录：`index.json` 从 `MEMORY.md` 重建（整理 pass 落地写之后、`/memory prune --apply`、`agent/created` 的 ensure）；目录 mtime 早于文档或目录损坏时视为不存在，注入行与 `/memory find` 一起退化为「无目录」，不阻塞提示组装。
+- 派生目录：`index.json` 从两份记忆视图重建（`src/project-memory/views.ts` 的 `readMemoryViews`：journal 折叠出的核心与档案条目、别名；比 journal 新的外部手改渲染覆盖核心视图），重建点在整理 pass 落地写之后、`/memory prune --apply`、`agent/created` 的 ensure；目录 mtime 早于 `MEMORY.md` 或 `memory.jsonl`、或目录损坏时视为不存在，注入行消失、`/memory find` 报过期，不阻塞提示组装。`/memory find` 搜核心与档案并在行首标层，`/memory show <id>` 先把 id 经别名表解析再打印任一层条目的正文；两者都是只读。`/memory retire <id>` 也能退役档案条目（写一条 `retire` op，核心渲染不变）。
 - 忽略规则在 `src/shared/gitignore.ts:25`。
 
 ## 9 外部服务

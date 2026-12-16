@@ -140,7 +140,7 @@ demote {id}
 
 ## 9 AD0 数据模型冻结稿（2026-12-15 提案，2026-12-16 裁定冻结）
 
-**状态**：已按 §9.8 的 1–11 项裁定冻结（2026-12-16 全部按推荐接受），AD1 已于 2026-12-16 按本稿落地（`src/project-memory/oplog.ts`、`ops-tool.ts`、`journal.ts`、`record.ts`、`consolidate.ts`，见 `CHANGELOG.md` 未发布；`memoryOpLog` 开关默认关），AD2–AD4 仍待办，动 `src/` 以本稿为准。现行的实现依据：`src/project-memory/journal.ts`（`appendMemoryOp`、`parseJournalEntries`、`foldMemoryJournalWithDrop`、`rotateMemoryJournalIfNeeded`）、`sections.ts`（`sectionsFromMarkdown`、`renderMemoryDocument`、`normalizeMemoryEntry`）、`retirement.ts`（`entryTid`、`tidFor`、`stampEntryIds`、`documentIds`、`supersededIds`）、`record.ts`（`recordMemoryDocument`、`adoptExternalEdit`）、`load.ts`。
+**状态**：已按 §9.8 的 1–11 项裁定冻结（2026-12-16 全部按推荐接受），AD1 已于 2026-12-16 按本稿落地（`src/project-memory/oplog.ts`、`ops-tool.ts`、`journal.ts`、`record.ts`、`consolidate.ts`，见 `CHANGELOG.md` 未发布；`memoryOpLog` 开关默认关）；AD2 同日落地（`src/project-memory/views.ts`、`retrieval.ts`、`report.ts`、`reconcile.ts`、`start.ts`：`/memory find` 与 `/memory show <id>` 覆盖核心+档案、目录从两视图重建、过期退化、档案入口可经 `/memory retire` 退役），AD3–AD4 仍待办，动 `src/` 以本稿为准。现行的实现依据：`src/project-memory/journal.ts`（`appendMemoryOp`、`parseJournalEntries`、`foldMemoryJournalWithDrop`、`rotateMemoryJournalIfNeeded`）、`sections.ts`（`sectionsFromMarkdown`、`renderMemoryDocument`、`normalizeMemoryEntry`）、`retirement.ts`（`entryTid`、`tidFor`、`stampEntryIds`、`documentIds`、`supersededIds`）、`record.ts`（`recordMemoryDocument`、`adoptExternalEdit`）、`load.ts`、`views.ts`（`readMemoryViews`、`findViewEntry`、`showMemoryEntry`）。
 
 ### 9.1 不变量
 
@@ -238,7 +238,7 @@ AD2 的读契约（只冻结形状，AD1 不实现）：`/memory find` 与 `/mem
   - AD1 读端无论开关都按 v1 解析 `batch`/`snapshot`。
   - 一旦 journal 已含任何 v1 记录，AD1 写端拒绝再写旧式全篇 `replace`（具名拒绝），否则开关未开的 AD1 宿主会用旧基线覆盖 v1 库的 core。
   - 开启后未知记录返回 `unsupported-record`、拒绝读/写。残余：pre-AD1 旧宿主不认 v1，技术上无法阻止其跳过并覆盖；「所有共享 `.agents/memory` 的宿主都加载 AD1 后才开开关」是运营不变量。
-- **已知退化（AD1→AD2）**：archive 独有条目对 `/memory find` 与检索目录不可见（`update.ts` 的 `rebuildCatalog` 仍只从 `MEMORY.md` 重建）；AD2 之前 `demote` 仅限手动或罕见使用。
+- **已知退化（AD1→AD2，AD2 已关闭）**：archive 独有条目对 `/memory find` 与检索目录不可见（`update.ts` 的 `rebuildCatalog` 仍只从 `MEMORY.md` 重建）；AD2 改为从 `views.ts` 的两份视图重建目录并让 `find`/`show` 覆盖两层，`/memory retire <id>` 可退役档案条目。AD3 之前档案仍不注入提示，`memoryOpLog` 关闭时手动 `retire` 一个已含 v1 记录的 core 条目仍被 `legacy-write-refused` 拒绝。
 
 ### 9.8 裁定（2026-12-16 全部按推荐接受；评审来源：Kimi K3.1 Pro，2026-12-15）
 

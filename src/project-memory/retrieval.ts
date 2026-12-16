@@ -2,11 +2,13 @@
  * The retrieval layer: a derived entry catalog (option A) and the keyword ranking on top of it
  * (option B).
  *
- * The catalog is a **derived** artifact — `.agents/memory/index.json` — rebuilt from `MEMORY.md`
- * and never authoritative. Deleting it only degrades the prompt from "one line naming the catalog"
- * back to today's behaviour, and `/memory find` then says the catalog is absent instead of failing
- * the command. It carries no timestamps, so one document always serializes to the same bytes, and
- * it is gitignored like the journal: two hosts learning the same entries must not conflict.
+ * The catalog is a **derived** artifact — `.agents/memory/index.json` — rebuilt from both memory
+ * views (`views.ts`) and never authoritative. Batch AD2: it carries core and archive rows with their
+ * tier, because archived entries are findable and readable even though they are not injected.
+ * Deleting it only degrades the prompt from "one line naming the catalog" back to today's behaviour,
+ * and `/memory find` then says the catalog is absent instead of failing the command. It carries no
+ * timestamps, so one set of views always serializes to the same bytes, and it is gitignored like the
+ * journal: two hosts learning the same entries must not conflict.
  *
  * The prompt side spends at most {@link RETRIEVAL_LINE_MAX_CHARS} characters, on one line that
  * names the catalog. Entry bodies never enter the prompt through this module — the line is a
@@ -19,19 +21,21 @@
  * entries) a scan is cheaper than keeping a second artifact byte-consistent with the first.
  *
  * No model call, no lock, no host registration: every function here is deterministic over the
- * document it is handed, so a test fake and the running host agree.
+ * views it is handed, so a test fake and the running host agree.
  */
 
 import path from "node:path";
 import { type DocumentLanguage, pick } from "../shared/language.js";
-import { invalidateTextCache, memoryDir, memoryFile, readOptional, readTextCachedSync, writeAtomic } from "../shared/project-state.js";
+import { MAX_MEMORY_CHARS, invalidateTextCache, memoryDir, memoryFile, readTextCachedSync, writeAtomic } from "../shared/project-state.js";
+import { memoryJournalFile } from "./journal.js";
 import { mtimeMs } from "./load.js";
 import { MEMORY_SECTIONS } from "./memory-schema.js";
-import { entryTid, stripEntryTid } from "./retirement.js";
-import { type MemorySections, sectionsFromMarkdown } from "./sections.js";
+import type { MemoryTier, SectionKey } from "./oplog.js";
+import { SECTION_KEYS, sectionsFromMarkdown } from "./sections.js";
+import { type MemoryViews, readMemoryViews, viewsFromDocument } from "./views.js";
 
 /** The catalog file's schema version; a different version is "no catalog" rather than a guess. */
-export const RETRIEVAL_INDEX_VERSION = 1;
+export const RETRIEVAL_INDEX_VERSION = 2;
 
 /** The catalog lives beside the document it describes. */
 export const RETRIEVAL_INDEX_FILE = "index.json";
@@ -54,6 +58,8 @@ export type CatalogEntry = {
 	readonly id: string;
 	/** The `##` section heading, as the document spells it. */
 	readonly section: string;
+	/** Which view the entry belongs to; archive rows are addressable but never injected. */
+	readonly tier: MemoryTier;
 	/** The entry body's leading clause, at most {@link RETRIEVAL_TITLE_CHARS} code points. */
 	readonly title: string;
 	/** The body's length in code points, without the id marker. */
@@ -71,10 +77,21 @@ export type FindOutcome =
 	| { readonly state: "missing" }
 	| { readonly state: "stale" }
 	| { readonly state: "unparseable" }
+	| { readonly state: "unavailable"; readonly problem: Exclude<MemoryViewsProblem, "unparseable"> }
 	| { readonly state: "ok"; readonly total: number; readonly hits: readonly CatalogEntry[] };
 
-/** One searchable entry: the catalog row plus the body the ranking reads. */
-type SearchableEntry = CatalogEntry & { readonly body: string };
+/** The named failures a two-view read can report (the `unparseable` one is its own state above). */
+type MemoryViewsProblem = "unreadable" | "unsupported-record" | "inconsistent" | "unreadable-store" | "unparseable";
+
+/** Section display headings by key, derived from the schema's single ordered table. */
+const SECTION_HEADINGS = new Map<SectionKey, string>(
+	SECTION_KEYS.map((key, index) => [key, MEMORY_SECTIONS[index].heading]),
+);
+
+/** The `##` heading for a section key; receipts print the document's own section names. */
+export function memorySectionHeading(section: SectionKey): string {
+	return SECTION_HEADINGS.get(section) ?? section;
+}
 
 /** Clause ends that close a sentence in the document's own language; the first one wins. */
 const CLAUSE_END = /[。．；！？\n]/;
@@ -127,41 +144,37 @@ export function retrievalTitle(body: string): string {
 	return points.join("");
 }
 
-/** Every non-empty entry of a parsed document, in document order. */
-function searchableEntries(sections: MemorySections): SearchableEntry[] {
-	const entries: SearchableEntry[] = [];
-	for (const spec of MEMORY_SECTIONS) {
-		const key = spec.heading.toLowerCase() as keyof MemorySections;
-		for (const entry of sections[key]) {
-			const body = stripEntryTid(entry).trim();
-			// An entry with no body has no identity and nothing to rank; the renderer drops it too.
-			if (body === "") continue;
-			entries.push({
-				id: entryTid(entry) ?? "",
-				section: spec.heading,
-				title: retrievalTitle(body),
-				chars: [...body].length,
-				body,
-			});
-		}
+/**
+ * Derive the catalog from both memory views. Rows arrive in the views' own order (core sections,
+ * then archive sections); an entry with no body has no title and is skipped, exactly as the renderer
+ * drops it.
+ */
+export function catalogFromViews(views: MemoryViews): RetrievalCatalog {
+	const entries: CatalogEntry[] = [];
+	for (const entry of views.entries) {
+		const body = entry.text.trim();
+		if (body === "") continue;
+		entries.push({
+			id: entry.id,
+			section: memorySectionHeading(entry.section),
+			tier: entry.tier,
+			title: retrievalTitle(body),
+			chars: [...body].length,
+		});
 	}
-	return entries;
+	return { version: RETRIEVAL_INDEX_VERSION, entries };
 }
 
 /**
- * Derive the catalog from one document, or `undefined` when the document is not this extension's
- * four-section bullet shape.
+ * Derive the catalog from one document (all core), or `undefined` when the document is not this
+ * extension's four-section bullet shape.
  *
  * The parser is the single owner of the document grammar, so a document the write path would refuse
  * cannot acquire a catalog that describes it.
  */
 export function catalogFromDocument(text: string): RetrievalCatalog | undefined {
-	const sections = sectionsFromMarkdown(text);
-	if (sections === undefined) return undefined;
-	return {
-		version: RETRIEVAL_INDEX_VERSION,
-		entries: searchableEntries(sections).map(({ id, section, title, chars }) => ({ id, section, title, chars })),
-	};
+	const views = viewsFromDocument(text);
+	return views === undefined ? undefined : catalogFromViews(views);
 }
 
 /** Serialize a catalog deterministically: fixed key order, document order, one trailing newline. */
@@ -183,28 +196,37 @@ export function parseCatalog(text: string): RetrievalCatalog | undefined {
 	const rows: CatalogEntry[] = [];
 	for (const raw of entries) {
 		if (typeof raw !== "object" || raw === null) return undefined;
-		const { id, section, title, chars } = raw as Record<string, unknown>;
+		const { id, section, tier, title, chars } = raw as Record<string, unknown>;
 		if (typeof id !== "string" || typeof section !== "string" || typeof title !== "string" || typeof chars !== "number") return undefined;
-		rows.push({ id, section, title, chars });
+		if (tier !== "core" && tier !== "archive") return undefined;
+		rows.push({ id, section, tier, title, chars });
 	}
 	return { version: RETRIEVAL_INDEX_VERSION, entries: rows };
 }
 
 /**
- * Whether the catalog on disk describes the document on disk.
+ * Whether the catalog on disk describes the sources on disk.
  *
  * "Stale" folds in "corrupt": both mean the artifact must be rebuilt before it may be trusted, and
  * neither may fail prompt assembly or the command. A document older than its catalog is fresh —
- * only a document *newer* than the catalog proves the artifact predates the bytes.
+ * only a source *newer* than the catalog proves the artifact predates the bytes. The journal is
+ * such a source since AD2: archive entries live only there, so a journal newer than the catalog
+ * makes it stale even when `MEMORY.md` has not moved.
+ *
+ * A bare render outside the four-section grammar is `unparseable`. With a journal present this sync
+ * gate leaves the verdict to the async view read, which folds the journal instead of guessing from
+ * the render; the prompt injection is separately guarded by `loadMemorySync` returning nothing.
  */
 export function catalogStateSync(projectRoot: string): "ok" | "missing" | "stale" | "unparseable" {
 	const documentMtime = mtimeMs(memoryFile(projectRoot));
-	if (documentMtime === 0) return "missing";
+	const journalMtime = mtimeMs(memoryJournalFile(projectRoot));
+	const sourceMtime = Math.max(documentMtime, journalMtime);
+	if (sourceMtime === 0) return "missing";
 	const indexMtime = mtimeMs(retrievalIndexFile(projectRoot));
 	if (indexMtime === 0) return "missing";
-	if (indexMtime < documentMtime) return "stale";
+	if (indexMtime < sourceMtime) return "stale";
 	if (parseCatalog(readTextCachedSync(retrievalIndexFile(projectRoot))) === undefined) return "stale";
-	if (sectionsFromMarkdown(readTextCachedSync(memoryFile(projectRoot))) === undefined) return "unparseable";
+	if (journalMtime === 0 && sectionsFromMarkdown(readTextCachedSync(memoryFile(projectRoot))) === undefined) return "unparseable";
 	return "ok";
 }
 
@@ -215,39 +237,39 @@ export function freshCatalogSync(projectRoot: string): RetrievalCatalog | undefi
 }
 
 /**
- * Rebuild the catalog from `MEMORY.md`.
+ * Rebuild the catalog from both views.
  *
  * Best-effort by contract: the caller decides whether a failure is worth a log line (the pass does;
- * prompt assembly must never throw). Returns `false` when the document is absent or not in this
- * extension's shape — writing a catalog for a document that cannot be described would be a second
- * truth.
+ * prompt assembly must never throw). Returns `false` when there is nothing readable to describe or
+ * the store refuses the read — writing a catalog from a render the journal superseded, or for a
+ * journal that cannot be folded, would be a second truth.
  * @param projectRoot - the project root.
+ * @param limit - the character cap used for the external-edit comparison; the project's `maxMemoryChars`.
  * @returns whether a catalog was written.
  */
-export async function rebuildCatalog(projectRoot: string): Promise<boolean> {
-	const document = await readOptional(memoryFile(projectRoot));
-	const catalog = catalogFromDocument(document);
-	if (catalog === undefined) return false;
+export async function rebuildCatalog(projectRoot: string, limit: number = MAX_MEMORY_CHARS): Promise<boolean> {
+	const outcome = await readMemoryViews(projectRoot, limit);
+	if (!outcome.ok || !outcome.present) return false;
 	const file = retrievalIndexFile(projectRoot);
-	await writeAtomic(file, serializeCatalog(catalog));
+	await writeAtomic(file, serializeCatalog(catalogFromViews(outcome.views)));
 	invalidateTextCache(file);
 	return true;
 }
 
-/** Rebuild only when the stored catalog does not describe the document; `true` when it was rebuilt. */
-export async function ensureCatalog(projectRoot: string): Promise<boolean> {
+/** Rebuild only when the stored catalog does not describe the sources; `true` when it was rebuilt. */
+export async function ensureCatalog(projectRoot: string, limit: number = MAX_MEMORY_CHARS): Promise<boolean> {
 	if (catalogStateSync(projectRoot) === "ok") return false;
-	return rebuildCatalog(projectRoot);
+	return rebuildCatalog(projectRoot, limit);
 }
 
 /**
  * The one injected line, or `""` when there is no fresh catalog.
  *
- * It names the artifact and one entry per reader, and nothing else: the user's `/memory find`
- * command and the model's own file read, so the line does not advertise a lever only one side can
- * pull. Entry bodies stay out of the prompt, and the line is dropped entirely when the catalog
- * cannot be trusted, so a broken artifact degrades to today's prompt instead of describing a
- * document that is no longer there.
+ * It names the artifact and one entry per reader, and nothing else: the user's `/memory find` and
+ * `/memory show <id>` commands and the model's own file read, so the line does not advertise a lever
+ * only one side can pull. The count covers both views. Entry bodies stay out of the prompt, and the
+ * line is dropped entirely when the catalog cannot be trusted, so a broken artifact degrades to
+ * today's prompt instead of describing views that are no longer there.
  * @param projectRoot - the project root.
  * @param language - the document's own language, so the line reads like its neighbours.
  * @returns the line, at most {@link RETRIEVAL_LINE_MAX_CHARS} characters.
@@ -258,8 +280,8 @@ export function retrievalLineSync(projectRoot: string, language: DocumentLanguag
 	const count = catalog.entries.length;
 	const long = pick(
 		language,
-		`目录：\`${RETRIEVAL_INDEX_PATH}\`（${count} 条；用户可 \`/memory find <关键词>\`，模型可直接读取本文件与 \`MEMORY.md\` 原文）。`,
-		`Catalog: \`${RETRIEVAL_INDEX_PATH}\` (${count} entries; the user searches with \`/memory find <keyword>\`, the model reads this file and the bodies in \`MEMORY.md\` directly).`,
+		`目录：\`${RETRIEVAL_INDEX_PATH}\`（${count} 条；用户可 \`/memory find <关键词>\` 或 \`/memory show <id>\`，模型可直接读取本文件与 \`MEMORY.md\` 原文）。`,
+		`Catalog: \`${RETRIEVAL_INDEX_PATH}\` (${count} entries; the user searches with \`/memory find <keyword>\` or reads one with \`/memory show <id>\`; the model reads this file and \`MEMORY.md\` directly).`,
 	);
 	if ([...long].length <= RETRIEVAL_LINE_MAX_CHARS) return long;
 	const short = pick(language, `目录：\`${RETRIEVAL_INDEX_PATH}\`（${count} 条）。`, `Catalog: \`${RETRIEVAL_INDEX_PATH}\` (${count} entries).`);
@@ -286,35 +308,51 @@ export function retrievalTokens(text: string): string[] {
 }
 
 /**
- * Search the document for a query.
+ * Search both views for a query.
  *
  * A term in the entry's title prefix scores 2, one only in the body scores 1, and the sum ranks the
- * entries; ties keep document order, so the same document and query always print the same lines.
+ * entries; ties keep the views' order (core then archive, section order), so the same views and
+ * query always print the same lines. The store's own named refusals come first: a journal that cannot
+ * be folded is reported by name instead of degrading into "no matches".
  * @param projectRoot - the project root.
  * @param query - the user's raw query; tokenized, never interpreted as a pattern.
+ * @param limit - the character cap used for the external-edit comparison; the project's `maxMemoryChars`.
  * @returns the ranking, or why there is none.
  */
-export async function searchMemory(projectRoot: string, query: string): Promise<FindOutcome> {
+export async function searchMemory(projectRoot: string, query: string, limit: number = MAX_MEMORY_CHARS): Promise<FindOutcome> {
+	const outcome = await readMemoryViews(projectRoot, limit);
+	if (!outcome.ok) {
+		return outcome.problem === "unparseable" ? { state: "unparseable" } : { state: "unavailable", problem: outcome.problem };
+	}
+	if (!outcome.present) return { state: "missing" };
 	const state = catalogStateSync(projectRoot);
 	if (state !== "ok") return { state };
-	const sections = sectionsFromMarkdown(await readOptional(memoryFile(projectRoot)));
-	if (sections === undefined) return { state: "unparseable" };
 	const wanted = retrievalTokens(query);
-	const ranked: (SearchableEntry & { readonly score: number; readonly order: number })[] = [];
-	for (const entry of searchableEntries(sections)) {
-		const title = new Set(retrievalTokens(entry.title));
-		const body = new Set(retrievalTokens(entry.body));
+	const ranked: (CatalogEntry & { readonly score: number; readonly order: number })[] = [];
+	for (const entry of outcome.views.entries) {
+		const body = entry.text.trim();
+		if (body === "") continue;
+		const title = retrievalTitle(body);
+		const row: CatalogEntry = {
+			id: entry.id,
+			section: memorySectionHeading(entry.section),
+			tier: entry.tier,
+			title,
+			chars: [...body].length,
+		};
+		const titleTokens = new Set(retrievalTokens(title));
+		const bodyTokens = new Set(retrievalTokens(body));
 		let score = 0;
 		for (const token of wanted) {
-			if (title.has(token)) score += 2;
-			else if (body.has(token)) score += 1;
+			if (titleTokens.has(token)) score += 2;
+			else if (bodyTokens.has(token)) score += 1;
 		}
-		if (score > 0) ranked.push({ ...entry, score, order: ranked.length });
+		if (score > 0) ranked.push({ ...row, score, order: ranked.length });
 	}
 	ranked.sort((left, right) => right.score - left.score || left.order - right.order);
 	return {
 		state: "ok",
 		total: ranked.length,
-		hits: ranked.slice(0, RETRIEVAL_FIND_LIMIT).map(({ id, section, title, chars }) => ({ id, section, title, chars })),
+		hits: ranked.slice(0, RETRIEVAL_FIND_LIMIT).map(({ id, section, tier, title, chars }) => ({ id, section, tier, title, chars })),
 	};
 }

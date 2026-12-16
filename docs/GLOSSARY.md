@@ -19,6 +19,8 @@
 | 记忆（memory） | ② 由 journal 折叠出的 `MEMORY.md`，每轮注入 | `src/project-memory/load.ts:151` |
 | 上下文（context） | ② 每会话的 `CONTEXT.md` 或 `tasks/<slug>.md`，含摘要 / 关键点 / Open tasks | `src/project-memory/context-doc.ts` |
 | 记忆日志（journal） | `memory.jsonl`，append-only，记忆的唯一权威 | `src/project-memory/journal.ts` |
+| 核心视图（core view） | 由操作日志折叠出的可注入视图，`MEMORY.md` 是它的渲染 | `src/project-memory/views.ts` |
+| 档案视图（archive view） | 不进提示、只经 `/memory find`、`/memory show` 与退休可达的派生视图 | `src/project-memory/views.ts` |
 | 条目（entry） | 记忆文档里一个 `- ` 项目符号事实，带 3 位十六进制 id | `src/project-memory/retirement.ts:61`（`entryTid`）、`src/project-memory/sections.ts`（语法） |
 | 段落（section） | 记忆文档的四个固定 `##` 段：Project / Invariants / Pitfalls / Index | `src/project-memory/memory-schema.ts` |
 | 整理（consolidation） | ② 的模型 pass：`/memory update`，产出记忆与上下文 | `src/project-memory/consolidate.ts:84`（`consolidateProjectState`） |

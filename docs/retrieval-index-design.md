@@ -156,3 +156,18 @@ bigram + ASCII token），标题命中权重 2、正文 1，同分保持文档�
 - 残余：目录从 `MEMORY.md` 派生，而注入读 journal 折叠——journal 比渲染新的崩溃窗口里，注入行的条数
   可能落后一次写入，直到下一次写或宿主启动；`/memory find` 与目录始终读同一份文档，所以该窗口只影响
   提示行的计数。`CONTEXT.md` 不建目录（`## 历史轮次摘要` 这类段靠指针行读取），这是非目标。
+
+## 11 AD2 后的形态（2026-12-16）
+
+- 目录版本升到 2：`index.json` 的每行带 `tier`（`core` / `archive`），由 `src/project-memory/views.ts` 的
+  `readMemoryViews` 从两份视图重建（journal 折叠的核心+档案、别名表；比 journal 新的外部手改渲染覆盖核心视图）。
+  旧的 v1 目录被视为损坏并重建。
+- 新鲜度同时看 `MEMORY.md` 与 `memory.jsonl` 的 mtime：任一比目录新即过期，注入行消失、`/memory find` 报过期；
+  目录过期不阻塞注入，`/memory show <id>` 与 `/memory retire <id>` 不依赖目录，直接读视图。
+- `/memory find <关键词>` 搜核心与档案，行内标层；`/memory show <id>` 先经别名表解析再打印任一层条目的层、段、
+  id 与完整正文。`/memory retire <id>` 经同一别名解析，档案条目写一条 `retire` op（核心渲染不变）。
+- 记忆日志不可读、含不支持的记录（`unsupported-record`）、折叠失败（`inconsistent`）或 legacy 文档不可解析
+  （`unreadable-store`）时，`find`/`show` 分别以具名状态拒绝，绝不退化成「无命中」；`unreadable`/`unparseable`
+  沿用既有状态。
+- 注入行上限仍为 200 字符，文案新增 `/memory show <id>`，条数覆盖两层（实测中文 112 / 英文 190 字符）。
+- 用例在 `test/memory-views.test.mjs`，既有 `test/retrieval-index.test.mjs` 的版本、tier 与回执行断言同笔更新。

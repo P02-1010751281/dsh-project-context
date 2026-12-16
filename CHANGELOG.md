@@ -10,6 +10,42 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**Batch AD2：档案读取路径（两视图 `/memory find` 与 `/memory show <id>`、目录 v2、过期退化）（2026-12-16）**
+
+- 新增 `src/project-memory/views.ts`：唯一的两视图读契约。`readMemoryViews` 从 `memory.jsonl` 折叠出 core/archive
+  条目与别名表；比 journal 新且不同的外部手改渲染覆盖 core，档案/别名仍取 journal fold；legacy-only journal
+  与无 journal 的渲染照常可读；`unreadable`/`unsupported-record`/`inconsistent`/`unreadable-store`/`unparseable`
+  各为具名问题，不再塌成「没有条目」。`findViewEntry` 先把 id 经别名表传递解析（成环记 `ambiguous-id`）再在两层查找。
+  别名解析的实现收口到 `oplog.ts` 的 `resolveAliasId`，写路径与读路径共用一份。
+- `index.json` 升到 v2：每行新增 `tier`（`core`/`archive`），`rebuildCatalog`/`ensureCatalog` 从两份视图重建，
+  `/memory find` 搜两层并在命中行首标层（`核心`/`档案`，英文 `core`/`archive`），提示里的目录行条数覆盖两层并点名
+  `/memory show <id>`；`catalogStateSync` 的过期判据同时看 `MEMORY.md` 与 `memory.jsonl` 的 mtime，目录缺失/过期/
+  损坏时注入行消失、`/memory find` 报过期。新状态 `unavailable` 带问题码（`unreadable` 等），回执中英各一句。
+- 新动词 `/memory show <id>`：只读，打印条目的层、段、id 与完整正文；旧 id 解析到存活 id 时首行注明别名；
+  `/memory` 的 description、hint 与 `Unknown option` 用法同步列出该动词。`/memory retire <id>` 改为经同一
+  视图与别名解析：档案条目以一条 `retire` op 写入 journal 并记墓碑、不碰核心渲染；core 条目沿用文档写路径。
+- 用例（`test/memory-views.test.mjs` 13 条，另有 `test/retrieval-index.test.mjs` 的版本/tier/回执行断言同笔更新）：
+  `the catalog is rebuilt from both views and includes archive-only entries`、
+  `show reads an archived entry and resolves a merge alias`、
+  `show resolves transitive aliases and refuses an alias cycle as ambiguous`、
+  `a journal newer than the catalog makes it stale and drops the injected line`、
+  `an unsupported journal record is a named failure for find and show`、
+  `an inconsistent journal is named instead of serving the render alone`、
+  `an external edit wins for the core view while the archive stays in the journal fold`、
+  `the report layer names the new states and the show usage in both languages`、
+  `the registered /memory command routes show, and find prints the tier of an archive hit`、
+  `show and find leave the journal, render and catalog byte-identical`、
+  `retiring an archive entry writes a retire op and leaves the core render byte-identical`、
+  `a retire by a merge alias resolves to the surviving archive entry`、
+  `a retire by an alias resolves to the live core entry when the operation log is on`。
+- 变异校验（7 个；每个都先 `pnpm build` 编译、确认标记进入 `lib/`、打红具名用例，再从哈希校验过的 `/tmp` 副本还原）：
+  ① 目录忽略档案行 → 目录/外部手改用例红；② `searchMemory` 只搜核心 → 目录/命令用例红；
+  ③ `catalogStateSync` 不看 journal mtime → 过期用例红；④ `findViewEntry` 只查核心 → show/retire 五例红；
+  ⑤ `resolveAliasId` 返回原 id → 别名五例红；⑥ 档案退休写错 id → 两个档案退休用例红；
+  ⑦ `parseCatalog` 放过无 `tier` 行 → 序列化用例红。
+- 文档：`docs/architecture.md`、`docs/GLOSSARY.md`（新增核心/档案视图术语）、`README.md` 命令表、
+  `docs/retrieval-index-design.md` §11 与 `docs/batch-ad-memory-mechanism-spec.md` 状态行同步更新。
+
 **Batch AD1：记忆操作日志（v1 `batch`/`snapshot`、`memoryOpLog` 开关、`record_memory` 操作形状）（2026-12-16）**
 
 - 新增：`memory.jsonl` 接受 v1 `batch`（一次原子事务：add/replace/merge/retire/promote/demote）与 `snapshot`

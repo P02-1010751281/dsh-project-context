@@ -157,6 +157,14 @@ export declare function emptyOpLogState(): OpLogState;
 /** Every id that already belongs to the store: live views, alias keys/values and tombstones. */
 export declare function usedIds(state: OpLogState): Set<string>;
 /**
+ * Resolve an id through an alias table; an alias cycle resolves to nothing.
+ *
+ * One owner for every id reference (AD0 ruling: `/memory find` and `/memory show` resolve through
+ * `aliases` before looking a live entry up), shared by the write path and the read path so they
+ * cannot disagree about what an alias means.
+ */
+export declare function resolveAliasId(aliases: ReadonlyMap<string, string>, id: string): string | undefined;
+/**
  * Apply one batch atomically to a copy of `state`.
  *
  * Batch-level rules come first (non-empty, bounded by {@link MAX_OPS_PER_BATCH}), then every op on a

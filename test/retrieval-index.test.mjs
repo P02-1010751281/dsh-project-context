@@ -94,7 +94,7 @@ test("the catalog derives one row per entry, keeping the document's ids and sect
 	const catalog = catalogFromDocument(text);
 
 	assert.ok(catalog, "a four-section bullet document yields a catalog");
-	assert.equal(catalog.version, 1);
+	assert.equal(catalog.version, 2);
 	assert.equal(catalog.entries.length, 12, "2 + 3 + 3 + 4 entries");
 	assert.deepEqual(
 		[...new Set(catalog.entries.map((entry) => entry.section))],
@@ -103,6 +103,7 @@ test("the catalog derives one row per entry, keeping the document's ids and sect
 	);
 	for (const entry of catalog.entries) {
 		assert.match(entry.id, /^[0-9a-f]{3}$/, `every entry keeps its stamped id (${entry.id})`);
+		assert.equal(entry.tier, "core", "a document-only catalog has no archive rows");
 		assert.ok([...entry.title].length <= 80, `title stays inside 80 code points: ${entry.title.length}`);
 		assert.ok(entry.chars > 0, "chars is the body's own length");
 	}
@@ -149,8 +150,10 @@ test("the same document serializes to the same bytes, and the stored catalog par
 	assert.equal(first, second, "a rebuild is deterministic");
 	assert.deepEqual(parseCatalog(first), catalogFromDocument(text), "the parse round-trips");
 	assert.equal(parseCatalog("not json"), undefined, "a corrupt file is not a catalog");
-	assert.equal(parseCatalog('{"version":2,"entries":[]}'), undefined, "an unknown version is not a catalog");
+	assert.equal(parseCatalog('{"version":3,"entries":[]}'), undefined, "an unknown version is not a catalog");
+	assert.equal(parseCatalog('{"version":1,"entries":[]}'), undefined, "a v1 catalog from before the tier field is not a catalog");
 	assert.equal(parseCatalog('{"version":1,"entries":[{"id":1}]}'), undefined, "a malformed row is not a catalog");
+	assert.equal(parseCatalog('{"version":2,"entries":[{"id":"abc","section":"Index","title":"t","chars":1}]}'), undefined, "a row without a tier is malformed");
 });
 
 test("a catalog older than the document is stale; a rebuild makes it fresh again", async () => {
@@ -275,7 +278,7 @@ test("the three zero states are different facts, in both languages", () => {
 	const stale = memoryFindReply({ state: "stale" }, "x", "en");
 	const unparseable = memoryFindReply({ state: "unparseable" }, "x", "zh");
 	const empty = memoryFindReply({ state: "ok", total: 0, hits: [] }, "nope", "en");
-	const hit = memoryFindReply({ state: "ok", total: 7, hits: [{ id: "abc", section: "Index", title: "a title", chars: 10 }] }, "x", "en");
+	const hit = memoryFindReply({ state: "ok", total: 7, hits: [{ id: "abc", section: "Index", tier: "core", title: "a title", chars: 10 }] }, "x", "en");
 
 	assert.match(missing.text, /目录尚未建立/);
 	assert.match(stale.text, /catalog is stale/);
@@ -283,7 +286,7 @@ test("the three zero states are different facts, in both languages", () => {
 	assert.match(empty.text, /no matches for "nope"/);
 	assert.equal(hit.kind, "success");
 	assert.match(hit.text.split("\n")[0], /^Memory find: 7 match\(es\); showing the first 1:$/, "the first line carries the uncapped total");
-	assert.equal(hit.text.split("\n")[1], "- Index · abc · a title");
+	assert.equal(hit.text.split("\n")[1], "- core · Index · abc · a title");
 	assert.match(memoryFindUsage("zh"), /^用法：\/memory find <关键词>/);
 	assert.match(memoryFindUsage("en"), /^Usage: \/memory find <keyword>/);
 });

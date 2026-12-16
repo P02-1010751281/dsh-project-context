@@ -157,18 +157,29 @@ function cloneState(state: OpLogState): OpLogState {
 	};
 }
 
-/** Resolve an id through the alias table; an alias cycle resolves to nothing. */
-function resolveAlias(state: OpLogState, id: string): string | undefined {
+/**
+ * Resolve an id through an alias table; an alias cycle resolves to nothing.
+ *
+ * One owner for every id reference (AD0 ruling: `/memory find` and `/memory show` resolve through
+ * `aliases` before looking a live entry up), shared by the write path and the read path so they
+ * cannot disagree about what an alias means.
+ */
+export function resolveAliasId(aliases: ReadonlyMap<string, string>, id: string): string | undefined {
 	let current = id;
 	const seen = new Set<string>([current]);
 	for (let hops = 0; hops < 64; hops += 1) {
-		const next = state.aliases.get(current);
+		const next = aliases.get(current);
 		if (next === undefined) return current;
 		if (seen.has(next)) return undefined;
 		seen.add(next);
 		current = next;
 	}
 	return undefined;
+}
+
+/** Resolve an id through the state's alias table; an alias cycle resolves to nothing. */
+function resolveAlias(state: OpLogState, id: string): string | undefined {
+	return resolveAliasId(state.aliases, id);
 }
 
 type LiveEntry = { index: number; entry: OpLogEntry };

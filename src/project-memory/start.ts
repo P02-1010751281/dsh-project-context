@@ -44,15 +44,18 @@ import {
 	memoryDoubtReply,
 	memoryReconcileReply,
 	memoryRetireReply,
-	retireEntry,
+	retireEntryFromViews,
 } from "./reconcile.js";
 import {
 	memoryFindReply,
 	memoryFindUsage,
 	memoryPruneReply,
+	memoryShowReply,
+	memoryShowUsage,
 	memoryStatusReply,
 	memoryUpdateReply,
 } from "./report.js";
+import { showMemoryEntry } from "./views.js";
 
 /** Projects whose legacy layout was already consolidated in this process. */
 const migrated = new Set<string>();
@@ -214,7 +217,7 @@ export function start(host: HostContext, entry: PluginConfig): void {
 				}
 				// The catalog is derived, so a missing or stale one is rebuilt here rather than blocking
 				// prompt assembly (which cannot await) or the first `/memory find` on a project.
-				if (currentConfig().memoryEnabled) await ensureCatalog(projectRoot);
+				if (currentConfig().memoryEnabled) await ensureCatalog(projectRoot, currentConfig().maxMemoryChars);
 			} catch (error: unknown) {
 				// The project root is where diagnostics belong; the cwd is only the
 				// fallback when the root itself could not be resolved.
@@ -257,8 +260,8 @@ export function start(host: HostContext, entry: PluginConfig): void {
 
 	host.registerCommand({
 		name: "memory",
-		description: "Show this project's memory location and status, 'update' to consolidate now, 'prune' to preview the cleaning channel, 'reconcile' to list entries whose cited files changed, 'doubt <id>' to withdraw a confirmation you no longer stand behind, 'retire <id>' to move an entry out of the document and leave a tombstone, or 'find <keyword>' to search the entry catalog",
-		input: { hint: "status | update | prune [--apply] | reconcile [--accept <id>] | doubt <id> | retire <id> | find <keyword>" },
+		description: "Show this project's memory location and status, 'update' to consolidate now, 'prune' to preview the cleaning channel, 'reconcile' to list entries whose cited files changed, 'doubt <id>' to withdraw a confirmation you no longer stand behind, 'retire <id>' to move an entry out of the document and leave a tombstone, 'find <keyword>' to search the entry catalog, or 'show <id>' to print one entry from either the core or the archive view",
+		input: { hint: "status | update | prune [--apply] | reconcile [--accept <id>] | doubt <id> | retire <id> | find <keyword> | show <id>" },
 		handler: async ({ agent, rawInput, signal }) => {
 			const verb = (rawInput ?? "").trim().toLowerCase();
 			const config = currentConfig();
@@ -270,7 +273,13 @@ export function start(host: HostContext, entry: PluginConfig): void {
 				const query = (rawInput ?? "").trim().replace(/^find\s*/i, "").trim();
 				if (query === "") return { kind: "error" as const, text: memoryFindUsage(language) };
 				const projectRoot = await getProjectRoot(projectCwd(agent.session));
-				return memoryFindReply(await searchMemory(projectRoot, query), query, language);
+				return memoryFindReply(await searchMemory(projectRoot, query, config.maxMemoryChars), query, language);
+			}
+			if (verb === "show" || verb.startsWith("show ")) {
+				const projectRoot = await getProjectRoot(projectCwd(agent.session));
+				const tid = verb.slice("show".length).trim();
+				if (!/^[0-9a-f]{3,4}$/.test(tid)) return { kind: "error" as const, text: memoryShowUsage(language) };
+				return memoryShowReply(await showMemoryEntry(projectRoot, tid, config.maxMemoryChars), tid, language);
 			}
 			if (verb === "update") {
 				const report = await consolidateProject(host, config, agent, { force: true, silent: false, signal });
@@ -283,7 +292,7 @@ export function start(host: HostContext, entry: PluginConfig): void {
 					// A prune rewrote MEMORY.md; the catalog follows it, or it would describe entries the
 					// document no longer carries. Best effort: a rebuild failure must not fail the prune.
 					try {
-						await ensureCatalog(projectRoot);
+						await ensureCatalog(projectRoot, config.maxMemoryChars);
 					} catch (error: unknown) {
 						await logError(projectRoot, "memory", `the retrieval catalog could not be rebuilt: ${diagnosticMessage(error)}`);
 					}
@@ -334,17 +343,16 @@ export function start(host: HostContext, entry: PluginConfig): void {
 						"用法：/memory retire <id>\n条目 id 是三个或四个小写十六进制字符，/memory reconcile 会显示它们。",
 						"Usage: /memory retire <id>\nAn entry id is three or four lower-case hex characters, as shown by /memory reconcile.") };
 				}
-				// Retiring writes the document, so the id has to be the one this read carries: the same cap
-				// the reconcile and doubt verbs use keeps a read-cut entry from reading as unknown.
-				const memory = await loadMemory(projectRoot, config.maxMemoryChars);
-				return memoryRetireReply(await retireEntry(projectRoot, memory.text, tid, config.maxMemoryChars, config.memoryOpLog), tid, language);
+				// Both views are addressable (core and archive), and an alias resolves before the lookup;
+				// an archive entry is retired through a one-op batch because the core document cannot see it.
+				return memoryRetireReply(await retireEntryFromViews(projectRoot, tid, config.maxMemoryChars, config.memoryOpLog), tid, language);
 			}
 			// `status` is a word here, not only the bare form: every sibling command spells it out
 			// (`/handoff status`, `/session-log status`, `/autolearn status`), so rejecting the spelling
 			// that works everywhere else was the one inconsistent surface. Both reach the same receipt.
 			if (verb !== "" && verb !== "status") return { kind: "error" as const, text: pick(language,
-					`未知选项「${verb}」。用法：/memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory doubt <id> | /memory retire <id> | /memory find <关键词>`,
-					`Unknown option "${verb}". Usage: /memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory doubt <id> | /memory retire <id> | /memory find <keyword>`) };
+					`未知选项「${verb}」。用法：/memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory doubt <id> | /memory retire <id> | /memory find <关键词> | /memory show <id>`,
+					`Unknown option "${verb}". Usage: /memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory doubt <id> | /memory retire <id> | /memory find <keyword> | /memory show <id>`) };
 			const projectRoot = await getProjectRoot(projectCwd(agent.session));
 			const memory = await loadMemory(projectRoot, config.maxMemoryChars);
 			return memoryStatusReply(memory, {

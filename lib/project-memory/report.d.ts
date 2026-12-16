@@ -12,6 +12,7 @@ import { type DocumentLanguage } from "../shared/language.js";
 import { type PruneOutcome } from "./prune.js";
 import { loadMemory } from "./memory-store.js";
 import { type FindOutcome } from "./retrieval.js";
+import type { ShowOutcome } from "./views.js";
 export interface ConsolidateOptions {
     force: boolean;
     silent: boolean;
@@ -229,20 +230,38 @@ export declare function memoryPruneReply(outcome: PruneOutcome, projectRoot: str
 };
 /** The `/memory find` usage sentence, for a query that is only whitespace. */
 export declare function memoryFindUsage(language?: DocumentLanguage): string;
+/** The `/memory show` usage sentence, for a missing or malformed id. */
+export declare function memoryShowUsage(language?: DocumentLanguage): string;
 /**
  * The `/memory find <keyword>` reply.
  *
  * The first line carries the total, because the printed rows are capped at
  * five rows: a reader who sees five lines must still learn that thirty more
- * exist. The three zero states are different facts and get different sentences — no catalog, a
- * catalog that predates the document, and a query with no hit — since the next move differs for
- * each (run `/memory update`, run it again, or rephrase).
+ * exist. Each row names its tier so a core entry and an archived one are told apart. The zero
+ * states are different facts and get different sentences — no catalog, a catalog that predates its
+ * sources, a store the read path refuses by name, and a query with no hit — since the next move
+ * differs for each.
  * @param outcome - the ranking, or why there is none.
  * @param query - the user's raw query, echoed so a typo is visible.
  * @param language - the receipt's resolved language.
  * @returns the command result.
  */
 export declare function memoryFindReply(outcome: FindOutcome, query: string, language?: DocumentLanguage): {
+    kind: "success" | "error";
+    text: string;
+};
+/**
+ * The `/memory show <id>` reply: one entry's tier, section, id and full body from either view.
+ *
+ * Aliases are resolved before the lookup; when the id the user typed was an alias, the first line
+ * names the live id and the alias so the reader learns which fact they addressed. This is a read:
+ * nothing is written.
+ * @param outcome - the entry, or why none could be shown.
+ * @param tid - the id the user typed (echoed on failure and when it was an alias).
+ * @param language - the receipt's resolved language.
+ * @returns the command result.
+ */
+export declare function memoryShowReply(outcome: ShowOutcome, tid: string, language?: DocumentLanguage): {
     kind: "success" | "error";
     text: string;
 };

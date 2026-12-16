@@ -11,7 +11,7 @@ import { counted, pick, type DocumentLanguage } from "../shared/language.js";
 import { type MemoryStates } from "./entry-states.js";
 import { memoryFile } from "../shared/project-state.js";
 import { withMemoryLock } from "../shared/lock.js";
-import { backupMemoryBeforeWrite, recordMemoryDocument } from "./memory-store.js";
+import { backupMemoryBeforeWrite, recordMemoryDocument, recordMemoryOps } from "./memory-store.js";
 import { pruneSidecar, updateEntrySidecar } from "./entry-sidecar.js";
 import { appendTombstones } from "./retired.js";
 import { type MemorySections, renderMemoryDocument, sectionsFromMarkdown } from "./sections.js";
@@ -19,6 +19,7 @@ import { ENTRY_STATE_LABEL, type EntryState, retiresEntry } from "./entry-state.
 import { type AcceptOutcome, acceptStaleness } from "./staleness-source.js";
 import { confirmExpiry, withdrawConfirmations } from "./expiry-source.js";
 import { documentIds, entryTid, stripEntryTid } from "./retirement.js";
+import { findViewEntry, readMemoryViews, type MemoryViewEntry, type MemoryViewProblem } from "./views.js";
 
 
 /** How many entries a reconciliation receipt lists before it stops being a receipt. */
@@ -281,9 +282,11 @@ export function memoryDoubtReply(result: DoubtResult, tid: string, language: Doc
 
 /** What one manual retirement did. */
 type RetireResult =
-	| { readonly kind: "retired"; readonly title: string; readonly tombstoned: boolean }
+	| { readonly kind: "retired"; readonly title: string; readonly tombstoned: boolean; readonly tier?: "archive" }
 	| { readonly kind: "unknown-entry" }
+	| { readonly kind: "ambiguous-entry" }
 	| { readonly kind: "unreadable-store" }
+	| { readonly kind: "unavailable"; readonly problem: MemoryViewProblem }
 	| { readonly kind: "no-room" }
 	| { readonly kind: "refused-write" };
 
@@ -338,6 +341,49 @@ export async function retireEntry(projectRoot: string, text: string, tid: string
 }
 
 /**
+ * Retire the entry an id or alias addresses, across both views (Batch AD2).
+ *
+ * An archive entry is invisible to the core document, so the document-based path cannot even see it;
+ * its retirement is a single `retire` operation through the operation-log write path. The core view
+ * keeps the existing document path (with the alias resolved to the live id first). Every read
+ * refusal is named instead of collapsing into "no entry".
+ */
+export async function retireEntryFromViews(projectRoot: string, rawId: string, limit: number, opLog: boolean = false): Promise<RetireResult> {
+	const outcome = await readMemoryViews(projectRoot, limit);
+	if (!outcome.ok) return { kind: "unavailable", problem: outcome.problem };
+	const found = findViewEntry(outcome.views, rawId);
+	if (!found.ok) return { kind: found.code === "unknown-id" ? "unknown-entry" : "ambiguous-entry" };
+	if (found.entry.tier === "archive") return await retireArchivedEntry(projectRoot, found.entry, limit);
+	// The whole core document, not a capped render: `retireEntry` must see every entry to tell "the
+	// removal left room" from "the render dropped another entry" (`no-room`).
+	const text = renderMemoryDocument(outcome.views.core, Number.MAX_SAFE_INTEGER).text;
+	return await retireEntry(projectRoot, text, found.entry.id, limit, opLog);
+}
+
+/**
+ * Retire one archive entry through a one-op batch. The core render is unchanged; the tombstone and
+ * the sidecar prune follow a landed write, never an attempted one.
+ */
+async function retireArchivedEntry(projectRoot: string, entry: MemoryViewEntry, limit: number): Promise<RetireResult> {
+	let written = false;
+	await withMemoryLock(memoryFile(projectRoot), async () => {
+		await backupMemoryBeforeWrite(memoryFile(projectRoot));
+		const result = await recordMemoryOps(projectRoot, [{ op: "retire", id: entry.id, reason: "unconfirmed" }], limit);
+		written = result.written;
+	});
+	if (!written) return { kind: "refused-write" };
+	const title = entry.text.trim();
+	const added = await appendTombstones(projectRoot, [{ date: new Date().toISOString().slice(0, 10), title, reason: "unconfirmed" }]);
+	// Keep the sidecar clocks of the entries that still live in either view; drop the retired one.
+	const after = await readMemoryViews(projectRoot, limit);
+	if (after.ok) {
+		const keep = new Set(after.views.entries.map((live) => live.id).filter((id) => id !== ""));
+		await updateEntrySidecar(projectRoot, (current) => pruneSidecar(current, keep));
+	}
+	return { kind: "retired", title, tombstoned: added.length > 0, tier: "archive" };
+}
+
+/**
  * The `/memory retire <id>` reply.
  *
  * The first line carries the payload — the id and whether the tombstone is new — because the client
@@ -350,11 +396,14 @@ export async function retireEntry(projectRoot: string, text: string, tid: string
  */
 export function memoryRetireReply(result: RetireResult, tid: string, language: DocumentLanguage = "en"): { kind: "success" | "error"; text: string } {
 	if (result.kind === "retired") {
+		const where = result.tier === "archive"
+			? pick(language, "已移出档案视图", "removed from the archive view")
+			: pick(language, "已移出文档", "removed from the document");
 		return {
 			kind: "success",
 			text: pick(language,
-				`记忆退休 ${tid}：已移出文档，墓碑${result.tombstoned ? "已记" : "已存在"}。\n「${result.title}」不再参与整理；正文仍在 memory.jsonl 的历史里，可据此恢复。`,
-				`Memory retire ${tid}: removed from the document, tombstone ${result.tombstoned ? "written" : "already present"}.\n"${result.title}" stops being consolidated; the text stays in the memory journal's history, which is how to restore it.`),
+				`记忆退休 ${tid}：${where}，墓碑${result.tombstoned ? "已记" : "已存在"}。\n「${result.title}」不再参与整理；正文仍在 memory.jsonl 的历史里，可据此恢复。`,
+				`Memory retire ${tid}: ${where}, tombstone ${result.tombstoned ? "written" : "already present"}.\n"${result.title}" stops being consolidated; the text stays in the memory journal's history, which is how to restore it.`),
 		};
 	}
 	if (result.kind === "unknown-entry") {
@@ -364,6 +413,12 @@ export function memoryRetireReply(result: RetireResult, tid: string, language: D
 				`记忆退休：这份记忆里没有条目 ${tid}。\n运行 /memory reconcile 或 /memory find 先找到它。`,
 				`Memory retire: no entry ${tid} in this memory.\nRun /memory reconcile or /memory find to locate it first.`),
 		};
+	}
+	if (result.kind === "ambiguous-entry") {
+		return { kind: "error", text: pick(language, `记忆退休：id ${tid} 的别名链成环或命中多个条目，无法确定是哪一个；没有改动任何东西。`, `Memory retire: the alias chain or live views make "${tid}" ambiguous; nothing was changed.`) };
+	}
+	if (result.kind === "unavailable") {
+		return { kind: "error", text: pick(language, `记忆退休：记忆库当前读不出来（${result.problem}）；没有改动任何东西。`, `Memory retire: the memory store could not be read (${result.problem}); nothing was changed.`) };
 	}
 	if (result.kind === "unreadable-store") {
 		return { kind: "error", text: pick(language, "记忆退休：记忆文档读不出来或不在四段语法内；没有改动任何东西。", "Memory retire: the memory document could not be read or is not in the four-section grammar; nothing was changed.") };

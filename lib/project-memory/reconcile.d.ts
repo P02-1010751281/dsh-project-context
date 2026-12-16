@@ -10,6 +10,7 @@ import { type DocumentLanguage } from "../shared/language.js";
 import { type MemoryStates } from "./entry-states.js";
 import { type EntryState } from "./entry-state.js";
 import { type AcceptOutcome } from "./staleness-source.js";
+import { type MemoryViewProblem } from "./views.js";
 /** What one acceptance did. A flat union: every branch is a different sentence and a different next move. */
 type AcceptResult = {
     readonly kind: "content-stale";
@@ -117,10 +118,16 @@ type RetireResult = {
     readonly kind: "retired";
     readonly title: string;
     readonly tombstoned: boolean;
+    readonly tier?: "archive";
 } | {
     readonly kind: "unknown-entry";
 } | {
+    readonly kind: "ambiguous-entry";
+} | {
     readonly kind: "unreadable-store";
+} | {
+    readonly kind: "unavailable";
+    readonly problem: MemoryViewProblem;
 } | {
     readonly kind: "no-room";
 } | {
@@ -142,6 +149,15 @@ type RetireResult = {
  * @returns what happened, for the receipt.
  */
 export declare function retireEntry(projectRoot: string, text: string, tid: string, limit: number, opLog?: boolean): Promise<RetireResult>;
+/**
+ * Retire the entry an id or alias addresses, across both views (Batch AD2).
+ *
+ * An archive entry is invisible to the core document, so the document-based path cannot even see it;
+ * its retirement is a single `retire` operation through the operation-log write path. The core view
+ * keeps the existing document path (with the alias resolved to the live id first). Every read
+ * refusal is named instead of collapsing into "no entry".
+ */
+export declare function retireEntryFromViews(projectRoot: string, rawId: string, limit: number, opLog?: boolean): Promise<RetireResult>;
 /**
  * The `/memory retire <id>` reply.
  *

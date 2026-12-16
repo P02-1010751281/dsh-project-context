@@ -150,7 +150,7 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 						// The catalog is derived from the bytes that just landed, while the lock still holds
 						// them: a rebuild after release could describe a document another host replaced.
 						try {
-							await rebuildCatalog(projectRoot);
+							await rebuildCatalog(projectRoot, config.maxMemoryChars);
 						} catch (error: unknown) {
 							await logError(projectRoot, "memory", `the retrieval catalog could not be rebuilt: ${diagnosticMessage(error)}`);
 						}
