@@ -151,7 +151,7 @@
 - tsc魔改·模板印String.raw。`tsc` 把带标签模板输出成 `String.raw` 加一个空格再加模板，所以在模板内 `grep -cF` 一个标记返回 0；用 `grep -n '<NAME> = `'` 在 `lib/` 里定位变异。（98f）
 - 日志回显·数调用不可用。从会话日志按名字数调用或数输出不可用：日志回显 agent 自己的命令输出，system-reminder 也把技能目录的 `description` 播进 `session.jsonl`（40 次 `gated-review` 命中里真实调用 0）；判现场行为用只读接口（`cordis_inspect_query` 的 `Config`/`Service`、投影缓存）。（7f7）
 - 打印碰撞·比字节不比字符串。工具输出（含 `JSON.stringify` 的显示）会把不同字面量渲染成同一文本——仓库名、依赖键与包名撞在一起时尤其如此——所以判两个名字是否相同要比字节长度、码点或 hex 前缀，绝不看打印出来的字符串。（6a5）
-- 日志过滤·按行首时间戳。不要把多行日志按整行字符串与时间戳比较来过滤：堆栈的续行以 `{` 或空白开头、排在 `2026…` 之后，会被读成更新的条目并藏起那一条真错误——按行首时间戳匹配。（eaf）
+- 日志过滤·按行首时间戳。不要把多行日志按整行字符串与时间戳比较来过滤：堆栈的续行以 `{` 或空白开头、排在 `2026…` 之后，会被读成更新的条目并藏起那一条真错误——按行首时间戳匹配。（592）
 - 评审子代理·Claude路由SERVER。2026-12-15 三次强模型评审子代理（`magpie-anthropic/wandapi/claude-opus-5-5` 两次、`claude-sonnet-5-5` 一次）都在收尾前以 `Subagent failure (code: SERVER)` 失败且无收尾消息，同轮 `magpie/auto/kimi-k3.1-pro` 正常返回；选评审模型先挑可用路由，同一路由失败就换而不是重试。（）（aa4）
 - 启动噪声·过期header。重启/启动期的日志噪声：一行 `[handoff] LlmError: … has no configured model …` 是那对过期 header，不是代码缺陷——`withRouteFailure` 把 `HandoffRouteError` 包到 `handoff-pressure` 行上，`/handoff status` 点出配对，catch 记录并退避 5 分钟；宿主启动前一两秒的 `[memory] … cannot get required service llm in inactive context` 是旧实例 dispose 期清理，重启前一刻的 cap 丢失行是旧代码在旧 cap 下写的。（1cd）
 - 网关噪声·看库字节不变。`errors.log` 的 `plugin model call failed (SERVER)`（`ECONNRESET`/EOF 502）是上游或代理出口噪声；判有无丢失看 `memory.jsonl` 末条与 `MEMORY.md` mtime 是否未变，而不是把它当记忆损坏。（ed9）
@@ -164,10 +164,10 @@
 - ¥行·第三方cost-meter。`本会话 ¥…` 那行是第三方 `dsh-cost-meter` 在会话级 `conversation.composer.dock` 槽里的格子；只读交叉验证用宿主 `Config`（`name=dsh-cost-meter`）、该根上的客户端 `Slots` 或 `~/.dsh/storages/cost-meter/ledger.json` → `days.<date>.sessions[]`；一个 composer 下出现两行说明有陈旧的客户端注册。（fe0）
 - 验证脚本·失败路径要可达。验证脚本必须自证工具面且每条失败路径可达：`set -euo pipefail` 下 `x=$(grep … | head -1 | sed …)` 在 grep 未命中时直接退出、走不到失败分支；没 `await` 的 async 检查会在汇总 `RESULT` 之后才跑、失败被吞且顺序错乱（`2026-11-24-memory-cap-headroom/probe.mjs` 首版如此，改成 async 后必须逐条负控制证明 rc=1）；把已渲染文档喂给渲染器的探针会报 `sectionDropped 0`，要用构造的超限字符串走预算分支，并按小写键读 `MemorySections`。（26b）
 - 替换·别用前缀相对。绝不要用前缀相对的替换去改长行：余下部分会活下来，行尾留下重复残段；把该行读回来确认同一句没有出现两次；程序化往文档里插 bullet 也属同类，插成 `- - ` 双前缀要靠写前 roundtrip 控制组抓。（c3a）
-- INDEX对账·解析链接目标。拿 `.agents/memory/session-logs/INDEX.md` 对磁盘时，必须解析每条 bullet 的链接目标，绝不在整行里找 id，也绝不用 `session-*` 通配数目录。（228）
+- INDEX对账·解析链接目标。拿 `.agents/memory/session-logs/INDEX.md` 对磁盘时，必须解析每条 bullet 的链接目标，绝不在整行里找 id，也绝不用 `session-*` 通配数目录。（f12）
 - 归档索引·读一次会读到别行。自动归档的 index 行是排队写的（`queueSessionIndexEntry`），`test/top-level-gate.test.mjs` 里读一次 `INDEX.md` 就断言会在并行满载时读到别的行或空——改成有界等待（`waitFor`）后才稳定；把 `queueSessionIndexEntry` 调用删掉的变异在等待版下仍然红，证明等待没把「从不写」放过去（`f06a371`）。（0b2）
 - 键改名·别名退不了场。配置键改名是破坏性的、没有兼容读取器（batch H）：我们的值在各 profile 的 `cordis.patch.yml` 里，本仓库改不了它们，别名永远退不了场；失败只响一半——`project-context` 条目 apply 时抛错并丢卡片，另外三个静默退回 `DEFAULT_CONFIG`。先改两个 profile 再重启，抬 pin 或 tgz 而不是改配置，要动的面同新增配置键那四份再加 `settingPatch` 写回键与每个读取点。（efa）
-- 手改文档·靠往返不靠truncated。证明手改文档安全靠的是渲染往返而不是 `isMemoryTruncated`：cap 可以报 `truncated:false` 而某条超过 `MAX_LIST_ITEM_CHARS`（800）正排队被静默裁剪；`CONTEXT.md` 与 `MEMORY.md` 各需一次往返——`itemTruncated 0`、往返字节相同；一条事实写一个 `- ` bullet，整段 replace 会吞掉段标题让 `sectionsFromMarkdown` 只解出 1 段——按区段锚点写、写前校验标题数为 3；`CONTEXT.md` 整篇重写按当前事实写而不是恢复旧字面量——churn 数不是事实丢失，旧 CONTEXT 会过期；分段预算与尾部饿死的取证归技能 `dsh-project-memory-cap-guard`。（6f0）
+- 手改文档·靠往返不靠truncated。证明手改文档安全靠的是渲染往返而不是 `isMemoryTruncated`：cap 可以报 `truncated:false` 而某条超过 `MAX_LIST_ITEM_CHARS`（800）正排队被静默裁剪；`CONTEXT.md` 与 `MEMORY.md` 各需一次往返——`itemTruncated 0`、往返字节相同；一条事实写一个 `- ` bullet，整段 replace 会吞掉段标题让 `sectionsFromMarkdown` 只解出 1 段——按区段锚点写、写前校验标题数为 3；`CONTEXT.md` 整篇重写按当前事实写而不是恢复旧字面量——churn 数不是事实丢失，旧 CONTEXT 会过期；分段预算与尾部饿死的取证归技能 `dsh-project-memory-cap-guard`。（796）
 - 拒绝版本·事后无法证明。一次拒绝的输入文档版本事后无法证明——请求体不落盘、成本台账按会话聚合、宿主不写 `[memory]` 运行日志——所以用 `MEMORY.md` 的 mtime 加「下次重启后的拒绝无歧义」来归属；任何「某批已生效」的书面断言都会衰减，必须重新推导。（d65）
 - 探针expect·moduleName。`dsh-live-inventory-probe.mjs` 的 `--expect` 收的是插件 `moduleName` 后缀而不是包名：我们的四行是 `dsh-project-context`、`dsh-project-context/memory`、`dsh-project-context/autolearn`、`dsh-project-context/handoff`，传 `dsh-project-memory` 会对一个完全加载的宿主报假 `NOT FOUND`。（e71）
 - 技能正文·未点名就拒。学到的正文只有模型用 `inspect_skill` 点名时才被取出，本轮没渲染正文的带标记名字在门与写路径上都被以 `body not shown this pass` 拒绝；简报在 `docs/archive/batch-{g,h}-*.md` 与 `docs/vocabulary-conventions.md`。（f1a）
