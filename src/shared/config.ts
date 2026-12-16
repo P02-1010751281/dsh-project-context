@@ -20,7 +20,7 @@ import {
 	MIN_HANDOFF_SUMMARY_TOKENS,
 } from "./limits.js";
 import { MAX_THRESHOLD_RATIO, MIN_THRESHOLD_RATIO } from "./limits.js";
-import { MAX_MEMORY_CHARS, MAX_MEMORY_CHARS_LIMIT, MIN_MEMORY_CHARS } from "./project-state.js";
+import { CORE_MEMORY_CHARS, MAX_CORE_CHARS_LIMIT, MAX_MEMORY_CHARS, MAX_MEMORY_CHARS_LIMIT, MIN_CORE_CHARS, MIN_MEMORY_CHARS } from "./project-state.js";
 import { type ThresholdSpec, parseThresholdSpec, thresholdSpecHelp } from "./threshold-spec.js";
 
 /** Who may create a task and what may change its status; the enum behind `taskMode`. */
@@ -45,6 +45,12 @@ export interface PluginConfig {
 	maxOutputTokens: number;
 	/** Cap on the rendered memory document, in characters; an over-cap memory is cut on a line boundary and marked. */
 	maxMemoryChars: number;
+	/**
+	 * Character budget of the injected core view (Batch AD3). In an operation-log store the core view is
+	 * rendered and validated against this cap and injected; the archive view has no render cap. The
+	 * legacy whole-document store keeps `maxMemoryChars` as its read and render protection.
+	 */
+	coreChars: number;
 	/**
 	 * Write memory journal records in the v1 operation-log shape (Batch AD1). Default off: the write
 	 * path keeps appending legacy whole-document `replace` records. The read path always understands
@@ -108,6 +114,7 @@ export const DEFAULT_CONFIG: PluginConfig = {
 	maxTokens: 8192,
 	maxOutputTokens: 32_768,
 	maxMemoryChars: MAX_MEMORY_CHARS,
+	coreChars: CORE_MEMORY_CHARS,
 	memoryOpLog: false,
 	taskMode: "assisted",
 	provider: "",
@@ -245,6 +252,7 @@ export function resolvePluginConfig(raw: unknown): PluginConfig {
 		maxTokens: positive("maxTokens", DEFAULT_CONFIG.maxTokens, 256),
 		maxOutputTokens: positive("maxOutputTokens", DEFAULT_CONFIG.maxOutputTokens, 256),
 		maxMemoryChars: bounded("maxMemoryChars", DEFAULT_CONFIG.maxMemoryChars, MIN_MEMORY_CHARS, MAX_MEMORY_CHARS_LIMIT),
+		coreChars: bounded("coreChars", DEFAULT_CONFIG.coreChars, MIN_CORE_CHARS, MAX_CORE_CHARS_LIMIT),
 		memoryOpLog: boolean("memoryOpLog", DEFAULT_CONFIG.memoryOpLog),
 		sessionSettledDays: bounded("sessionSettledDays", DEFAULT_CONFIG.sessionSettledDays, 1, 365),
 		taskMode: taskMode ?? DEFAULT_CONFIG.taskMode,
@@ -279,6 +287,7 @@ export const SHARED_KEYS = [
 	"maxTokens",
 	"maxOutputTokens",
 	"maxMemoryChars",
+	"coreChars",
 	"taskMode",
 	"provider",
 	"model",

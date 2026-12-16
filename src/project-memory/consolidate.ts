@@ -10,7 +10,7 @@ import { type Agent, type HostPorts } from "../host/contract.js";
 import { type PluginConfig } from "../shared/config.js";
 import { MAX_CONTEXT_CHARS, cachedProjectRoot, contextFile, diagnosticMessage, getProjectRoot, getProjectRootSync, logError, readOptional, taskFile } from "../shared/project-state.js";
 import { boundTaskSync, dateStamp } from "./tasks.js";
-import { loadMemory, memoryJournalFile, readMemoryJournal } from "./memory-store.js";
+import { journalHasV1, loadMemory, memoryJournalFile, readMemoryJournal } from "./memory-store.js";
 import { type MemoryInput, conversationText, fitMemoryInput, userTurnCount } from "../shared/conversation.js";
 import { type CompletionOutcome, type PluginTool, type ToolsFallbackState, auxiliaryReasoningEffort, callWithToolsFallback, resolveModelMetadata, resolveTarget, toolCallIsTruncated } from "../shared/model-call.js";
 import { RETRY_OUTPUT_HEADROOM_TOKENS } from "../shared/output-budget.js";
@@ -99,6 +99,13 @@ export function consolidateProjectState(
 	const run = (async (): Promise<ConsolidationOutcome | undefined> => {
 		const force = options.force ?? false;
 		const projectRoot = await getProjectRoot(cwd);
+		// Batch AD3: the pass measures and prompts against the budget its store is written under. A v1
+		// journal's core view is `coreChars`; a legacy whole-document store keeps `maxMemoryChars`. With
+		// the operation-log switch on, the write path validates the resulting core at `coreChars`, so the
+		// pass uses the same cap before the model call.
+		const journalBefore = await readMemoryJournal(memoryJournalFile(projectRoot));
+		const memoryCapKey: "maxMemoryChars" | "coreChars" = journalHasV1(journalBefore.entries) || config.memoryOpLog ? "coreChars" : "maxMemoryChars";
+		const cap = memoryCapKey === "coreChars" ? config.coreChars : config.maxMemoryChars;
 		const session = agent.session;
 		const turns = userTurnCount(session);
 		const sessionId = String(session.id);
@@ -122,12 +129,12 @@ export function consolidateProjectState(
 		// later" is the refusal's own lever, and the forced pass is where the user turns it. The throttled
 		// path below is not keyed on the cap: it must never spend a surprise model call, and re-reporting
 		// the last real decision beats claiming "already up to date" for a memory that was never written.
-		const cachedForCap = cached !== undefined && cached.cap === config.maxMemoryChars ? cached : undefined;
+		const cachedForCap = cached !== undefined && cached.cap === cap ? cached : undefined;
 		const throttled = !force && (turns - baseline < config.consolidateTurns || Date.now() - (previous?.at ?? 0) < config.consolidateIntervalMs);
 		if (throttled) return cached?.outcome;
 		if (force && cachedForCap && Date.now() - cachedForCap.at < config.forceDedupeMs) return cachedForCap.outcome;
 
-		const existing = await loadMemory(projectRoot, config.maxMemoryChars);
+		const existing = await loadMemory(projectRoot, config.maxMemoryChars, config.coreChars);
 		// The pass continues with whatever is readable, but a broken source must stay diagnosable:
 		// the prompt would otherwise look as if the project had no memory at all.
 		if (existing.unreadable) await logError(projectRoot, "memory", `project memory exists but cannot be read${existing.problem === undefined ? "" : ` (${existing.problem})`}: ${existing.source}`);
@@ -150,7 +157,7 @@ export function consolidateProjectState(
 		const readCapHidden = existing.cappedDroppedChars + contextReadHiddenChars;
 		if (readCapHidden > 0) {
 			const parts: string[] = [];
-			if (existing.cappedDroppedChars > 0) parts.push(`${existing.cappedDroppedChars} character(s) of the stored memory (${config.maxMemoryChars}-character cap)`);
+			if (existing.cappedDroppedChars > 0) parts.push(`${existing.cappedDroppedChars} character(s) of the stored memory (${cap}-character cap)`);
 			if (contextReadHiddenChars > 0) parts.push(`${contextReadHiddenChars} character(s) of the stored context (${MAX_CONTEXT_CHARS}-character read cap)`);
 			await logError(projectRoot, "memory", `the consolidation pass was not run: ${parts.join(" and ")} would have been hidden from the model, and a reply built from that shortened view would have replaced the stored file with it`);
 			const refusal: ConsolidationOutcome = {
@@ -169,16 +176,17 @@ export function consolidateProjectState(
 				itemTruncated: 0,
 				memoryWriteCapDroppedChars: 0,
 				memoryLossyRefused: false,
-				maxMemoryChars: config.maxMemoryChars,
+				maxMemoryChars: cap,
 				partialRefused: false,
 				mergedFromStore: [],
-				readCappedRefused: { cap: config.maxMemoryChars, memoryHiddenChars: existing.cappedDroppedChars, contextHiddenChars: contextReadHiddenChars },
+				readCappedRefused: { cap, memoryHiddenChars: existing.cappedDroppedChars, contextHiddenChars: contextReadHiddenChars },
+				memoryCapKey,
 			};
 			// The throttle and the cache are set here because this return skips the pass's own tail: an
 			// automatic path must not retry the same refusal on every turn, and the cached outcome is keyed
 			// on the cap, so raising `maxMemoryChars` really re-runs.
 			throttle.set(projectRoot, { session: sessionId, turns, at: Date.now() });
-			lastOutcome.set(projectRoot, { version: refusal.version, at: Date.now(), cap: config.maxMemoryChars, outcome: refusal });
+			lastOutcome.set(projectRoot, { version: refusal.version, at: Date.now(), cap, outcome: refusal });
 			return refusal;
 		}
 		// Batch Z2's deletion half, decided before the prompt is built: a retired entry leaves the
@@ -193,8 +201,8 @@ export function consolidateProjectState(
 		let plan: (RetirementResult & { stamped: boolean }) | undefined;
 		let promptMemory = existing.text;
 		if (storedSectionsForPlan !== undefined) {
-			plan = await retireWithinBudget(storedSectionsForPlan, { projectRoot, firstSeen: entryDates, today, now: nowMs }, config.maxMemoryChars);
-			const rendered = renderMemoryDocument(plan.sections, config.maxMemoryChars);
+			plan = await retireWithinBudget(storedSectionsForPlan, { projectRoot, firstSeen: entryDates, today, now: nowMs }, cap);
+			const rendered = renderMemoryDocument(plan.sections, cap);
 			if (rendered.sectionDropped === 0 && rendered.itemTruncated === 0) promptMemory = rendered.text;
 			else await logError(projectRoot, "memory", `the stored memory could not be re-rendered cleanly, so the pass is shown it verbatim: ${rendered.droppedItems} whole entry(ies) would have been dropped from ${rendered.sectionDropped} section(s)`);
 		}
@@ -264,7 +272,8 @@ export function consolidateProjectState(
 				itemTruncated: 0,
 				memoryWriteCapDroppedChars: 0,
 				memoryLossyRefused: false,
-				maxMemoryChars: config.maxMemoryChars,
+				maxMemoryChars: cap,
+				memoryCapKey,
 				partialRefused: false,
 				mergedFromStore: [],
 				fitCappedRefused: {
@@ -282,11 +291,11 @@ export function consolidateProjectState(
 			return refusal;
 		}
 		// Batch AA2b's transition: measured once, before any attempt, so a retry states the same entries.
-	const expiryRule = await expiryRuleFor(projectRoot, promptMemory, config);
+	const expiryRule = await expiryRuleFor(projectRoot, promptMemory, config, cap);
 	const promptFor = (input: MemoryInput, extra: readonly string[]): string => [
 			...(config.memoryOpLog ? MEMORY_OP_LOG_PROMPT_RULES : CONSOLIDATION_PROMPT_RULES),
-			memorySectionRule(config.maxMemoryChars),
-			memoryBudgetRule(config.maxMemoryChars, input.text.length),
+			memorySectionRule(cap),
+			memoryBudgetRule(cap, input.text.length),
 			MEMORY_ENTRY_ID_RULE,
 			// Dates and titles only: quoting the reason would re-inject the retired content.
 			...tombstoneDigestLines(storedTombstones),
@@ -370,7 +379,7 @@ export function consolidateProjectState(
 			const applied = await retireReply(
 				reply.sections,
 				{ projectRoot, firstSeen: entryDates, today, now: nowMs, retiredIds: plan?.droppedIds },
-				config.maxMemoryChars,
+				cap,
 			);
 			return { reply: { ...reply, sections: applied.sections }, applied };
 		};
@@ -447,9 +456,9 @@ export function consolidateProjectState(
 			throw new Error(`consolidation reply was not a usable JSON object\n${replyHead(attempt.text, MAX_CONSOLE_REPLY_CHARS)}`);
 		}
 		const renderOf = (reply: ResolvedReply): MemoryRender | undefined =>
-			reply.sections === undefined ? undefined : renderMemoryDocument(reply.sections, config.maxMemoryChars);
+			reply.sections === undefined ? undefined : renderMemoryDocument(reply.sections, cap);
 		let render = renderOf(resolved);
-		let loss = memoryLoss(resolved, render, config.maxMemoryChars);
+		let loss = memoryLoss(resolved, render, cap);
 		// Batch Q2's refusal is decided by the reply's shape, not by its size: the guard already knows the
 		// reply cannot be merged, so the tier-C retry (which asks for a *smaller* document) would answer a
 		// question nobody asked and could replace a refusal that stands on its own.
@@ -502,7 +511,7 @@ export function consolidateProjectState(
 			// real but oversized memory into "no new memory", and the semantic-empty gate would then skip
 			// the write while the receipt reported a plain update.
 			if (retryResolved !== undefined && !replyIsSemanticallyEmpty(retryResolved, retryRender, existing.text)) {
-				const retryLoss = memoryLoss(retryResolved, retryRender, config.maxMemoryChars);
+				const retryLoss = memoryLoss(retryResolved, retryRender, cap);
 				// Ask for a smaller document, but never at the price of the memory: a retry that would be
 				// refused does not replace a first reply that would have landed (an entry cut to its
 				// per-item cap is a loss this pass accepts).
@@ -567,12 +576,12 @@ export function consolidateProjectState(
 					// never see a declaration and would put a replaced entry back (measured on 2026-11-21:
 					// the restored line landed next to the tombstone that retired it).
 					const retiredIds = new Set([...(plan?.droppedIds ?? []), ...(applied?.droppedIds ?? []), ...(applied?.supersededIds ?? []), ...opsRemoved]);
-					const repair = repairLostEntries(baseline, current, config.maxMemoryChars, retiredIds);
+					const repair = repairLostEntries(baseline, current, cap, retiredIds);
 					if (repair.kind === "restored") {
 						current = repair.sections;
 						resolved = { ...resolved, sections: repair.sections };
 						render = renderOf(resolved);
-						loss = memoryLoss(resolved, render, config.maxMemoryChars);
+						loss = memoryLoss(resolved, render, cap);
 						restoredEntries = { count: repair.entries.length, samples: entrySamples(repair.entries) };
 						// A restored line carries the id it always had, so the sidecar prune must keep it:
 						// dropping the date would reset a clock only the budget had postponed. The ids are
@@ -640,7 +649,8 @@ export function consolidateProjectState(
 			itemTruncated: loss.itemTruncated,
 			memoryWriteCapDroppedChars: loss.writeCapDroppedChars,
 			memoryLossyRefused,
-			maxMemoryChars: config.maxMemoryChars,
+			maxMemoryChars: cap,
+			memoryCapKey,
 			partialRefused,
 			...(resolved.partialRefusal === undefined ? {} : { partialRefusal: resolved.partialRefusal }),
 			mergedFromStore: resolved.mergedFromStore ?? [],
@@ -649,7 +659,7 @@ export function consolidateProjectState(
 			...(unrestoredEntries === undefined ? {} : { unrestoredEntries }),
 			...(retirement === undefined ? {} : { retirement }),
 		};
-		lastOutcome.set(projectRoot, { version, at: Date.now(), cap: config.maxMemoryChars, outcome });
+		lastOutcome.set(projectRoot, { version, at: Date.now(), cap, outcome });
 		return outcome;
 	})().finally(() => {
 		// Failures reject; the caller logs them and returns a truthful "failed".

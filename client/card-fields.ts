@@ -36,6 +36,7 @@ export interface ProjectContextSettings {
 	maxTokens: number;
 	maxOutputTokens: number;
 	maxMemoryChars: number;
+	coreChars: number;
 	taskMode: "assisted" | "delegated" | "manual";
 	provider: string;
 	model: string;
@@ -118,6 +119,9 @@ export const SHARED_SECTIONS: readonly FieldSection[] = [
 			{ key: "maxTokens", kind: "number" },
 			{ key: "maxOutputTokens", kind: "number" },
 			{ key: "maxMemoryChars", kind: "number" },
+			// The injected core view's own budget: with the operation log on, this is the per-request
+			// prompt cost; `maxMemoryChars` stays the legacy document's read/render protection.
+			{ key: "coreChars", kind: "number" },
 			// Read by two entries (memory and autolearn), so it belongs to the shared card: on either
 			// feature card it would fall back to a default whenever that one entry failed to apply.
 			{ key: "forceDedupeMs", kind: "number" },

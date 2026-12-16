@@ -21,6 +21,11 @@ export declare function memoryDir(projectRoot: string): string;
 /** Standard project skills directory, also discovered natively by dsh and pi. */
 export declare function skillsDir(projectRoot: string): string;
 export declare function memoryFile(projectRoot: string): string;
+/**
+ * The archive view's rendered document (Batch AD3): a derived, never-injected companion of
+ * `MEMORY.md`, rebuilt from the journal on every v1 write and safe to delete.
+ */
+export declare function memoryArchiveFile(projectRoot: string): string;
 export declare function contextFile(projectRoot: string): string;
 export declare function logsDir(projectRoot: string): string;
 /**

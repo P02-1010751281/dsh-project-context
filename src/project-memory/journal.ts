@@ -200,8 +200,11 @@ export type JournalFoldResult =
  * goes through `foldOpLog` (a legacy `replace` there sets only the core view) and the core view is
  * rendered through the section renderer; what the read cap hides is reported as `dropped`, computed
  * against the uncapped render of the same state.
+ *
+ * `coreLimit` is the Batch AD3 core-view budget (`coreChars`): a v1 fold renders its core view under
+ * it, while a legacy-only journal keeps `limit` (`maxMemoryChars`) as its read compatibility cap.
  */
-export function foldJournalRecords(entries: readonly MemoryJournalEntry[], limit: number = MAX_MEMORY_CHARS): JournalFoldResult {
+export function foldJournalRecords(entries: readonly MemoryJournalEntry[], limit: number = MAX_MEMORY_CHARS, coreLimit: number = limit): JournalFoldResult {
 	if (!journalHasV1(entries)) {
 		let document = "";
 		for (const entry of entries) {
@@ -216,7 +219,7 @@ export function foldJournalRecords(entries: readonly MemoryJournalEntry[], limit
 	const folded = foldOpLog(entries);
 	if (!folded.ok) return { ok: false, code: folded.code, message: folded.message };
 	const core = sectionsFromState(folded.state, "core");
-	const capped = renderMemoryDocument(core, limit);
+	const capped = renderMemoryDocument(core, coreLimit);
 	const lossy = capped.sectionDropped > 0 || capped.droppedItems > 0 || capped.itemTruncated > 0;
 	const full = lossy ? renderMemoryDocument(core, Number.MAX_SAFE_INTEGER) : undefined;
 	const dropped = full === undefined ? 0 : Math.max(0, full.text.length - capped.text.length);

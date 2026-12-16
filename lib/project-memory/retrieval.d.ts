@@ -132,12 +132,14 @@ export declare function freshCatalogSync(projectRoot: string): RetrievalCatalog 
  * the store refuses the read — writing a catalog from a render the journal superseded, or for a
  * journal that cannot be folded, would be a second truth.
  * @param projectRoot - the project root.
- * @param limit - the character cap used for the external-edit comparison; the project's `maxMemoryChars`.
+ * @param limit - the legacy character cap used for the external-edit comparison; the project's
+ * `maxMemoryChars`.
+ * @param coreLimit - the v1 core view's budget (`coreChars`).
  * @returns whether a catalog was written.
  */
-export declare function rebuildCatalog(projectRoot: string, limit?: number): Promise<boolean>;
+export declare function rebuildCatalog(projectRoot: string, limit?: number, coreLimit?: number): Promise<boolean>;
 /** Rebuild only when the stored catalog does not describe the sources; `true` when it was rebuilt. */
-export declare function ensureCatalog(projectRoot: string, limit?: number): Promise<boolean>;
+export declare function ensureCatalog(projectRoot: string, limit?: number, coreLimit?: number): Promise<boolean>;
 /**
  * The one injected line, or `""` when there is no fresh catalog.
  *
@@ -168,8 +170,10 @@ export declare function retrievalTokens(text: string): string[];
  * be folded is reported by name instead of degrading into "no matches".
  * @param projectRoot - the project root.
  * @param query - the user's raw query; tokenized, never interpreted as a pattern.
- * @param limit - the character cap used for the external-edit comparison; the project's `maxMemoryChars`.
+ * @param limit - the legacy character cap used for the external-edit comparison; the project's
+ * `maxMemoryChars`.
+ * @param coreLimit - the v1 core view's budget (`coreChars`).
  * @returns the ranking, or why there is none.
  */
-export declare function searchMemory(projectRoot: string, query: string, limit?: number): Promise<FindOutcome>;
+export declare function searchMemory(projectRoot: string, query: string, limit?: number, coreLimit?: number): Promise<FindOutcome>;
 export {};

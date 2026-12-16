@@ -14,6 +14,8 @@ import { type PluginConfig, resolveMemoryConfig } from "../shared/config.js";
 import { effectiveSharedSettings, livePluginConfig, withShared } from "../shared/settings.js";
 import { buildContextInjection, buildMemoryInjection, buildTaskInjection, buildTaskListInjection, type TaskListEntry } from "./injection.js";
 import { ensureCatalog, retrievalLineSync, searchMemory } from "./retrieval.js";
+import { archiveInjectionLineSync, ensureArchiveDocument } from "./archive-doc.js";
+import { journalHasV1, readMemoryJournal } from "./journal.js";
 import { boundTaskSync, dateStamp, listTasksSync, taskRelativePath, taskViews } from "./tasks.js";
 import { detectDocumentLanguage, pick } from "../shared/language.js";
 import { isTopLevel, projectCwd, SessionWorkTracker } from "../shared/lifecycle.js";
@@ -61,7 +63,7 @@ import { showMemoryEntry } from "./views.js";
 const migrated = new Set<string>();
 
 /** Synchronous text for the dynamic-context provider; empty until the root is cached. */
-function projectMemoryInjection(cwd: string | undefined, limit: number): string {
+function projectMemoryInjection(cwd: string | undefined, legacyLimit: number, coreLimit: number): string {
 	if (!cwd) return "";
 	const projectRoot = cachedProjectRoot(cwd);
 	if (projectRoot === undefined) {
@@ -71,7 +73,9 @@ function projectMemoryInjection(cwd: string | undefined, limit: number): string 
 	}
 	// Folds the append-only journal synchronously: the render can lag a crash between the
 	// journal append and the render, and dsh's prompt assembly cannot await.
-	const text = loadMemorySync(projectRoot, limit).trim();
+	// The core view is the only memory content injected: a v1 journal renders and caps it at
+	// `coreChars`, a legacy journal keeps `maxMemoryChars`; the archive view only gets a pointer line.
+	const text = loadMemorySync(projectRoot, legacyLimit, coreLimit).trim();
 	if (!text) return "";
 	// The kept sections ride inline; the rest becomes one pointer line per section, resolved
 	// against the project root so the reader's own `read` can open it from any cwd.
@@ -79,7 +83,8 @@ function projectMemoryInjection(cwd: string | undefined, limit: number): string 
 	// The catalog line is a pointer, never content: it appears only while the artifact on disk
 	// describes the document, so a stale or missing catalog degrades to the previous prompt.
 	const line = retrievalLineSync(projectRoot, detectDocumentLanguage([text]));
-	return line === "" ? block : `${block}\n\n${line}`;
+	const archiveLine = archiveInjectionLineSync(projectRoot, detectDocumentLanguage([text]));
+	return [block, archiveLine, line].filter(Boolean).join("\n\n");
 }
 
 /**
@@ -177,7 +182,10 @@ export function start(host: HostContext, entry: PluginConfig): void {
 		name: "project-memory",
 		order: 190,
 		interpolate: false,
-		text: (assembleContext) => projectMemoryInjection(assembleContext.agent?.session.header.cwd, currentConfig().maxMemoryChars),
+		text: (assembleContext) => {
+			const config = currentConfig();
+			return projectMemoryInjection(assembleContext.agent?.session.header.cwd, config.maxMemoryChars, config.coreChars);
+		},
 	});
 	host.addPromptContext({
 		name: "project-context",
@@ -217,7 +225,10 @@ export function start(host: HostContext, entry: PluginConfig): void {
 				}
 				// The catalog is derived, so a missing or stale one is rebuilt here rather than blocking
 				// prompt assembly (which cannot await) or the first `/memory find` on a project.
-				if (currentConfig().memoryEnabled) await ensureCatalog(projectRoot, currentConfig().maxMemoryChars);
+				if (currentConfig().memoryEnabled) {
+					await ensureCatalog(projectRoot, currentConfig().maxMemoryChars, currentConfig().coreChars);
+					await ensureArchiveDocument(projectRoot, currentConfig().maxMemoryChars, currentConfig().coreChars);
+				}
 			} catch (error: unknown) {
 				// The project root is where diagnostics belong; the cwd is only the
 				// fallback when the root itself could not be resolved.
@@ -273,13 +284,13 @@ export function start(host: HostContext, entry: PluginConfig): void {
 				const query = (rawInput ?? "").trim().replace(/^find\s*/i, "").trim();
 				if (query === "") return { kind: "error" as const, text: memoryFindUsage(language) };
 				const projectRoot = await getProjectRoot(projectCwd(agent.session));
-				return memoryFindReply(await searchMemory(projectRoot, query, config.maxMemoryChars), query, language);
+				return memoryFindReply(await searchMemory(projectRoot, query, config.maxMemoryChars, config.coreChars), query, language);
 			}
 			if (verb === "show" || verb.startsWith("show ")) {
 				const projectRoot = await getProjectRoot(projectCwd(agent.session));
 				const tid = verb.slice("show".length).trim();
 				if (!/^[0-9a-f]{3,4}$/.test(tid)) return { kind: "error" as const, text: memoryShowUsage(language) };
-				return memoryShowReply(await showMemoryEntry(projectRoot, tid, config.maxMemoryChars), tid, language);
+				return memoryShowReply(await showMemoryEntry(projectRoot, tid, config.maxMemoryChars, config.coreChars), tid, language);
 			}
 			if (verb === "update") {
 				const report = await consolidateProject(host, config, agent, { force: true, silent: false, signal });
@@ -292,7 +303,7 @@ export function start(host: HostContext, entry: PluginConfig): void {
 					// A prune rewrote MEMORY.md; the catalog follows it, or it would describe entries the
 					// document no longer carries. Best effort: a rebuild failure must not fail the prune.
 					try {
-						await ensureCatalog(projectRoot, config.maxMemoryChars);
+						await ensureCatalog(projectRoot, config.maxMemoryChars, config.coreChars);
 					} catch (error: unknown) {
 						await logError(projectRoot, "memory", `the retrieval catalog could not be rebuilt: ${diagnosticMessage(error)}`);
 					}
@@ -303,7 +314,7 @@ export function start(host: HostContext, entry: PluginConfig): void {
 				const projectRoot = await getProjectRoot(projectCwd(agent.session));
 				// The same cap `/memory` status reads under: the id has to be the one the document carries,
 				// and a read cut would silently hide the entries past it (reported below, never implied away).
-				const memory = await loadMemory(projectRoot, config.maxMemoryChars);
+				const memory = await loadMemory(projectRoot, config.maxMemoryChars, config.coreChars);
 				const rest = verb.slice("reconcile".length).trim();
 				const states = await memoryEntryStates(projectRoot, memory.text, config, language);
 				if (rest.startsWith("--accept")) {
@@ -331,7 +342,7 @@ export function start(host: HostContext, entry: PluginConfig): void {
 						"Usage: /memory doubt <id>\nAn entry id is three or four lower-case hex characters, as shown by /memory reconcile.") };
 				}
 				// The same read cap `reconcile` uses: an id past the cap would read as unknown.
-				const memory = await loadMemory(projectRoot, config.maxMemoryChars);
+				const memory = await loadMemory(projectRoot, config.maxMemoryChars, config.coreChars);
 				const states = await memoryEntryStates(projectRoot, memory.text, config, language);
 				return memoryDoubtReply(await doubtEntryState(projectRoot, memory.text, states, tid), tid, language);
 			}
@@ -345,7 +356,7 @@ export function start(host: HostContext, entry: PluginConfig): void {
 				}
 				// Both views are addressable (core and archive), and an alias resolves before the lookup;
 				// an archive entry is retired through a one-op batch because the core document cannot see it.
-				return memoryRetireReply(await retireEntryFromViews(projectRoot, tid, config.maxMemoryChars, config.memoryOpLog), tid, language);
+				return memoryRetireReply(await retireEntryFromViews(projectRoot, tid, config.maxMemoryChars, config.memoryOpLog, config.coreChars), tid, language);
 			}
 			// `status` is a word here, not only the bare form: every sibling command spells it out
 			// (`/handoff status`, `/session-log status`, `/autolearn status`), so rejecting the spelling
@@ -354,11 +365,13 @@ export function start(host: HostContext, entry: PluginConfig): void {
 					`未知选项「${verb}」。用法：/memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory doubt <id> | /memory retire <id> | /memory find <关键词> | /memory show <id>`,
 					`Unknown option "${verb}". Usage: /memory [status] | /memory update | /memory prune [--apply] | /memory reconcile [--accept <id>] | /memory doubt <id> | /memory retire <id> | /memory find <keyword> | /memory show <id>`) };
 			const projectRoot = await getProjectRoot(projectCwd(agent.session));
-			const memory = await loadMemory(projectRoot, config.maxMemoryChars);
+			const memory = await loadMemory(projectRoot, config.maxMemoryChars, config.coreChars);
+			const journalNow = await readMemoryJournal(memoryJournalFile(projectRoot));
+			const effectiveCap = journalHasV1(journalNow.entries) ? config.coreChars : config.maxMemoryChars;
 			return memoryStatusReply(memory, {
 				projectRoot,
 				journal: memoryJournalFile(projectRoot),
-				maxMemoryChars: config.maxMemoryChars,
+				maxMemoryChars: effectiveCap,
 			}, language);
 		},
 	});

@@ -271,8 +271,8 @@ export function memoryExpiryRule(entries: readonly MemoryEntryState[]): string {
  * but it is logged, because a hint that silently stopped appearing is indistinguishable from a healthy
  * document. The same threshold the retention ladder uses, so one number moves both.
  */
-export async function expiryRuleFor(projectRoot: string, text: string, config: PluginConfig): Promise<string> {
-	if (text.length < Math.floor(config.maxMemoryChars * MEMORY_RETENTION_TRIGGER_SHARE)) return "";
+export async function expiryRuleFor(projectRoot: string, text: string, config: PluginConfig, cap: number = config.maxMemoryChars): Promise<string> {
+	if (text.length < Math.floor(cap * MEMORY_RETENTION_TRIGGER_SHARE)) return "";
 	try {
 		const states = await memoryEntryStates(projectRoot, text, config);
 		if (!states.checked) return "";

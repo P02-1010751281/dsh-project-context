@@ -140,7 +140,7 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 				// what actually landed, not what was attempted.
 				const snapshot = await withMemoryLock(memoryFile(projectRoot), async () => {
 					const backup = await backupMemoryBeforeWrite(memoryFile(projectRoot));
-					const result = await recordMemoryDocument(projectRoot, memoryText, config.maxMemoryChars, { basisKey: outcome.basisKey, opLog: config.memoryOpLog });
+					const result = await recordMemoryDocument(projectRoot, memoryText, config.maxMemoryChars, { basisKey: outcome.basisKey, opLog: config.memoryOpLog, coreChars: config.coreChars });
 					// The bytes this pass wrote, read while the lock still holds them. Read after it is
 					// released and a concurrent host may have replaced the file already: the measure would
 					// then describe a document that did not land here — a wrong cause, which is the one
@@ -150,7 +150,7 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 						// The catalog is derived from the bytes that just landed, while the lock still holds
 						// them: a rebuild after release could describe a document another host replaced.
 						try {
-							await rebuildCatalog(projectRoot, config.maxMemoryChars);
+							await rebuildCatalog(projectRoot, config.maxMemoryChars, config.coreChars);
 						} catch (error: unknown) {
 							await logError(projectRoot, "memory", `the retrieval catalog could not be rebuilt: ${diagnosticMessage(error)}`);
 						}
@@ -164,9 +164,10 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 				// renderer, and an oversized one lands with a truncation marker instead. Nothing else
 				// reports that, so the count comes from the same normalizer the write used — its own cut,
 				// not the marker line, which may describe a cap an earlier pass applied.
-				memoryWriteDroppedChars = snapshot.written ? normalizeMemoryWithDrop(memoryText, config.maxMemoryChars).dropped : 0;
+				const writeCap = outcome.memoryCapKey === "coreChars" ? config.coreChars : config.maxMemoryChars;
+				memoryWriteDroppedChars = snapshot.written ? normalizeMemoryWithDrop(memoryText, writeCap).dropped : 0;
 				if (memoryWriteDroppedChars > 0) {
-					await logError(projectRoot, "memory", `MEMORY.md was capped at ${config.maxMemoryChars} characters on write: ${memoryWriteDroppedChars} character(s) of the reply were dropped`);
+					await logError(projectRoot, "memory", `MEMORY.md was capped at ${writeCap} characters on write: ${memoryWriteDroppedChars} character(s) of the reply were dropped`);
 				}
 				// The rewrite loss gate's observation half: tier C counts structure, so a document
 				// regenerated in condensed wording reports no loss while facts vanish. Two baselines matter
@@ -252,6 +253,7 @@ export function consolidateProject(host: HostPorts, config: PluginConfig, agent:
 			// What landed is recorded as soon as it lands: a later throw must not erase it.
 			loss = {
 				...NO_LOSS,
+				memoryCapKey: outcome.memoryCapKey,
 				// A refusal decided above outlives this reset: it describes what did NOT land, and a throw
 				// after this point must not turn that decision into a plain failure.
 				...(refusedLoss === undefined ? {} : { refusedLoss }),

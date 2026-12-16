@@ -15,6 +15,7 @@ import { decodePoisonedMemory, memoryComparisonKey } from "./poison.js";
 import { withMemoryLock } from "../shared/lock.js";
 import { applyMemoryBatch, foldOpLog, opsFromDocument, sectionsFromState, type MemoryOp, type OpLogState } from "./oplog.js";
 import { renderMemoryDocument } from "./sections.js";
+import { writeArchiveDocument } from "./archive-doc.js";
 
 /**
  * True when what is on disk now is a different, non-empty document than the one this pass read, so
@@ -42,20 +43,24 @@ export type MemoryWriteResult = { written: true } | { written: false; kept: stri
  * Callers hold the memory lock. `preRead` lets the write path hand over what it already read.
  * Exported because the borrowed-key path is otherwise only reachable through a race or a whole pass.
  * @param projectRoot - the project root.
- * @param limit - the character cap; the project's `maxMemoryChars`.
+ * @param limit - the legacy character cap; the project's `maxMemoryChars`.
  * @param preRead - the journal this caller already read, and the key it already took from the render.
+ * @param coreLimit - the v1 core view's character budget (`coreChars`); a v1 journal compares its
+ * core render under this cap instead of `limit`.
  * @returns whether an external edit was recorded in the journal.
  */
 export async function adoptExternalEdit(
 	projectRoot: string,
 	limit: number = MAX_MEMORY_CHARS,
 	preRead: { journal?: Awaited<ReturnType<typeof readMemoryJournal>>; renderKey?: string } = {},
+	coreLimit: number = limit,
 ): Promise<boolean> {
 	const file = memoryJournalFile(projectRoot);
 	const base = preRead.journal ?? (await readMemoryJournal(file));
 	if (base.unreadable) throw new Error(`memory journal exists but cannot be read: ${file}`);
 	if (base.unsupported > 0) return false;
 	if (base.entries.length === 0) return false;
+	const cap = journalHasV1(base.entries) ? coreLimit : limit;
 	// Every key this function journals is checked against the file's bytes twice, and the second check
 	// is the one that guards the append:
 	//  - a caller's key was taken from the render at the start of this write, so it may already be stale
@@ -63,13 +68,13 @@ export async function adoptExternalEdit(
 	//  - a key read here may be stale by the time the append runs, so nothing is appended that the file
 	//    no longer holds. A stale key would push the journal's mtime past the newer edit and shadow it.
 	const read = await readRenderWithMtime(memoryFile(projectRoot));
-	const renderKey = preRead.renderKey ?? renderKeyOf(read.text, limit);
+	const renderKey = preRead.renderKey ?? renderKeyOf(read.text, cap);
 	if (!renderKey) return false;
-	if (renderKey === foldMemoryJournal(base.entries, limit)) return false;
+	if (renderKey === foldMemoryJournal(base.entries, cap)) return false;
 	const journalInfo = await stat(file).catch(() => undefined);
 	if (!renderIsNewerThanJournal(read.mtimeMs, journalInfo?.mtimeMs)) return false;
 	const verify = await readRenderWithMtime(memoryFile(projectRoot));
-	if (verify.changed || renderKeyOf(verify.text, limit) !== renderKey) {
+	if (verify.changed || renderKeyOf(verify.text, cap) !== renderKey) {
 		// Two reachable shapes, one line, and the wording is true of both: the bytes moved on (so the key
 		// is stale), or the file was rewritten with the same bytes (so only `changed` fired). The second
 		// case refuses conservatively and leaves everything to the next pass, which re-reads.
@@ -93,42 +98,47 @@ export async function adoptExternalEdit(
  * behaviour byte for byte — which is what the legacy import and the existing suites rely on.
  * @param projectRoot - the project root.
  * @param text - the new memory document.
- * @param limit - the character cap; the project's `maxMemoryChars`.
- * @param options - `basisKey` opts into the stale-reply refusal.
+ * @param limit - the legacy character cap; the project's `maxMemoryChars`.
+ * @param options - `basisKey` opts into the stale-reply refusal; `coreChars` is the v1 core render
+ * budget (Batch AD3) used by every operation-log write.
  * @returns whether the reply was published, and the bytes that stayed effective when it was not.
  */
 export async function recordMemoryDocument(
 	projectRoot: string,
 	text: string,
 	limit: number = MAX_MEMORY_CHARS,
-	options: { basisKey?: string; opLog?: boolean } = {},
+	options: { basisKey?: string; opLog?: boolean; coreChars?: number } = {},
 ): Promise<MemoryWriteResult> {
 	const file = memoryJournalFile(projectRoot);
+	const opLimit = options.coreChars ?? limit;
 	const base = await readMemoryJournal(file);
 	if (base.unreadable) throw new Error(`memory journal exists but cannot be read: ${file}`);
 	if (base.unsupported > 0) {
 		await logError(projectRoot, "memory", `the memory journal holds ${base.unsupported} record(s) in an unsupported memory format (unsupported-record); the write was refused`);
-		return { written: false, kept: (await loadMemory(projectRoot, limit)).text, refused: "unsupported-record" };
+		return { written: false, kept: (await loadMemory(projectRoot, limit, opLimit)).text, refused: "unsupported-record" };
 	}
 	// Read the render once, up front: the adoption below and the pre-publish check must compare the
 	// same bytes, and an empty document is not a key at all.
 	const renderRaw = await readOptional(memoryFile(projectRoot));
-	const renderKey = renderKeyOf(renderRaw, limit);
+	const hasV1 = journalHasV1(base.entries);
+	// The core view of a v1 journal is rendered under coreChars; a legacy journal still compares under
+	// maxMemoryChars, so an external edit is judged against the bytes the legacy path would produce.
+	const renderKey = renderKeyOf(renderRaw, hasV1 ? opLimit : limit);
 	// AD0 ruling 5: once the journal holds any v1 record, an AD1 writer refuses to append an old-style
 	// whole-document replacement (named refusal). With the operation log on, the same document is
 	// written as a validated batch instead; with it off the write is refused, not silently downgraded.
-	if (journalHasV1(base.entries)) {
+	if (hasV1) {
 		if (options.opLog !== true) {
 			await logError(projectRoot, "memory", "the memory journal already holds operation records (v1); the legacy whole-document write was refused (legacy-write-refused)");
-			return { written: false, kept: (await loadMemory(projectRoot, limit)).text, refused: "legacy-write-refused" };
+			return { written: false, kept: (await loadMemory(projectRoot, limit, opLimit)).text, refused: "legacy-write-refused" };
 		}
-		return recordWithOps(projectRoot, limit, options, renderKey, (state) => {
+		return recordWithOps(projectRoot, limit, opLimit, options, renderKey, (state) => {
 			const plan = opsFromDocument(state, text, "removed-by-pass");
 			return plan.ok ? plan : { ok: false, message: plan.message, refused: "invalid-entry" };
 		});
 	}
 	if (options.opLog === true) {
-		return recordWithOps(projectRoot, limit, options, renderKey, (state) => {
+		return recordWithOps(projectRoot, limit, opLimit, options, renderKey, (state) => {
 			const plan = opsFromDocument(state, text, "removed-by-pass");
 			return plan.ok ? plan : { ok: false, message: plan.message, refused: "invalid-entry" };
 		});
@@ -138,12 +148,12 @@ export async function recordMemoryDocument(
 	// just read here, and the adopt re-checks the file's bytes before journalling it, so a replacement
 	// landing in between cannot push the journal past the newer edit. The longer window — the model call
 	// itself — is `options.basisKey`'s, and it refuses the whole reply rather than journal an edit.
-	if (base.entries.length > 0) await adoptExternalEdit(projectRoot, limit, { journal: base, renderKey });
+	if (base.entries.length > 0) await adoptExternalEdit(projectRoot, limit, { journal: base, renderKey }, opLimit);
 	// The reply was built from this baseline: if the stored memory moved on while the model was
 	// writing, publishing would overwrite that newer content, so keep it instead. Both sides are
 	// compared as keys — a journal-backed read folds, a bare render does not, so the same bytes can
 	// wear two shapes.
-	const current = await loadMemory(projectRoot, limit);
+	const current = await loadMemory(projectRoot, limit, opLimit);
 	if (options.basisKey !== undefined && current.text.trim() && memoryComparisonKey(current.text, limit) !== memoryComparisonKey(options.basisKey, limit)) {
 		await logError(projectRoot, "memory", "the memory changed while this pass's reply was being built; the reply was not published and the newer content stays effective");
 		return { written: false, kept: current.text };
@@ -151,7 +161,7 @@ export async function recordMemoryDocument(
 	if (base.entries.length === 0) {
 		// First journal write for this project: start history from the memory it has today. The
 		// legacy read path also decodes a stored reply, so the journal never stores raw JSON.
-		const existing = await loadMemory(projectRoot, limit);
+		const existing = await loadMemory(projectRoot, limit, opLimit);
 		if (existing.unreadable) throw new Error(`memory exists but cannot be read: ${existing.source}`);
 		if (existing.text.trim()) await appendMemoryOp(file, "replace", normalizeMemoryDocument(existing.text, limit));
 	}
@@ -162,7 +172,7 @@ export async function recordMemoryDocument(
 	if (options.basisKey !== undefined && nextRenderSupersedes(renderKey, nowKey, memoryComparisonKey(rendered, limit))) {
 		await appendMemoryOp(file, "replace", nowKey);
 		await logError(projectRoot, "memory", "an external edit landed while this pass's memory write was being prepared; the reply was not published");
-		return { written: false, kept: (await loadMemory(projectRoot, limit)).text };
+		return { written: false, kept: (await loadMemory(projectRoot, limit, opLimit)).text };
 	}
 	await appendMemoryOp(file, "replace", rendered);
 	await rotateMemoryJournalIfNeeded(projectRoot, limit);
@@ -182,6 +192,7 @@ type OpBatchPlan = { ok: true; ops: MemoryOp[] } | { ok: false; message: string;
 async function recordWithOps(
 	projectRoot: string,
 	limit: number,
+	coreLimit: number,
 	options: { basisKey?: string },
 	renderKey: string,
 	plan: (state: OpLogState) => OpBatchPlan,
@@ -189,9 +200,11 @@ async function recordWithOps(
 	const file = memoryJournalFile(projectRoot);
 	const before = await readMemoryJournal(file);
 	if (before.unreadable) throw new Error(`memory journal exists but cannot be read: ${file}`);
-	if (before.entries.length > 0) await adoptExternalEdit(projectRoot, limit, { journal: before, renderKey });
-	const current = await loadMemory(projectRoot, limit);
-	if (options.basisKey !== undefined && current.text.trim() && memoryComparisonKey(current.text, limit) !== memoryComparisonKey(options.basisKey, limit)) {
+	const beforeV1 = journalHasV1(before.entries);
+	if (before.entries.length > 0) await adoptExternalEdit(projectRoot, limit, { journal: before, renderKey }, coreLimit);
+	const current = await loadMemory(projectRoot, limit, coreLimit);
+	const currentCap = beforeV1 ? coreLimit : limit;
+	if (options.basisKey !== undefined && current.text.trim() && memoryComparisonKey(current.text, currentCap) !== memoryComparisonKey(options.basisKey, currentCap)) {
 		await logError(projectRoot, "memory", "the memory changed while this pass's reply was being built; the reply was not published and the newer content stays effective");
 		return { written: false, kept: current.text };
 	}
@@ -202,11 +215,12 @@ async function recordWithOps(
 		return { written: false, kept: current.text, refused: "unsupported-record" };
 	}
 	if (journal.entries.length === 0) {
-		const existing = await loadMemory(projectRoot, limit);
+		const existing = await loadMemory(projectRoot, limit, coreLimit);
 		if (existing.unreadable) throw new Error(`memory exists but cannot be read: ${existing.source}`);
 		if (existing.text.trim()) await appendMemoryOp(file, "replace", normalizeMemoryDocument(existing.text, limit));
 		journal = await readMemoryJournal(file);
 	}
+	const journalV1 = journalHasV1(journal.entries);
 	const folded = foldOpLog(journal.entries);
 	if (!folded.ok) {
 		await logError(projectRoot, "memory", `the memory journal could not be folded into the operation log (${folded.code}): ${folded.message}; the write was refused`);
@@ -219,28 +233,38 @@ async function recordWithOps(
 	}
 	const day = new Date().toISOString().slice(0, 10);
 	let publishText: string;
+	let finalState: OpLogState;
 	if (planned.ops.length === 0) {
 		// The document equals the fold: there is no operation to record (an empty batch is invalid by
 		// the frozen model), so only the canonical render is refreshed, byte for byte what the fold holds.
-		publishText = renderMemoryDocument(sectionsFromState(folded.state, "core"), limit).text;
+		// A legacy-only journal keeps the legacy `maxMemoryChars` render; a v1 journal renders its core
+		// view under `coreChars`.
+		finalState = folded.state;
+		publishText = renderMemoryDocument(sectionsFromState(folded.state, "core"), journalV1 ? coreLimit : limit).text;
 	} else {
-		const checked = applyMemoryBatch(folded.state, planned.ops, day, limit);
+		const checked = applyMemoryBatch(folded.state, planned.ops, day, coreLimit);
 		if (!checked.ok) {
 			await logError(projectRoot, "memory", `the memory operation batch was refused (${checked.error.code}): ${checked.error.message}; the stored memory was kept unchanged`);
 			return { written: false, kept: current.text, refused: checked.error.code };
 		}
+		finalState = checked.state;
 		publishText = checked.render.text;
 	}
-	const nowKey = renderKeyOf(await readOptional(memoryFile(projectRoot)), limit);
-	if (options.basisKey !== undefined && nextRenderSupersedes(renderKey, nowKey, memoryComparisonKey(publishText, limit))) {
+	// The pre-publish race check compares the bytes on disk with these same bytes: the cap must be the
+	// one the on-disk render was written under (legacy: maxMemoryChars; v1: coreChars), not the cap the
+	// new write is about to adopt.
+	const renderCap = journalV1 ? coreLimit : limit;
+	const nowKey = renderKeyOf(await readOptional(memoryFile(projectRoot)), renderCap);
+	if (options.basisKey !== undefined && nextRenderSupersedes(renderKey, nowKey, memoryComparisonKey(publishText, renderCap))) {
 		await appendMemoryOp(file, "replace", nowKey);
 		await logError(projectRoot, "memory", "an external edit landed while this pass's memory write was being prepared; the reply was not published");
-		return { written: false, kept: (await loadMemory(projectRoot, limit)).text };
+		return { written: false, kept: (await loadMemory(projectRoot, limit, coreLimit)).text };
 	}
 	if (planned.ops.length > 0) await appendMemoryBatch(file, planned.ops);
 	await rotateMemoryJournalIfNeeded(projectRoot, limit);
 	await ensureMemoryGitignore(memoryDir(projectRoot));
 	await writeAtomic(memoryFile(projectRoot), publishText);
+	if (journalV1 || planned.ops.length > 0) await writeArchiveDocument(projectRoot, finalState);
 	return { written: true };
 }
 
@@ -253,18 +277,20 @@ export async function recordMemoryOps(
 	projectRoot: string,
 	ops: readonly MemoryOp[],
 	limit: number = MAX_MEMORY_CHARS,
-	options: { basisKey?: string } = {},
+	options: { basisKey?: string; coreChars?: number } = {},
 ): Promise<MemoryWriteResult> {
 	const file = memoryJournalFile(projectRoot);
+	const opLimit = options.coreChars ?? limit;
 	const base = await readMemoryJournal(file);
 	if (base.unreadable) throw new Error(`memory journal exists but cannot be read: ${file}`);
 	if (base.unsupported > 0) {
 		await logError(projectRoot, "memory", `the memory journal holds ${base.unsupported} record(s) in an unsupported memory format (unsupported-record); the write was refused`);
-		return { written: false, kept: (await loadMemory(projectRoot, limit)).text, refused: "unsupported-record" };
+		return { written: false, kept: (await loadMemory(projectRoot, limit, opLimit)).text, refused: "unsupported-record" };
 	}
 	const renderRaw = await readOptional(memoryFile(projectRoot));
-	const renderKey = renderKeyOf(renderRaw, limit);
-	return recordWithOps(projectRoot, limit, options, renderKey, () => ({ ok: true, ops: [...ops] }));
+	const hasV1 = journalHasV1(base.entries);
+	const renderKey = renderKeyOf(renderRaw, hasV1 ? opLimit : limit);
+	return recordWithOps(projectRoot, limit, opLimit, options, renderKey, () => ({ ok: true, ops: [...ops] }));
 }
 
 /**

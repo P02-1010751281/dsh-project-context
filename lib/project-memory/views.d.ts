@@ -1,11 +1,11 @@
 /**
  * The two memory views, read from the authority (Batch AD2).
  *
- * `memory.jsonl` is the only source of truth; the core view is what `MEMORY.md` renders, and the
- * archive view exists only in the operation-log fold until AD3 gives it a render of its own. This
- * module is the one read contract over both: every entry carries its tier, every id reference resolves
- * through the alias table first, and every way the store cannot be read has a name instead of
- * collapsing into "no match".
+ * `memory.jsonl` is the only source of truth; the core view is what `MEMORY.md` renders (Batch AD3
+ * budgets it with `coreChars`), and the archive view renders to its own document
+ * (`MEMORY.archive.md`) that is never injected. This module is the one read contract over both: every
+ * entry carries its tier, every id reference resolves through the alias table first, and every way the
+ * store cannot be read has a name instead of collapsing into "no match".
  *
  * External edits keep the rule `load.ts` owns: a render newer than the journal and different from its
  * fold is the effective core view (the next write adopts it as a `replace` that leaves the archive,
@@ -81,10 +81,13 @@ export declare function viewsFromDocument(text: string): MemoryViews | undefined
  * (`load.ts`); the archive, aliases and tombstones always come from the journal fold, because a
  * whole-document render only ever describes the core view.
  * @param projectRoot - the project root.
- * @param limit - the character cap used for the external-edit comparison; the project's `maxMemoryChars`.
+ * @param limit - the legacy character cap used for a legacy journal or bare render; the project's
+ * `maxMemoryChars`.
+ * @param coreLimit - the v1 core view's character budget (`coreChars`, Batch AD3), used for the v1
+ * fold, its render and the external-edit comparison.
  * @returns both views, or why they cannot be read.
  */
-export declare function readMemoryViews(projectRoot: string, limit?: number): Promise<MemoryViewsOutcome>;
+export declare function readMemoryViews(projectRoot: string, limit?: number, coreLimit?: number): Promise<MemoryViewsOutcome>;
 /**
  * Resolve an id through the alias table, then look the live entry up across both views.
  * @param views - the views read by {@link readMemoryViews}.
@@ -96,6 +99,7 @@ export declare function findViewEntry(views: MemoryViews, rawId: string): ViewEn
  * Read one entry by id, resolving aliases first and searching core and archive alike.
  * @param projectRoot - the project root.
  * @param rawId - the id from the command (the caller validates the 3–4 hex shape).
- * @param limit - the character cap used by the view read.
+ * @param limit - the legacy character cap used by the view read.
+ * @param coreLimit - the v1 core view's character budget used by the view read.
  */
-export declare function showMemoryEntry(projectRoot: string, rawId: string, limit?: number): Promise<ShowOutcome>;
+export declare function showMemoryEntry(projectRoot: string, rawId: string, limit?: number, coreLimit?: number): Promise<ShowOutcome>;

@@ -157,7 +157,7 @@ export declare function memoryExpiryRule(entries: readonly MemoryEntryState[]): 
  * but it is logged, because a hint that silently stopped appearing is indistinguishable from a healthy
  * document. The same threshold the retention ladder uses, so one number moves both.
  */
-export declare function expiryRuleFor(projectRoot: string, text: string, config: PluginConfig): Promise<string>;
+export declare function expiryRuleFor(projectRoot: string, text: string, config: PluginConfig, cap?: number): Promise<string>;
 /** The one retry a cut-off reply is allowed. Kept as a constant so a wording regression is visible. */
 export declare const TRUNCATED_REPLY_RULE = "Your previous reply was cut off by the model output limit. Retry this same consolidation now without the tool: return exactly one complete JSON object with string memory_markdown and object context, making memory_markdown shorter by merging duplicates and pointing at a home an entry already names \u2014 never by compressing a still-true entry and never by dropping a fact.";
 /**

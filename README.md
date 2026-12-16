@@ -80,6 +80,7 @@ dsh --profile web --dump-config | grep -A3 project-         # 验证
 ├── skills/<name>/SKILL.md        # ③ 沉淀出的项目技能 + 手写入口技能（description 常驻，body 按需加载）
 └── memory/
     ├── MEMORY.md                 # ② 长期记忆（由 journal 折叠渲染，可手改）
+    ├── MEMORY.archive.md         # ② 档案视图渲染（不进提示；v1 写入重建，可删可重建）
     ├── CONTEXT.md                # ② 工作态：摘要 / 关键点 / open tasks
     ├── HANDOFF.md                # ④ 最近一次交接
     ├── memory.jsonl              # ② 记忆权威日志（append-only）
@@ -112,6 +113,7 @@ dsh --profile web --dump-config | grep -A3 project-         # 验证
 | `maxTokens` | `8192` | 辅助调用起始输出上限（整理会按需上调） |
 | `maxOutputTokens` | `32768` | 自适应上调的边界，也压住整理重试 |
 | `maxMemoryChars` | `40000` | 记忆文档字符上限；超限按行截断并标记 |
+| `coreChars` | `16000` | 操作日志 v1 核心视图的渲染、校验与注入上限（4000–200000）；档案视图不设渲染上限 |
 | `provider` / `model` | 空 | 辅助调用路由覆盖，须成对设置 |
 | `handoffEnabled` | `true` | 关掉后不再自动交接；`/handoff` 仍可用 |
 | `handoffThreshold` | `auto` | 触发点在哪，三种拼写同一个键：`auto`（护栏取小）、窗口比例（`0.1`–`0.95`，也接受 `40` / `40%`）、绝对 token 数（`400k` / `400000`）。`/handoff threshold` 与设置卡片写的是它；超过窗口容量 `W − 4000` 时截断并在回执里写明 |

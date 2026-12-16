@@ -34,6 +34,12 @@ export interface PluginConfig {
     /** Cap on the rendered memory document, in characters; an over-cap memory is cut on a line boundary and marked. */
     maxMemoryChars: number;
     /**
+     * Character budget of the injected core view (Batch AD3). In an operation-log store the core view is
+     * rendered and validated against this cap and injected; the archive view has no render cap. The
+     * legacy whole-document store keeps `maxMemoryChars` as its read and render protection.
+     */
+    coreChars: number;
+    /**
      * Write memory journal records in the v1 operation-log shape (Batch AD1). Default off: the write
      * path keeps appending legacy whole-document `replace` records. The read path always understands
      * v1, and once a journal holds any v1 record a legacy whole-document write is refused.
@@ -96,7 +102,7 @@ export declare function resolvePluginConfig(raw: unknown): PluginConfig;
  * card is a mistake to name loudly (with the card it belongs to), not to ignore — silently accepting it
  * would make a mis-placed profile line look applied while nothing reads it.
  */
-export declare const SHARED_KEYS: readonly ["archiveEnabled", "sessionSettledDays", "forceDedupeMs", "maxTokens", "maxOutputTokens", "maxMemoryChars", "taskMode", "provider", "model", "handoffLang"];
+export declare const SHARED_KEYS: readonly ["archiveEnabled", "sessionSettledDays", "forceDedupeMs", "maxTokens", "maxOutputTokens", "maxMemoryChars", "coreChars", "taskMode", "provider", "model", "handoffLang"];
 export declare const MEMORY_KEYS: readonly ["memoryEnabled", "consolidateTurns", "consolidateIntervalMs", "memoryOpLog"];
 export declare const AUTOLEARN_KEYS: readonly ["autolearnEnabled", "autolearnExpireSkills", "autolearnTurns", "autolearnIntervalMs"];
 export declare const HANDOFF_KEYS: readonly ["handoffEnabled", "handoffThreshold", "handoffBudgetSummaryTokens", "handoffBudgetRecentTokens", "handoffPendingQuestion", "handoffRetireReplaced"];

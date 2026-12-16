@@ -153,6 +153,8 @@ export type ConsolidateReport = {
 	 * see, because it measures the reply against the write cap the reply fits.
 	 */
 	readCappedRefused?: { cap: number; memoryHiddenChars: number; contextHiddenChars: number };
+	/** Which settings key names the memory cap for this outcome (Batch AD3). */
+	memoryCapKey?: "maxMemoryChars" | "coreChars";
 	/**
 	 * Set by the output-budget gate: the pass was refused before any model call because `fitMemoryInput`
 	 * could not hold both stored documents inside the output budget, so the model would have been shown a
@@ -399,6 +401,7 @@ export function memoryUpdateReply(report: ConsolidateReport, language: DocumentL
 		// side that was cut — `maxMemoryChars` cannot raise the context read cap (it is a constant), and
 		// shortening the memory cannot un-cut the context, so a single generic lever would be a dead one.
 		const refused = report.readCappedRefused;
+		const capKey = report.memoryCapKey === "coreChars" ? "coreChars" : "maxMemoryChars";
 		const hidden: string[] = [];
 		const levers: string[] = [];
 		if (refused !== undefined && refused.memoryHiddenChars > 0) {
@@ -406,8 +409,8 @@ export function memoryUpdateReply(report: ConsolidateReport, language: DocumentL
 				`已存记忆中 ${refused.memoryHiddenChars} 个字符（其 ${refused.cap} 字符上限）`,
 				`${refused.memoryHiddenChars} character(s) of the stored memory (its ${refused.cap}-character cap)`));
 			levers.push(pick(language,
-				"把 maxMemoryChars 抬到已存记忆长度之上，或缩短那份文档",
-				"raise maxMemoryChars above the stored memory's length, or shorten that document"));
+				`把 ${capKey} 抬到已存记忆长度之上，或缩短那份文档`,
+				`raise ${capKey} above the stored memory's length, or shorten that document`));
 		}
 		if (refused !== undefined && refused.contextHiddenChars > 0) {
 			hidden.push(pick(language,
@@ -416,7 +419,7 @@ export function memoryUpdateReply(report: ConsolidateReport, language: DocumentL
 			levers.push(pick(language, "缩短 CONTEXT.md", "shorten CONTEXT.md"));
 		}
 		const what = hidden.length > 0 ? hidden.join(pick(language, " 和 ", " and ")) : pick(language, "已存文档的一部分", "part of the stored memory");
-		const lever = levers.length > 0 ? levers.join(pick(language, "；", "; ")) : pick(language, "调高 maxMemoryChars", "raise maxMemoryChars");
+		const lever = levers.length > 0 ? levers.join(pick(language, "；", "; ")) : pick(language, `调高 ${capKey}`, `raise ${capKey}`);
 		return {
 			kind: "success",
 			text: [
@@ -473,7 +476,7 @@ export function memoryUpdateReply(report: ConsolidateReport, language: DocumentL
 			text: [
 				pick(language, "记忆：保持原样——这份回复会丢内容。", "Memory: was kept unchanged — the reply would have lost content."),
 				pick(language, `${refused}；一次定向重试没有修好。`, `${refused}; the one targeted retry did not fix it.`),
-				pick(language, "调高 maxMemoryChars，或稍后重试本轮，给回复更多空间。", "Raise maxMemoryChars, or retry the pass later, to give the reply more room."),
+				pick(language, `调高 ${report.memoryCapKey === "coreChars" ? "coreChars" : "maxMemoryChars"}，或稍后重试本轮，给回复更多空间。`, `Raise ${report.memoryCapKey === "coreChars" ? "coreChars" : "maxMemoryChars"}, or retry the pass later, to give the reply more room.`),
 			].join("\n"),
 		};
 	}

@@ -77,11 +77,13 @@ export declare function readRenderWithMtime(file: string): Promise<RenderRead>;
  * Read this project's memory. The journal is the source of truth once it exists; `MEMORY.md` is
  * the old layout and stays readable for projects that never wrote a journal.
  * @param projectRoot - the project root.
- * @param limit - the character cap; the project's `maxMemoryChars`. Every normalization on this
- * side uses it, so the fold and the render are compared under the same cap.
+ * @param limit - the legacy document's character cap (`maxMemoryChars`); every normalization of a
+ * legacy journal or bare render uses it, so the fold and the render are compared under the same cap.
+ * @param coreLimit - the v1 core view's character budget (`coreChars`, Batch AD3); a v1 journal folds
+ * and compares its core view under this cap instead.
  * @returns the document, where it came from, and any damage worth reporting.
  */
-export declare function loadMemory(projectRoot: string, limit?: number): Promise<LoadedMemory>;
+export declare function loadMemory(projectRoot: string, limit?: number, coreLimit?: number): Promise<LoadedMemory>;
 /** Whether this path holds a record that no longer parses (used by callers that report damage). */
 export declare function readMemoryDamage(projectRoot: string): Promise<{
     damaged: number;
@@ -94,11 +96,13 @@ export declare function readMemoryDamage(projectRoot: string): Promise<{
  * and the render — and otherwise reads the rendered document, decoding a stored reply if the
  * bytes are one. Returns an empty string when nothing readable exists, never throwing.
  * @param projectRoot - the project root.
- * @param limit - the character cap; the project's `maxMemoryChars`. Every normalization on this
- * side uses it, so this reader and the async one agree.
+ * @param limit - the legacy document's character cap (`maxMemoryChars`); every legacy normalization
+ * on this side uses it.
+ * @param coreLimit - the v1 core view's character budget (`coreChars`); this reader and the async one
+ * agree on which cap applies to which store shape.
  * @returns the memory document, or `""`.
  */
-export declare function loadMemorySync(projectRoot: string, limit?: number): string;
+export declare function loadMemorySync(projectRoot: string, limit?: number, coreLimit?: number): string;
 /** File mtime in milliseconds, 0 when it does not exist. */
 export declare function mtimeMs(file: string): number;
 export {};

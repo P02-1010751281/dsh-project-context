@@ -29,14 +29,16 @@ export type MemoryWriteResult = {
  * Callers hold the memory lock. `preRead` lets the write path hand over what it already read.
  * Exported because the borrowed-key path is otherwise only reachable through a race or a whole pass.
  * @param projectRoot - the project root.
- * @param limit - the character cap; the project's `maxMemoryChars`.
+ * @param limit - the legacy character cap; the project's `maxMemoryChars`.
  * @param preRead - the journal this caller already read, and the key it already took from the render.
+ * @param coreLimit - the v1 core view's character budget (`coreChars`); a v1 journal compares its
+ * core render under this cap instead of `limit`.
  * @returns whether an external edit was recorded in the journal.
  */
 export declare function adoptExternalEdit(projectRoot: string, limit?: number, preRead?: {
     journal?: Awaited<ReturnType<typeof readMemoryJournal>>;
     renderKey?: string;
-}): Promise<boolean>;
+}, coreLimit?: number): Promise<boolean>;
 /**
  * Record one consolidated document: keep a pre-journal project's current memory as the journal's
  * base, append the new replacement, collapse the journal when it grew too large and render
@@ -48,13 +50,15 @@ export declare function adoptExternalEdit(projectRoot: string, limit?: number, p
  * behaviour byte for byte — which is what the legacy import and the existing suites rely on.
  * @param projectRoot - the project root.
  * @param text - the new memory document.
- * @param limit - the character cap; the project's `maxMemoryChars`.
- * @param options - `basisKey` opts into the stale-reply refusal.
+ * @param limit - the legacy character cap; the project's `maxMemoryChars`.
+ * @param options - `basisKey` opts into the stale-reply refusal; `coreChars` is the v1 core render
+ * budget (Batch AD3) used by every operation-log write.
  * @returns whether the reply was published, and the bytes that stayed effective when it was not.
  */
 export declare function recordMemoryDocument(projectRoot: string, text: string, limit?: number, options?: {
     basisKey?: string;
     opLog?: boolean;
+    coreChars?: number;
 }): Promise<MemoryWriteResult>;
 /**
  * Record one operation batch (the tool-shape write path). The add ids were minted by the caller
@@ -63,6 +67,7 @@ export declare function recordMemoryDocument(projectRoot: string, text: string, 
  */
 export declare function recordMemoryOps(projectRoot: string, ops: readonly MemoryOp[], limit?: number, options?: {
     basisKey?: string;
+    coreChars?: number;
 }): Promise<MemoryWriteResult>;
 /**
  * Import a legacy `.omp` memory document into the journal, once, on first use.

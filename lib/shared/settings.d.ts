@@ -39,6 +39,7 @@ export declare const SharedSettingsSchema: z<Schemastery.ObjectS<{
     maxTokens: z<number, number>;
     maxOutputTokens: z<number, number>;
     maxMemoryChars: z<number, number>;
+    coreChars: z<number, number>;
     taskMode: z<"assisted" | "delegated" | "manual", "assisted" | "delegated" | "manual">;
     provider: z<string, string>;
     model: z<string, string>;
@@ -50,6 +51,7 @@ export declare const SharedSettingsSchema: z<Schemastery.ObjectS<{
     maxTokens: z<number, number>;
     maxOutputTokens: z<number, number>;
     maxMemoryChars: z<number, number>;
+    coreChars: z<number, number>;
     taskMode: z<"assisted" | "delegated" | "manual", "assisted" | "delegated" | "manual">;
     provider: z<string, string>;
     model: z<string, string>;

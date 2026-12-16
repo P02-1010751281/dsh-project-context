@@ -40,7 +40,8 @@ export type MemoryExportRead = {
 /**
  * Read the stored memory as digest sections.
  * @param projectRoot - the project whose memory is read.
- * @param maxMemoryChars - the configured read cap, so the digest sees the same document a pass does.
+ * @param maxMemoryChars - the configured legacy read cap, so the digest sees the same document a pass does.
+ * @param coreChars - the v1 core view's budget (`coreChars`), selected when the journal is v1.
  * @returns the sections plus the mask to apply, or a named reason there is nothing to export.
  */
-export declare function readMemoryExport(projectRoot: string, maxMemoryChars: number): Promise<MemoryExportRead>;
+export declare function readMemoryExport(projectRoot: string, maxMemoryChars: number, coreChars?: number): Promise<MemoryExportRead>;

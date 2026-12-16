@@ -95,7 +95,7 @@ test("each card's table covers its own host schema exactly once, with copy for e
 		}
 	}
 
-	// The four cards together are the whole 23-key config: a key dropped from every card is a setting
+	// The four cards together are the whole config: a key dropped from every card is a setting
 	// nobody can reach any more.
 	const { DEFAULT_CONFIG } = await import("../lib/shared/config.js");
 	assert.deepEqual([...seen].sort(), Object.keys(DEFAULT_CONFIG).sort(), "the four cards must cover the config exactly");

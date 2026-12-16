@@ -156,6 +156,8 @@ export type ConsolidateReport = {
         memoryHiddenChars: number;
         contextHiddenChars: number;
     };
+    /** Which settings key names the memory cap for this outcome (Batch AD3). */
+    memoryCapKey?: "maxMemoryChars" | "coreChars";
     /**
      * Set by the output-budget gate: the pass was refused before any model call because `fitMemoryInput`
      * could not hold both stored documents inside the output budget, so the model would have been shown a

@@ -52,12 +52,13 @@ function documentPath(projectRoot: string): string {
 /**
  * Read the stored memory as digest sections.
  * @param projectRoot - the project whose memory is read.
- * @param maxMemoryChars - the configured read cap, so the digest sees the same document a pass does.
+ * @param maxMemoryChars - the configured legacy read cap, so the digest sees the same document a pass does.
+ * @param coreChars - the v1 core view's budget (`coreChars`), selected when the journal is v1.
  * @returns the sections plus the mask to apply, or a named reason there is nothing to export.
  */
-export async function readMemoryExport(projectRoot: string, maxMemoryChars: number): Promise<MemoryExportRead> {
+export async function readMemoryExport(projectRoot: string, maxMemoryChars: number, coreChars: number = maxMemoryChars): Promise<MemoryExportRead> {
 	const sourcePath = documentPath(projectRoot);
-	const memory = await loadMemory(projectRoot, maxMemoryChars);
+	const memory = await loadMemory(projectRoot, maxMemoryChars, coreChars);
 	if (memory.unreadable) return { kind: "unstructured", sourcePath };
 	if (memory.text.trim() === "") return { kind: "missing", sourcePath };
 	const sections = sectionsFromMarkdown(memory.text);

@@ -71,8 +71,11 @@ export type JournalFoldResult = {
  * goes through `foldOpLog` (a legacy `replace` there sets only the core view) and the core view is
  * rendered through the section renderer; what the read cap hides is reported as `dropped`, computed
  * against the uncapped render of the same state.
+ *
+ * `coreLimit` is the Batch AD3 core-view budget (`coreChars`): a v1 fold renders its core view under
+ * it, while a legacy-only journal keeps `limit` (`maxMemoryChars`) as its read compatibility cap.
  */
-export declare function foldJournalRecords(entries: readonly MemoryJournalEntry[], limit?: number): JournalFoldResult;
+export declare function foldJournalRecords(entries: readonly MemoryJournalEntry[], limit?: number, coreLimit?: number): JournalFoldResult;
 /** Collapse an oversized journal into one replacement, archiving the previous bytes first. */
 export declare function rotateMemoryJournalIfNeeded(projectRoot: string, limit?: number): Promise<void>;
 /**

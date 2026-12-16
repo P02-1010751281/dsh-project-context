@@ -91,13 +91,14 @@ async function findReply(projectRoot: string, query: string, language: DocumentL
  * silently replaced it would be a write no command receipt could describe.
  * @param projectRoot - the project whose memory is exported.
  * @param args - everything after the `export` verb.
- * @param maxMemoryChars - the configured cap, so the digest reads the document a pass would.
+ * @param maxMemoryChars - the configured legacy cap, so the digest reads the document a pass would.
+ * @param coreChars - the v1 core view's budget used when the journal is v1.
  * @returns the receipt.
  */
-async function exportReply(projectRoot: string, args: string, maxMemoryChars: number, language: DocumentLanguage): Promise<{ kind: "success" | "error"; text: string }> {
+async function exportReply(projectRoot: string, args: string, maxMemoryChars: number, language: DocumentLanguage, coreChars: number = maxMemoryChars): Promise<{ kind: "success" | "error"; text: string }> {
 	const write = args === "--write";
 	if (args !== "" && !write) return { kind: "error", text: pick(language, `用法：/context export [--write] —— 收到「${args}」。`, `Usage: /context export [--write] — got "${args}".`) };
-	const read = await readMemoryExport(projectRoot, maxMemoryChars);
+	const read = await readMemoryExport(projectRoot, maxMemoryChars, coreChars);
 	if (read.kind === "missing") {
 		return { kind: "success", text: pick(language, `还没有可导出的内容——${read.sourcePath} 没有内容。该文档由 /memory update 写入。`, `Nothing to export yet — ${read.sourcePath} has no content. The document is written by /memory update.`) };
 	}
@@ -244,7 +245,7 @@ export function start(host: HostContext, entry: PluginConfig): void {
 			// never throws, so whatever a read fails on becomes a receipt plus one log line.
 			try {
 				if (verb === "find") return await findReply(projectRoot, args.slice(verb.length).trim(), language);
-				if (verb === "export") return await exportReply(projectRoot, args.slice(verb.length).trim(), config.maxMemoryChars, receiptLanguage(agent.session, config));
+				if (verb === "export") return await exportReply(projectRoot, args.slice(verb.length).trim(), config.maxMemoryChars, receiptLanguage(agent.session, config), config.coreChars);
 			} catch (error: unknown) {
 				await logError(projectRoot, "memory", error);
 				return { kind: "error", text: pick(language,

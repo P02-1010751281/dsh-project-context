@@ -244,11 +244,13 @@ export function freshCatalogSync(projectRoot: string): RetrievalCatalog | undefi
  * the store refuses the read — writing a catalog from a render the journal superseded, or for a
  * journal that cannot be folded, would be a second truth.
  * @param projectRoot - the project root.
- * @param limit - the character cap used for the external-edit comparison; the project's `maxMemoryChars`.
+ * @param limit - the legacy character cap used for the external-edit comparison; the project's
+ * `maxMemoryChars`.
+ * @param coreLimit - the v1 core view's budget (`coreChars`).
  * @returns whether a catalog was written.
  */
-export async function rebuildCatalog(projectRoot: string, limit: number = MAX_MEMORY_CHARS): Promise<boolean> {
-	const outcome = await readMemoryViews(projectRoot, limit);
+export async function rebuildCatalog(projectRoot: string, limit: number = MAX_MEMORY_CHARS, coreLimit: number = limit): Promise<boolean> {
+	const outcome = await readMemoryViews(projectRoot, limit, coreLimit);
 	if (!outcome.ok || !outcome.present) return false;
 	const file = retrievalIndexFile(projectRoot);
 	await writeAtomic(file, serializeCatalog(catalogFromViews(outcome.views)));
@@ -257,9 +259,9 @@ export async function rebuildCatalog(projectRoot: string, limit: number = MAX_ME
 }
 
 /** Rebuild only when the stored catalog does not describe the sources; `true` when it was rebuilt. */
-export async function ensureCatalog(projectRoot: string, limit: number = MAX_MEMORY_CHARS): Promise<boolean> {
+export async function ensureCatalog(projectRoot: string, limit: number = MAX_MEMORY_CHARS, coreLimit: number = limit): Promise<boolean> {
 	if (catalogStateSync(projectRoot) === "ok") return false;
-	return rebuildCatalog(projectRoot, limit);
+	return rebuildCatalog(projectRoot, limit, coreLimit);
 }
 
 /**
@@ -316,11 +318,13 @@ export function retrievalTokens(text: string): string[] {
  * be folded is reported by name instead of degrading into "no matches".
  * @param projectRoot - the project root.
  * @param query - the user's raw query; tokenized, never interpreted as a pattern.
- * @param limit - the character cap used for the external-edit comparison; the project's `maxMemoryChars`.
+ * @param limit - the legacy character cap used for the external-edit comparison; the project's
+ * `maxMemoryChars`.
+ * @param coreLimit - the v1 core view's budget (`coreChars`).
  * @returns the ranking, or why there is none.
  */
-export async function searchMemory(projectRoot: string, query: string, limit: number = MAX_MEMORY_CHARS): Promise<FindOutcome> {
-	const outcome = await readMemoryViews(projectRoot, limit);
+export async function searchMemory(projectRoot: string, query: string, limit: number = MAX_MEMORY_CHARS, coreLimit: number = limit): Promise<FindOutcome> {
+	const outcome = await readMemoryViews(projectRoot, limit, coreLimit);
 	if (!outcome.ok) {
 		return outcome.problem === "unparseable" ? { state: "unparseable" } : { state: "unavailable", problem: outcome.problem };
 	}

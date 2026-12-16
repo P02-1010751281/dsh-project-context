@@ -9,7 +9,7 @@ import { readFileSync, statSync, type Stats } from "node:fs";
 import path from "node:path";
 import { MAX_MEMORY_CHARS, legacyOmpDir, legacyPiDir, memoryFile, readOptional } from "../shared/project-state.js";
 import { clipToLineBoundary, type NormalizedMemory } from "./document.js";
-import { foldJournalRecords, memoryJournalFile, newestMemoryArchive, newestMemoryArchiveSync, parseJournalEntries, readMemoryJournal } from "./journal.js";
+import { foldJournalRecords, journalHasV1, memoryJournalFile, newestMemoryArchive, newestMemoryArchiveSync, parseJournalEntries, readMemoryJournal } from "./journal.js";
 import { decodePoisonedMemory, decodePoisonedMemoryWithDrop, memoryComparisonKeyWithDrop } from "./poison.js";
 
 /** What one memory read produced, and how trustworthy it is. */
@@ -146,11 +146,13 @@ function statSafe(file: string): Stats | undefined {
  * Read this project's memory. The journal is the source of truth once it exists; `MEMORY.md` is
  * the old layout and stays readable for projects that never wrote a journal.
  * @param projectRoot - the project root.
- * @param limit - the character cap; the project's `maxMemoryChars`. Every normalization on this
- * side uses it, so the fold and the render are compared under the same cap.
+ * @param limit - the legacy document's character cap (`maxMemoryChars`); every normalization of a
+ * legacy journal or bare render uses it, so the fold and the render are compared under the same cap.
+ * @param coreLimit - the v1 core view's character budget (`coreChars`, Batch AD3); a v1 journal folds
+ * and compares its core view under this cap instead.
  * @returns the document, where it came from, and any damage worth reporting.
  */
-export async function loadMemory(projectRoot: string, limit: number = MAX_MEMORY_CHARS): Promise<LoadedMemory> {
+export async function loadMemory(projectRoot: string, limit: number = MAX_MEMORY_CHARS, coreLimit: number = limit): Promise<LoadedMemory> {
 	const target = memoryFile(projectRoot);
 	const journal = memoryJournalFile(projectRoot);
 	const journalState = await readMemoryJournal(journal);
@@ -160,7 +162,8 @@ export async function loadMemory(projectRoot: string, limit: number = MAX_MEMORY
 	// instead of silently showing a render that the journal has already superseded.
 	if (journalState.entries.length === 0 && journalState.damaged > 0) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0, problem: "unreadable" };
 	if (journalState.entries.length > 0) {
-		const folded = foldJournalRecords(journalState.entries, limit);
+		const foldLimit = journalHasV1(journalState.entries) ? coreLimit : limit;
+		const folded = foldJournalRecords(journalState.entries, limit, coreLimit);
 		if (!folded.ok) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0, problem: folded.code };
 		if (!folded.text) return { text: "", source: journal, poisoned: false, unreadable: true, cappedDroppedChars: 0, problem: "unreadable" };
 		// One consistent read: the render's bytes and its time describe one version, so a replacement
@@ -169,10 +172,10 @@ export async function loadMemory(projectRoot: string, limit: number = MAX_MEMORY
 		// Both sides are compared in normalized form: the fold returns a normalized document, so a raw
 		// trimmed render would never compare equal and the mtime would silently become the only rule
 		// (adopting our own output as if it were an edit).
-		const external = memoryComparisonKeyWithDrop(render.text, limit);
+		const external = memoryComparisonKeyWithDrop(render.text, foldLimit);
 		const journalInfo = await stat(journal).catch(() => undefined);
 		if (externalRenderWins(render, external, folded.text, journalInfo?.mtimeMs)) {
-			return { text: external.text, source: target, poisoned: Boolean(decodePoisonedMemory(render.text.trim(), limit)), damaged: journalState.damaged, cappedDroppedChars: external.dropped };
+			return { text: external.text, source: target, poisoned: Boolean(decodePoisonedMemory(render.text.trim(), foldLimit)), damaged: journalState.damaged, cappedDroppedChars: external.dropped };
 		}
 		return { text: folded.text, source: journal, poisoned: false, damaged: journalState.damaged, cappedDroppedChars: folded.dropped };
 	}
@@ -236,11 +239,13 @@ export async function readMemoryDamage(projectRoot: string): Promise<{ damaged: 
  * and the render — and otherwise reads the rendered document, decoding a stored reply if the
  * bytes are one. Returns an empty string when nothing readable exists, never throwing.
  * @param projectRoot - the project root.
- * @param limit - the character cap; the project's `maxMemoryChars`. Every normalization on this
- * side uses it, so this reader and the async one agree.
+ * @param limit - the legacy document's character cap (`maxMemoryChars`); every legacy normalization
+ * on this side uses it.
+ * @param coreLimit - the v1 core view's character budget (`coreChars`); this reader and the async one
+ * agree on which cap applies to which store shape.
  * @returns the memory document, or `""`.
  */
-export function loadMemorySync(projectRoot: string, limit: number = MAX_MEMORY_CHARS): string {
+export function loadMemorySync(projectRoot: string, limit: number = MAX_MEMORY_CHARS, coreLimit: number = limit): string {
 	const journal = memoryJournalFile(projectRoot);
 	const target = memoryFile(projectRoot);
 	try {
@@ -252,14 +257,15 @@ export function loadMemorySync(projectRoot: string, limit: number = MAX_MEMORY_C
 			// input: a crash between the journal append and the render leaves it missing or stale,
 			// and dropping the fold for that would lose memory the journal already holds. Mirrors
 			// the async reader, which folds whenever there is at least one record.
-			const foldedResult = foldJournalRecords(entries, limit);
+			const foldLimit = journalHasV1(entries) ? coreLimit : limit;
+			const foldedResult = foldJournalRecords(entries, limit, coreLimit);
 			if (!foldedResult.ok) return "";
 			const folded = foldedResult.text;
 			if (!folded) return "";
 			// The decision is shared with the async reader, so the two cannot drift apart again: the key
 			// is the render's own normalization (its `.text` is what `memoryComparisonKey` returns).
 			const render = readRenderWithMtimeSync(target);
-			const external = memoryComparisonKeyWithDrop(render.text.trim(), limit);
+			const external = memoryComparisonKeyWithDrop(render.text.trim(), foldLimit);
 			if (externalRenderWins(render, external, folded, mtimeMs(journal))) return external.text;
 			return folded;
 		}
@@ -278,7 +284,7 @@ export function loadMemorySync(projectRoot: string, limit: number = MAX_MEMORY_C
 		if (archived.unreadable) return "";
 		const parsedArchive = parseJournalEntries(archived.text);
 		if (parsedArchive.unsupported > 0) return "";
-		const recovered = foldJournalRecords(parsedArchive.entries, limit);
+		const recovered = foldJournalRecords(parsedArchive.entries, limit, coreLimit);
 		if (recovered.ok && recovered.text) return recovered.text;
 	}
 	// An existing but unreadable source fails closed, exactly like the async reader: falling

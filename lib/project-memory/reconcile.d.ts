@@ -145,10 +145,11 @@ type RetireResult = {
  * @param projectRoot - the project whose memory is written.
  * @param text - the loaded memory document.
  * @param tid - the entry id to retire.
- * @param limit - the character cap, the project's `maxMemoryChars`.
+ * @param limit - the legacy character cap, the project's `maxMemoryChars`.
+ * @param coreLimit - the v1 core view's budget (`coreChars`).
  * @returns what happened, for the receipt.
  */
-export declare function retireEntry(projectRoot: string, text: string, tid: string, limit: number, opLog?: boolean): Promise<RetireResult>;
+export declare function retireEntry(projectRoot: string, text: string, tid: string, limit: number, opLog?: boolean, coreLimit?: number): Promise<RetireResult>;
 /**
  * Retire the entry an id or alias addresses, across both views (Batch AD2).
  *
@@ -157,7 +158,7 @@ export declare function retireEntry(projectRoot: string, text: string, tid: stri
  * keeps the existing document path (with the alias resolved to the live id first). Every read
  * refusal is named instead of collapsing into "no entry".
  */
-export declare function retireEntryFromViews(projectRoot: string, rawId: string, limit: number, opLog?: boolean): Promise<RetireResult>;
+export declare function retireEntryFromViews(projectRoot: string, rawId: string, limit: number, opLog?: boolean, coreLimit?: number): Promise<RetireResult>;
 /**
  * The `/memory retire <id>` reply.
  *

@@ -10,6 +10,39 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**Batch AD3：核心/档案两份视图、`coreChars` 与注入切换（2026-12-16）**
+
+- 新增共享设置键 `coreChars`（默认 16000，范围 4000–200000），接 `config.ts`、`settings.ts`、
+  `client/card-fields.ts` 与 `client/locales.ts` 四份设置面；legacy 整篇文档继续用 `maxMemoryChars`
+  作为读写/渲染保护，v1 操作日志的核心视图的渲染、批量校验与每轮注入改用 `coreChars`。
+  `journal.ts` 的 `foldJournalRecords`、`load.ts` 的 `loadMemory`/`loadMemorySync`、`views.ts` 的
+  `readMemoryViews`/`showMemoryEntry`、`retrieval.ts` 的目录重建与检索、`record.ts` 的写入、
+  `reconcile.ts` 的退休、`consolidate.ts` 的整理 pass、`project-autolearn` 与 `project-context export`
+  都同时携带 legacy 与 core 两个上限；回执按 `memoryCapKey` 点名真正的杠杆（`coreChars` /
+  `maxMemoryChars`）。
+- 新增 `src/project-memory/archive-doc.ts`：档案视图渲染为 `.agents/memory/MEMORY.archive.md`（同四段语法、
+  无渲染 cap、被 `.gitignore` 忽略），v1 写入落地后重建，`agent/created` 的 `ensureArchiveDocument` 补建，
+  空档案时删除；核心文档 `MEMORY.md` 仍只含核心条目。提示注入只含核心视图，档案文档存在、可解析且不比
+  `memory.jsonl` 旧时追加一行 `Archive:` 指针，点名模型读文件与用户 `/memory show <id>`；目录行保持
+  `index.json` + `MEMORY.md`，过期/缺失时指针行消失、不阻塞提示组装。
+- 用例（`test/memory-core-archive.test.mjs` 8 条）：
+  `a v1 batch refuses a core render over coreChars while an over-budget archive view is accepted`、
+  `a v1 write renders the archive view to its own document and keeps it out of MEMORY.md`、
+  `the injected memory is the core view capped at coreChars and adds one archive pointer`、
+  `a stale or missing archive document drops the pointer line`、
+  `the legacy store keeps maxMemoryChars as its cap and gets no archive pointer`、
+  `coreChars is a shared setting with the documented default and accepted bounds`、
+  `the v1 fold renders the core view at the core budget while a legacy fold keeps its limit`、
+  `a coreChars refusal names coreChars as the lever, not maxMemoryChars`。
+- 变异校验（8 个；每个都先 `pnpm build` 编译、确认标记进入 `lib/`、打红具名用例，再经 `sha256sum -c`
+  从 `/tmp/src-ad3` 还原）：① `record.ts` 批量校验用 legacy 上限 → 首例红；② 档案文档只在 `journalV1 && ops`
+  时写 → 第二、四例红；③ 提示读取丢掉 core 上限 → 注入用例红；④ 档案新鲜度去掉 `archiveMtime < journalMtime`
+  → 指针用例红；⑤ 回执杠杆恒为 `maxMemoryChars` → 杠杆用例红；⑥ v1 折叠用 `limit` 渲染核心 → 折叠用例红；
+  ⑦ `SharedSettingsSchema` 的 `coreChars` 改名 → `each card's table covers its own host schema exactly once...` 红；
+  ⑧ 注入的档案指针被清空 → 注入用例红。
+- 文档：`README.md`、`docs/architecture.md`、`docs/settings.md`、`docs/GLOSSARY.md` 与
+  `docs/batch-ad-memory-mechanism-spec.md`（AD3 状态与残余）。
+
 **Batch AD2：档案读取路径（两视图 `/memory find` 与 `/memory show <id>`、目录 v2、过期退化）（2026-12-16）**
 
 - 新增 `src/project-memory/views.ts`：唯一的两视图读契约。`readMemoryViews` 从 `memory.jsonl` 折叠出 core/archive

@@ -95,6 +95,14 @@ export function memoryFile(projectRoot: string): string {
 	return path.join(memoryDir(projectRoot), "MEMORY.md");
 }
 
+/**
+ * The archive view's rendered document (Batch AD3): a derived, never-injected companion of
+ * `MEMORY.md`, rebuilt from the journal on every v1 write and safe to delete.
+ */
+export function memoryArchiveFile(projectRoot: string): string {
+	return path.join(memoryDir(projectRoot), "MEMORY.archive.md");
+}
+
 export function contextFile(projectRoot: string): string {
 	return path.join(memoryDir(projectRoot), "CONTEXT.md");
 }

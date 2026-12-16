@@ -29,7 +29,7 @@ import {
 	MIN_HANDOFF_RECENT_TOKENS,
 	MIN_HANDOFF_SUMMARY_TOKENS,
 } from "./limits.js";
-import { MAX_MEMORY_CHARS_LIMIT, MIN_MEMORY_CHARS } from "./project-state.js";
+import { MAX_CORE_CHARS_LIMIT, MAX_MEMORY_CHARS_LIMIT, MIN_CORE_CHARS, MIN_MEMORY_CHARS } from "./project-state.js";
 import { formatThresholdSpec } from "./threshold-spec.js";
 
 /**
@@ -49,6 +49,7 @@ export const SharedSettingsSchema = z.object({
 	maxTokens: z.natural().min(256).default(DEFAULT_CONFIG.maxTokens).extra("volatile", true),
 	maxOutputTokens: z.natural().min(256).default(DEFAULT_CONFIG.maxOutputTokens).extra("volatile", true),
 	maxMemoryChars: z.natural().min(MIN_MEMORY_CHARS).max(MAX_MEMORY_CHARS_LIMIT).default(DEFAULT_CONFIG.maxMemoryChars).extra("volatile", true),
+	coreChars: z.natural().min(MIN_CORE_CHARS).max(MAX_CORE_CHARS_LIMIT).default(DEFAULT_CONFIG.coreChars).extra("volatile", true),
 	taskMode: z.union(["assisted", "delegated", "manual"]).default(DEFAULT_CONFIG.taskMode).extra("volatile", true),
 	provider: z.string().default(DEFAULT_CONFIG.provider).extra("volatile", true),
 	model: z.string().default(DEFAULT_CONFIG.model).extra("volatile", true),

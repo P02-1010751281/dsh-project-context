@@ -25,6 +25,7 @@ export const CARD_KEYS = {
 		"maxTokens",
 		"maxOutputTokens",
 		"maxMemoryChars",
+		"coreChars",
 		"taskMode",
 		"provider",
 		"model",

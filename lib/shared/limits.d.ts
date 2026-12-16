@@ -8,6 +8,14 @@ export declare const MAX_MEMORY_CHARS = 40000;
 /** Accepted bounds for `maxMemoryChars`: below this a memory is useless, above it cannot be re-emitted. */
 export declare const MIN_MEMORY_CHARS = 4000;
 export declare const MAX_MEMORY_CHARS_LIMIT = 200000;
+/**
+ * Default character budget of the injected core view (Batch AD3). The core view is the document every
+ * request pays for; the archive view has no render cap, so this number is the whole prompt cost.
+ */
+export declare const CORE_MEMORY_CHARS = 16000;
+/** Accepted bounds for `coreChars`; the same range `maxMemoryChars` accepts, stated once here. */
+export declare const MIN_CORE_CHARS = 4000;
+export declare const MAX_CORE_CHARS_LIMIT = 200000;
 export declare const MAX_CONTEXT_CHARS = 32000;
 export declare const MAX_CONVERSATION_CHARS = 50000;
 export declare const MAX_SKILL_BODY_CHARS = 20000;

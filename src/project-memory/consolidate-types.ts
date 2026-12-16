@@ -109,6 +109,12 @@ export type ConsolidationOutcome = {
 	 */
 	maxMemoryChars: number;
 	/**
+	 * Which settings key `maxMemoryChars` names for this outcome's cap (Batch AD3): the legacy
+	 * `maxMemoryChars` or the v1 core view's `coreChars`. Receipts use it to name the lever that can
+	 * actually raise the cap that measured this loss.
+	 */
+	memoryCapKey: "maxMemoryChars" | "coreChars";
+	/**
 	 * True when batch Q2's guard refused this reply: it carried our document shape but could not be
 	 * merged into the stored one, so writing it would have replaced content this pass cannot account
 	 * for. The write must not happen; the refusal is logged where it is decided.

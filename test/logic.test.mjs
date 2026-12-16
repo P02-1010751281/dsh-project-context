@@ -86,7 +86,7 @@ const cardConfig = (card, over = {}) => {
 	return out;
 };
 const CARD_KEYS = {
-	shared: ["archiveEnabled", "sessionSettledDays", "forceDedupeMs", "maxTokens", "maxOutputTokens", "maxMemoryChars", "taskMode", "provider", "model", "handoffLang"],
+	shared: ["archiveEnabled", "sessionSettledDays", "forceDedupeMs", "maxTokens", "maxOutputTokens", "maxMemoryChars", "coreChars", "taskMode", "provider", "model", "handoffLang"],
 	memory: ["memoryEnabled", "consolidateTurns", "consolidateIntervalMs", "memoryOpLog"],
 	autolearn: ["autolearnEnabled", "autolearnExpireSkills", "autolearnTurns", "autolearnIntervalMs"],
 	handoff: ["handoffEnabled", "handoffThreshold", "handoffBudgetSummaryTokens", "handoffBudgetRecentTokens", "handoffPendingQuestion", "handoffRetireReplaced"],

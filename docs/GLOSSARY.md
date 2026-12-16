@@ -16,11 +16,11 @@
 | 回合（turn） | 会话内一次用户→模型→工具循环，边界是 `turn/start` / `turn/end` | — |
 | 子代理（subagent） | 由宿主或交接创建、`origin: "subagent"` 的会话 | `src/project-handoff/child.ts` |
 | 归档（archive） | ① 把会话事件写成 `session.jsonl` / `INDEX.md`（`session.md` 按需渲染） | `src/project-context/start.ts:127` |
-| 记忆（memory） | ② 由 journal 折叠出的 `MEMORY.md`，每轮注入 | `src/project-memory/load.ts:151` |
+| 记忆（memory） | ② 由 journal 折叠出的核心视图（`MEMORY.md`），每轮注入；档案视图另渲染为 `MEMORY.archive.md` | `src/project-memory/load.ts:151` |
 | 上下文（context） | ② 每会话的 `CONTEXT.md` 或 `tasks/<slug>.md`，含摘要 / 关键点 / Open tasks | `src/project-memory/context-doc.ts` |
 | 记忆日志（journal） | `memory.jsonl`，append-only，记忆的唯一权威 | `src/project-memory/journal.ts` |
 | 核心视图（core view） | 由操作日志折叠出的可注入视图，`MEMORY.md` 是它的渲染 | `src/project-memory/views.ts` |
-| 档案视图（archive view） | 不进提示、只经 `/memory find`、`/memory show` 与退休可达的派生视图 | `src/project-memory/views.ts` |
+| 档案视图（archive view） | 不进提示的派生视图，渲染为 `MEMORY.archive.md`；经提示里的档案指针、`/memory find`、`/memory show` 与退休可达 | `src/project-memory/views.ts` |
 | 条目（entry） | 记忆文档里一个 `- ` 项目符号事实，带 3 位十六进制 id | `src/project-memory/retirement.ts:61`（`entryTid`）、`src/project-memory/sections.ts`（语法） |
 | 段落（section） | 记忆文档的四个固定 `##` 段：Project / Invariants / Pitfalls / Index | `src/project-memory/memory-schema.ts` |
 | 整理（consolidation） | ② 的模型 pass：`/memory update`，产出记忆与上下文 | `src/project-memory/consolidate.ts:84`（`consolidateProjectState`） |
@@ -31,7 +31,7 @@
 | 种子（seed） | 交接写进新会话的首条消息（含 `<handoff>` 块与种子 id） | `src/project-handoff/summary.ts` |
 | 设置命名空间（settings namespace） | 设置 schema 所在的 Loader 条目；四张卡各有自己的 schema 与发布方，共用十键只由 `project-context` 条目发布 | `src/shared/settings.ts` |
 | 设置卡片（settings card） | 浏览器半边的设置界面（四张卡、无页签：共用 / 整理 / 沉淀 / 交接） | `client/settings-card.tsx` |
-| 预算（budget） | 字符或 token 的分配额（`maxMemoryChars` / `maxOutputTokens` 等） | `src/shared/limits.ts` |
+| 预算（budget） | 字符或 token 的分配额（`coreChars` / `maxMemoryChars` / `maxOutputTokens` 等） | `src/shared/limits.ts` |
 | 上限（cap） | 硬性截断阈值，超过即丢弃或拒绝 | `src/shared/limits.ts:8-15` |
 | 门禁（gate） | 推送前必须通过的可复现检查（命令 + 退出码） | `RULES.md` 第 6 章 |
 | 快照（snapshot） | 带日期的事实读数；引用前必须现读 | `AGENTS.md` 头部 |
