@@ -138,16 +138,16 @@ demote {id}
 
 另一位评审者（Claude Opus 5.5）在返回前失败，没有留下结论；本文件的改动只基于上面这一份评审。
 
-## 9 AD0 数据模型冻结稿（2026-12-15，提案，待裁定）
+## 9 AD0 数据模型冻结稿（2026-12-15 提案，2026-12-16 裁定冻结）
 
-**状态**：草案，未改 `src/`。现行的实现依据：`src/project-memory/journal.ts`（`appendMemoryOp`、`parseJournalEntries`、`foldMemoryJournalWithDrop`、`rotateMemoryJournalIfNeeded`）、`sections.ts`（`sectionsFromMarkdown`、`renderMemoryDocument`、`normalizeMemoryEntry`）、`retirement.ts`（`entryTid`、`tidFor`、`stampEntryIds`、`documentIds`、`supersededIds`）、`record.ts`（`recordMemoryDocument`、`adoptExternalEdit`）、`load.ts`。落码前需要 §9.8 的裁定。
+**状态**：已按 §9.8 的 1–11 项裁定冻结（2026-12-16 全部按推荐接受），仍未改 `src/`；AD1 动 `src/` 以本稿为准。现行的实现依据：`src/project-memory/journal.ts`（`appendMemoryOp`、`parseJournalEntries`、`foldMemoryJournalWithDrop`、`rotateMemoryJournalIfNeeded`）、`sections.ts`（`sectionsFromMarkdown`、`renderMemoryDocument`、`normalizeMemoryEntry`）、`retirement.ts`（`entryTid`、`tidFor`、`stampEntryIds`、`documentIds`、`supersededIds`）、`record.ts`（`recordMemoryDocument`、`adoptExternalEdit`）、`load.ts`。
 
 ### 9.1 不变量
 
 1. `memory.jsonl` 仍是唯一权威；核心/档案两个视图与 `MEMORY.md` 都是它的确定性派生（纯函数 `fold`），视图不持有第二份真相。
 2. 一条记录一行、只追加；一行 = 一个原子事务（一批操作）。写批在 `withMemoryLock` 内完成，追加成功（含 fsync）是提交点；此后派生文档的重写是缓存，可重建。
 3. 旧记录 `{ts, op: "replace"|"append", text}` 永久可读、语义不变。
-4. 条目身份 = 3 位小写十六进制 id，两个视图内唯一、永不复用（退役/合并掉的 id 仍占位）。新 id 由 `tidFor`（正文规范化后 sha256 取前 3 位，按已用集合加盐）在 `add` 时铸造并写进日志；`replace`/`merge` 保住 id，不再按新正文重算；旧四位 id 仍按现行规则截断迁移，截断撞车走盐重铸并留别名（§9.6）。
+4. 条目身份 = 3 位小写十六进制 id，两个视图内唯一、永不复用（退役/合并掉的 id 仍占位）。新 id 由写端在 `add` 时用 `tidFor`（正文规范化后 sha256 取前 3 位，按已用集合加盐）铸造，并作为 `add` op 的 `id` 字段写进日志记录；重放直接使用记录里的 id，绝不重铸（盐循环依赖铸造时刻的已用集合）。`replace`/`merge` 保住 id，不再按新正文重算；旧四位 id 仍按现行规则截断迁移，截断撞车走盐重铸并留别名（§9.6）。
 5. 版本化：新记录带 `v: 1`。读端遇到不认识的 `op`/`v` 必须返回 `unsupported-record`，不得像现行 `parseJournalEntries` 那样计入 `damaged` 后跳过——跳过一批操作等于静默丢事实。
 6. 损失纪律不变：整批在写入前校验；有损则整批拒绝、journal 与两个视图字节不变、回执具名。
 
@@ -163,7 +163,7 @@ demote {id}
 
 | op | 字段 | 语义 |
 |---|---|---|
-| `add` | `{ op:"add", section, text, tier? }` | 新增一条。`section` 是 `MemorySections` 的键之一（project/invariants/pitfalls/index）；`text` 是去掉 `- ` 前缀与尾部 id 标记的正文，按 `normalizeMemoryEntry` 归一（单行、非空、`MAX_LIST_ITEM_CHARS` 以内）；`tier` 省略时为 `core`。id 由 `tidFor` 在当时的已用集合上铸出。 |
+| `add` | `{ op:"add", id, section, text, tier? }` | 新增一条。`id` 是写端用 `tidFor` 在当时的已用集合上铸出的 3 位小写十六进制 id，写进记录、重放不重铸；`section` 是 `MemorySections` 的键之一（project/invariants/pitfalls/index）；`text` 是去掉 `- ` 前缀与尾部 id 标记的正文，按 `normalizeMemoryEntry` 归一（单行、非空、`MAX_LIST_ITEM_CHARS` 以内）；`tier` 省略时为 `core`。 |
 | `replace` | `{ op:"replace", id, text }` | 用 `text` 替换 id 的正文；id 不变（事实身份不随措辞变）。 |
 | `merge` | `{ op:"merge", ids:[id...], text }` | `ids` 至少 2 个互异、都在场且同 section 同 tier；合并后沿用 `ids[0]` 的 id、section 与 tier，其余 id 进别名表（指向 `ids[0]`）。 |
 | `retire` | `{ op:"retire", id, reason }` | 把条目移出两个视图并保留 id 占位；墓碑 `{id, date, title, reason}` 由 fold 从这条操作派生（`title` 为当时的去 id 正文，`date` 为记录 `ts` 的日期）。`reason` 必填、非空、≤80 字符。 |
@@ -171,6 +171,8 @@ demote {id}
 | `demote` | `{ op:"demote", id }` | 把条目从 core 移到 archive；只允许当前 `tier=core` 时。 |
 
 一个批次至少 1 条 op、至多 `MAX_OPS_PER_BATCH` 条（实现时定，建议 256）；超过整批拒绝。
+
+批操作文本里的 `supersedes:`/`取代：` 标记按惰性文本处理：写入与折叠都不因它退役任何条目，退役只经显式 `retire` op。整理 pass 的回复解析在生成 batch 前把 `supersedes:` 声明转成 `retire`（解析实现归 AD1，规则归 AD0）。
 
 ### 9.3 派生状态与折叠
 
@@ -195,12 +197,13 @@ AD2 的读契约（只冻结形状，AD1 不实现）：`/memory find` 与 `/mem
 写入侧（`withMemoryLock` 内，读当前 fold 为唯一基线）：
 
 1. 在副本上顺序应用 ops；每条先校验：
-   - `add`：section 属于四段；`normalizeMemoryEntry(text)` 后非空、单行、有内容字符、≤ `MAX_LIST_ITEM_CHARS`；铸出的 id 未被任何已用 id（视图、别名表、墓碑）占用。
+   - `add`：section 属于四段；`normalizeMemoryEntry(text)` 后非空、单行、有内容字符、≤ `MAX_LIST_ITEM_CHARS`；记录的 `id` 是 3 位小写十六进制且未被任何已用 id（视图、别名表、墓碑）占用（读端用它、不重铸）。
    - `replace`/`retire`/`promote`/`demote`/`merge`：id 经别名解析后在目标视图恰好存在一次；`promote`/`demote` 的迁移对当前 tier 合法；`merge` 的 ids 去重后 ≥2、都在场且同 section 同 tier。
-2. 整批应用后用 `renderMemoryDocument` 渲染两个视图：要求 `sectionDropped === 0`、`droppedItems === 0`、`itemTruncated === 0`；任一非零即 `lossy-refused`，整批不写（预算在 AD3 之前都用 `maxMemoryChars`，AD3 起 core 用 `coreChars`）。
+2. 整批应用后用 `renderMemoryDocument` 渲染 core 视图（AD3 之前用 `maxMemoryChars`，AD3 起用 `coreChars`）：要求 `sectionDropped === 0`、`droppedItems === 0`、`itemTruncated === 0`；任一非零即 `lossy-refused`，整批不写。archive 视图不按 `maxMemoryChars` 渲染、不设渲染 cap（只在写入时按单条 `MAX_LIST_ITEM_CHARS` 校验），否则档案一增长就会让每次 batch 都 `lossy-refused` 死锁；档案预算归 AD3。
 3. 通过后写一行记录并 `fsync`（提交点），再轮转，再 `writeAtomic` 派生文档（现行顺序）。派生文档写失败不回滚日志：读路径以 journal 为准重建。
 4. 拒绝名（回执与 `errors.log` 同一词表）：`unknown-section`、`unknown-id`、`ambiguous-id`、`invalid-entry`、`invalid-tier-transition`、`empty-batch`、`batch-too-large`、`lossy-refused`、`stale-batch`（承接 T1 的 `renderChangedUnderRead` 语义）。
 5. 重放一致性：写时通过的批在同一基线上重放必须通过；重放失败 = 日志被手改或损坏，读端返回 `inconsistent`。
+6. `MEMORY_LABEL_RULE` 留在提示词层（口径同 `pnpm check:memory-labels` 门禁）：AD1 的 op 校验不检查标签形状，是否提升为数据模型校验由 AD4 决定。
 
 ### 9.5 轮转保真
 
@@ -225,18 +228,30 @@ AD2 的读契约（只冻结形状，AD1 不实现）：`/memory find` 与 `/mem
 2. **外部手改 `MEMORY.md`**：沿用 `adoptExternalEdit`/`renderIsNewerThanJournal` 规则（渲染比日志新且内容不同才采纳）；采纳成一条 `replace`，只替换 core 视图，archive、tier、别名、墓碑保留。
 3. **不可解析的旧文档**（406-12 那份 215,717 字符样本）：`sectionsFromMarkdown` 返回 `undefined` 时迁移是具名拒绝 `unreadable-store`，旧库字节不变；不猜结构、不自动派生条目。另用可解析样本验证四段往返与逐字节一致。
 4. **id 迁移**：旧四位 id 截断为三位（现行规则）；截断撞车的一方走盐重铸，并在 `aliases` 记 `旧四位 → 新生效 id`，使 `supersedes:<旧id>` 与跨条目引用仍解析。
+5. **`entries.json` sidecar**：首次见日期仍归 `entry-sidecar.ts` 所有；AD1 的 `add` 铸出 id 后，首次见日期经该 sidecar 的既有入口记录，不在批次记录里另存日期（§9.6.1 只覆盖第一批现行盖章）。
 
 ### 9.7 回滚点与混合版本
 
 - 回滚材料：`MEMORY.md` 备份（`backupMemoryBeforeWrite`）、轮转归档 `memory-log-*.jsonl`、git 里的 `MEMORY.md`/`CONTEXT.md`、`memory.jsonl` 本身（只追加）。回滚 = 停写 → 恢复 `memory.jsonl` 与派生文档；AD1 不删旧记录，无需反向解算 op。
-- **混合版本守卫（硬要求）**：现行旧构建的 `parseJournalEntries` 把不认识的 `op` 计入 `damaged` 跳过，随后旧构建的写入还可能用 `replace` 覆盖。AD1 需要一个默认关闭的开关（建议 `memoryOpLog`，按新配置键四份接线面），只写 `replace` 直到共享同一 `.agents/memory` 的所有宿主都加载 AD1；开关打开后不认识的记录返回 `unsupported-record`，拒绝读/写。
+- **混合版本守卫（硬要求）**：现行旧构建的 `parseJournalEntries` 把不认识的 `op` 计入 `damaged` 跳过，随后旧构建的写入还可能用 `replace` 覆盖。AD1 引入默认关闭的开关（建议 `memoryOpLog`，按新配置键四份接线面）：
+  - 开关只管**写入形状**：关闭时 AD1 只写旧式 `replace`，打开时写 `batch`/`snapshot`。
+  - AD1 读端无论开关都按 v1 解析 `batch`/`snapshot`。
+  - 一旦 journal 已含任何 v1 记录，AD1 写端拒绝再写旧式全篇 `replace`（具名拒绝），否则开关未开的 AD1 宿主会用旧基线覆盖 v1 库的 core。
+  - 开启后未知记录返回 `unsupported-record`、拒绝读/写。残余：pre-AD1 旧宿主不认 v1，技术上无法阻止其跳过并覆盖；「所有共享 `.agents/memory` 的宿主都加载 AD1 后才开开关」是运营不变量。
+- **已知退化（AD1→AD2）**：archive 独有条目对 `/memory find` 与检索目录不可见（`update.ts` 的 `rebuildCatalog` 仍只从 `MEMORY.md` 重建）；AD2 之前 `demote` 仅限手动或罕见使用。
 
-### 9.8 待裁定（全部按推荐接受后 AD1 才动 `src/`）
+### 9.8 裁定（2026-12-16 全部按推荐接受；评审来源：Kimi K3.1 Pro，2026-12-15）
 
-1. **日志形状**：一次 pass/一次手动命令 = 一行 `batch`；旧 `replace`/`append` 永久可读（推荐接受）。单行追加加 fsync 已给出原子提交点。
-2. **身份语义**：id 在 `add` 时铸造后由日志保持不变，`replace` 不重算；`merge` 保留 `ids[0]`，其余进别名表（推荐接受）。操作日志以 id 寻址，按正文重算会断引用；这是"正文派生身份"向"日志派生身份"的有意切换。
-3. **新条目默认 tier**：`add` 省略 `tier` 时为 `core`，只有 `promote`/`demote` 改 tier（推荐接受；何时降级的策略归 AD4）。数据模型不替 AD4 做内容决策。
-4. **轮转 `snapshot`**：以携带 entries/aliases/tombstones 的单一 snapshot 取代折叠 `replace`，保真判据是逐字节视图相同加 id/tier/别名/墓碑集合相同（推荐接受）。
-5. **混合版本**：默认关闭的开关，所有共享宿主先加载 AD1 才启用；启用后未知记录 `unsupported-record` 拒绝（推荐接受）。现行旧读端会把未知记录当 damaged 跳过。
-6. **不可解析旧文档**：具名 `unreadable-store` 拒绝、字节不变，作为拒绝路径样本；可解析样本才做迁移往返（推荐接受）。
-7. **旧 `replace` 与新记录混排**：旧 `replace` 只替换 core 视图，archive/别名/墓碑不动（推荐接受）。旧记录产生时没有档案视图，替换整个状态会抹掉 AD3 之后的档案。
+1. **日志形状**：一次 pass/一次手动命令 = 一行 `batch`；旧 `replace`/`append` 永久可读。单行追加加 fsync 已给出原子提交点。
+2. **身份语义**：id 在 `add` 时由写端铸造后写进 `add` op 的 `id` 字段（重放不重铸），由日志保持不变，`replace` 不重算；`merge` 保留 `ids[0]`，其余进别名表。操作日志以 id 寻址，按正文重算会断引用；这是"正文派生身份"向"日志派生身份"的有意切换。`tidFor` 的盐循环依赖铸造时刻的已用集合（`retirement.ts:87-99`），所以 id 必须入记录。
+3. **新条目默认 tier**：`add` 省略 `tier` 时为 `core`，只有 `promote`/`demote` 改 tier（何时降级的策略归 AD4）。数据模型不替 AD4 做内容决策。
+4. **轮转 `snapshot`**：以携带 entries/aliases/tombstones 的单一 snapshot 取代折叠 `replace`，保真判据是逐字节视图相同加 id/tier/别名/墓碑集合相同。
+5. **混合版本**：默认关闭的开关只管写入形状，AD1 读端无论开关都按 v1 解析；journal 已含 v1 记录后 AD1 写端拒绝再写旧式全篇 `replace`；开启后未知记录 `unsupported-record` 拒绝读/写。残余：pre-AD1 旧宿主无法阻止，靠「所有共享宿主都加载 AD1 后才开开关」的运营不变量。现行旧读端会把未知记录当 damaged 跳过。
+6. **不可解析旧文档**：具名 `unreadable-store` 拒绝、字节不变，作为拒绝路径样本；可解析样本才做迁移往返。
+7. **旧 `replace` 与新记录混排**：旧 `replace` 只替换 core 视图，archive/别名/墓碑不动。旧记录产生时没有档案视图，替换整个状态会抹掉 AD3 之后的档案。
+8. **档案视图不设渲染 cap**：AD1 期 core 按 `maxMemoryChars`（AD3 起 `coreChars`）渲染并受三零判据约束；archive 不按 `maxMemoryChars` 渲染、不设渲染 cap（单条仍按 `MAX_LIST_ITEM_CHARS` 校验），档案预算归 AD3。
+9. **`supersedes:` 惰性文本**：batch op 文本里的 `supersedes:`/`取代：` 不触发退役；退役只经显式 `retire` op，整理 pass 的回复解析在生成 batch 前把声明转成 `retire`。
+10. **`entries.json` sidecar**：首次见日期仍归 `entry-sidecar.ts` 所有；`add` 铸出 id 后经该 sidecar 的既有入口记录，批次记录不另存日期。
+11. **标签纪律留在提示词层**：`MEMORY_LABEL_RULE` 与 `pnpm check:memory-labels` 仍是标签形状的唯一判据，AD1 的 op 校验不检查标签形状；是否提升为数据模型校验由 AD4 决定。
+
+评审还指出 AD1→AD2 之间 archive 独有条目对 `/memory find` 与检索目录不可见（`update.ts` 的 `rebuildCatalog` 只从 `MEMORY.md` 重建），已写入 §9.7：AD2 之前 `demote` 仅限手动或罕见使用。
