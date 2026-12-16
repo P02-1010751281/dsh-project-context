@@ -38,7 +38,8 @@
   `an invalid operation reply fails the pass with the named rejection code`、
   `the fallback whole-document reply under the operation log still lands as one batch`、
   `the operation-log tool is strict-by-construction and declares the four operation arrays`、
-  `the write-refused receipt names the rejection code and the memoryOpLog lever`。
+  `the write-refused receipt names the rejection code and the memoryOpLog lever`、
+  `an unparseable legacy replace in a v1 journal is refused as unreadable-store`。
 - 变异校验：① `legacy-write-refused` 分支条件取向反 → 该用例红；② 未知 op 计 damaged → 解析用例红；③ `add` 忽略
   记录 id 重新铸造 → 身份用例红；④ `cloneState` 不再复制 → 原子性用例红；⑤ 损失闸放过 `itemTruncated` → 拒绝用例红；
   ⑥ v1 轮转记录写成 `replace` → 快照用例红；⑦ 旧 `replace` 在 v1 日志里丢掉 archive → 两个混合用例红。每条变异经

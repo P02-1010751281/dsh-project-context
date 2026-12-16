@@ -559,3 +559,12 @@ test("the write-refused receipt names the rejection code and the memoryOpLog lev
 	assert.match(en.text, /legacy-write-refused/);
 	assert.match(en.text, /memoryOpLog/);
 });
+
+test("an unparseable legacy replace in a v1 journal is refused as unreadable-store", () => {
+	const folded = foldOpLog([
+		{ ts: "2026-12-16T00:00:00.000Z", op: "replace", text: "free-form memory without the four sections" },
+		{ ts: "2026-12-16T00:01:00.000Z", op: "batch", v: 1, ops: [{ op: "add", id: "aaa", section: "invariants", text: "x" }] },
+	]);
+	assert.equal(folded.ok, false);
+	assert.equal(folded.code, "unreadable-store");
+});

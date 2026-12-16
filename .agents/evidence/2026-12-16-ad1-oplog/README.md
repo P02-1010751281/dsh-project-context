@@ -11,7 +11,7 @@
 - `src/project-memory/consolidate.ts` / `reply.ts` / `prompt.ts`：`memoryOpLog` 打开时工具换成 ops 形状，materialize 后走既有损失闸/退休管线；写端 diff 成 batch；被显式 retire/merge 掉的条目不再被回填闸当丢失。
 - `src/project-memory/update.ts` / `report.ts`：新状态 `write-refused` 与 `writeRefused` 回执。
 - `src/shared/config.ts` / `settings.ts` / `client/card-fields.ts` / `client/locales.ts`：新键 `memoryOpLog`（默认 false，记忆卡片）。
-- `test/memory-oplog.test.mjs`（新，28 条）。
+- `test/memory-oplog.test.mjs`（新，29 条）。
 
 ## 变异矩阵（每条经 `pnpm build` 编译并确认进入 `lib/` 后跑 `node --test test/memory-oplog.test.mjs`）
 
