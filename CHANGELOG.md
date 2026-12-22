@@ -10,6 +10,13 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**Batch AD6：记忆指针块说明已降级条目在档案（2026-12-22）**
+
+- 提示：`MEMORY_INJECTION`（`src/project-memory/injection.ts`）的标题改为「其余小节的核心条目在 `{path}`；已降级条目在档案 `MEMORY.archive.md`：」，read-first 句改为「对应文件（核心或档案）」，英文同步。Project/Index 整段被 demote 后，指针块不再把读者送到只有空标题的 `MEMORY.md`。
+- 用例：`the memory pointer block names the archive view for demoted entries`、`the memory read-first sentence covers both the core and the archive`。
+- 变异校验（2 个；每次 `pnpm build` 后确认标记进入 `lib/project-memory/injection.js`，再从 `/tmp/ptrfix-backup` 的 `sha256sum -c` 还原）：① 标题两语言改回旧文案 → 打红第一条用例；② read-first 句改回旧文案 → 打红第二条。
+- 门禁：typecheck 0、build 0（`lib/client.js` 84766 B）、test 971/971、boundary 134 源文件 0 失败、docs 139 项 0 失败、labels 169/169、skill-style 0。
+
 **Batch AD5：操作日志回复的输出预算只算它真正重吐的内容（2026-12-16）**
 
 - 输出预算门：新增 `fitConsolidationInput`（`src/project-memory/consolidate.ts`）作为这道门的唯一入口。文本回复仍按两份文档整篇计费（`fitMemoryInput`，行为不变）；操作日志回复只按上下文文档加 `OPS_REPLY_ALLOWANCE_TOKENS`（`MAX_OPS_PER_BATCH` × 64 字符 / 4）计费——这类回复只吐 ops 与 context，从不重吐记忆文档。旧口径把整篇记忆也按重吐计费，于是 49,152 的输出预算在模型调用前拒掉每一次 pass（`errors.log` 15:55 与 17:06 两次 `cannot hold both stored documents`，藏 462 字符记忆 + 22 字符上下文），而死锁正在于「唯一能缩小文档的 pass 被文档太大挡住」。

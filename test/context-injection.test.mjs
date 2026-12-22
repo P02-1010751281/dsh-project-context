@@ -115,6 +115,25 @@ test("the pointer text follows the document's language", () => {
 	assert.ok(out.includes("ZH-read-first"), "and the Chinese instruction");
 });
 
+test("the memory pointer block names the archive view for demoted entries", () => {
+	// The pointer gap: when a whole Project/Index section is demoted, the core view keeps its
+	// headings but loses the entries; a pointer block that only names MEMORY.md sends the reader to
+	// an empty section. The block must name the archive document instead.
+	const en = renderProgressiveBody(["# Title", "", "## Project", "", "## Invariants", "- a rule", "", "## Pitfalls", "", "## Index", ""].join("\n"), MEMORY_INJECTION, "en", "/root");
+	assert.ok(en.includes("MEMORY.archive.md"), "the English pointer block names the archive document");
+	assert.ok(en.includes("demoted entries are in the archive"), "the English block names demoted entries as archived");
+	const zh = renderProgressiveBody(["# 标题", "", "## Project", "", "## Invariants", "- 规则", "", "## Pitfalls", "", "## Index", ""].join("\n"), MEMORY_INJECTION, "zh", "/root");
+	assert.ok(zh.includes("MEMORY.archive.md"), "the Chinese pointer block names the archive document");
+	assert.ok(zh.includes("已降级条目在档案"), "the Chinese block names demoted entries as archived");
+});
+
+test("the memory read-first sentence covers both the core and the archive", () => {
+	const en = renderProgressiveBody(doc, MEMORY_INJECTION, "en", "/root");
+	assert.ok(en.includes("read the matching file (core or archive)"), "the English read-first sentence names both views");
+	const zh = renderProgressiveBody(["# 标题", "", "## Project", "- 事实", "", "## Invariants", "- 规则", ""].join("\n"), MEMORY_INJECTION, "zh", "/root");
+	assert.ok(zh.includes("必须先 read 对应文件（核心或档案）再回答"), "the Chinese read-first sentence names both views");
+});
+
 test("a heading name quoted inside a kept section is not counted as a pointer", () => {
 	// The real CONTEXT.md quotes the indexed headings in prose, so a substring count reports two
 	// pointers for one section. The rule has to be read structurally: only a whole pointer line counts.

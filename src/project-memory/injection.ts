@@ -163,10 +163,13 @@ export const MEMORY_INJECTION: InjectionSpec = {
 			en: "pointers to docs, source files and commands; read it to locate where a feature lives.",
 		},
 	},
-	heading: { zh: "其余小节在 `{path}`：", en: "The remaining sections are in `{path}`:" },
+	heading: {
+		zh: "其余小节的核心条目在 `{path}`；已降级条目在档案 `MEMORY.archive.md`：",
+		en: "The core entries of the remaining sections are in `{path}`; demoted entries are in the archive `MEMORY.archive.md`:",
+	},
 	instruction: {
-		zh: "凡涉及本项目的具体事实（字段名、路径、阈值、约束）而你不确定时，必须先 read 该文件再回答，不得凭印象作答。",
-		en: "When a project fact (a field name, a path, a threshold, a constraint) decides the answer and you are not certain of it, read that file before answering instead of answering from impression.",
+		zh: "凡涉及本项目的具体事实（字段名、路径、阈值、约束）而你不确定时，必须先 read 对应文件（核心或档案）再回答，不得凭印象作答。",
+		en: "When a project fact (a field name, a path, a threshold, a constraint) decides the answer and you are not certain of it, read the matching file (core or archive) before answering instead of answering from impression.",
 	},
 	path: MEMORY_INJECTION_PATH,
 };
