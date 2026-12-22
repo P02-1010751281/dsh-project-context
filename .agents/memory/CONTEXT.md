@@ -1,32 +1,31 @@
 # Project Context
 
-Last updated: 2026-12-16T09:53:40.350Z
+Last updated: 2026-12-22T02:26:47.760Z
 
 ## Summary
 
-AD5 修复已落地并推送：`fitConsolidationInput` 成为输出预算门唯一入口，文本回复仍整篇计费、操作日志回复只算上下文加 `OPS_REPLY_ALLOWANCE_TOKENS`（4096 token），解掉「唯一能缩小文档的 pass 被文档太大拒在模型调用前」的死锁；`recordWithOps` 的 archive-basis 拒绝行改印两侧形状。提交 c080272，已推 f8e392d..c080272，HEAD==origin/main。三个变异全 KILLED，门禁 typecheck/build/test 969/969/boundary 134/docs 138/labels 175/skill-style 全 0。rung1.5 深降预览已备（8 ops = 7 demote + 1 replace，core 47043→44634、injection 31101→28692、headroom 3366），等用户一字决定是否落。coreChars 48000（rung1）已写两侧 patch.yml 但需重启宿主才生效；两侧 pin 仍钉 abc0518，落后，按用户「ladder 结束一起抬」暂停。
+rung1.5（4e78a39）与 AD5（c080272）都已推送，HEAD==origin/main==a556a93（新追踪 autolearn 技能 dsh-memory-oplog-enable-and-ramp）把先前唯一未跟踪文件纳入 git。rung1.5 降级七条历史类 Invariant、eaf 改写为 coreChars 48000。宿主 2026-12-21 22:54 重启（Electron），coreChars 48000 应已生效；MEMORY.md 44,918 字符，距 48000 余 3,082，仍高于触发线 40,800。journal 末条 2026-12-21T15:19:36Z batch v1 ops=8，errors.log 末行仍是 2026-12-16。上一轮整理 pass 被同会话节流（turns−baseline < consolidateTurns）；本轮是该会话首个用户回合，下一个 turn-end 应自行跑一次整理。两侧 profile pin 仍 abc0518，安装 lib 无 fitConsolidationInput / OPS_REPLY_ALLOWANCE_TOKENS，按用户「ladder 结束一起抬」暂停。会话上下文 159,295/1,048,576（15%），已过 157,000 膝点，自动交接只在轮末评估。
 
 ## Key points
 
-- AD5 根因：旧口径把整篇记忆按重吐计费，49152 预算在模型调用前就拒，于是唯一能缩小文档的 pass 被文档太大挡住；现在 ops 回复只算 context + OPS_REPLY_ALLOWANCE_TOKENS。
-- AD5 提交 c080272（fix(memory): budget the ops reply for what it re-emits, not the whole document），改 src/project-memory/consolidate.ts 与 record.ts，已推 f8e392d..c080272，HEAD==origin/main。
-- 新增/改动用例：`an operation-log reply is budgeted for what it re-emits, not for the memory it reads`、`an operation-log pass reaches the model instead of being refused over a document it never re-emits`、`a pass refuses a reply built on an archive view that changed under it`（拒绝行印两侧形状）。
-- 三个变异都经 npx tsc 编译后打红相应用例，再从 /tmp/ad5-backup 按 sha256 还原。
-- 门禁：typecheck 0、build 0（lib/client.js 84766 B）、test 969/969、boundary 134 源文件 0 失败、docs 138 项 0 失败、labels 175/175、skill-style 0。
-- 因新增函数，docs/architecture.md 两个锚点从 consolidate.ts:84→:125、:506→:549（改文档未放宽门禁）。
-- rung1.5 预览：7 条历史类 Invariant 降级（11e 087 9ed 606 547 a22 391）+ eaf 改写为新 coreChars；core 47043→44634、injection 31101→28692、headroom 3366、fold==disk==render；未落地。
-- coreChars rung1 已写两侧 profile 64000→48000，但 patch.yml 是 entry config，需重启宿主才生效，否则驻留仍 64000。
-- 两侧 profile pin 仍钉 abc0518，落后 c080272；用户裁定 ladder 结束一起抬。
-- 当前会话 163,476/1,048,576（16%），已越 157,000 膝点；自动交接会因无足够旧内容可丢而跳过。
+- HEAD == origin/main == a556a93；本轮提交 a556a93 docs(skills) 追踪新技能，前一提交 4e78a39 为 rung1.5。
+- rung1.5（4e78a39）已落地：7 条历史类 Invariant 降级 + eaf 改写为 coreChars 48000；预览 core 47,043→44,634 已落盘。
+- MEMORY.md 44,918 字符；分段 Project 9,273（30 条）/Invariants 22,419（91）/Pitfalls 6,318（22）/Index 6,890（26）。
+- 48000×85%=40,800 保留触发线，当前高于它，下一个 pass 会催着继续 demote；余量 3,082。
+- 宿主 2026-12-21 22:54 重启（Electron），coreChars 48000 应生效（12-16 已写两侧 patch.yml）。
+- journal 末条 2026-12-21T15:19:36Z batch v1 ops=8；errors.log 末行仍是 2026-12-16，无新拒绝。
+- 上一轮同会话节流（turns−baseline < consolidateTurns）；本轮为当前会话首个用户回合，下一个 turn-end 应触发 pass。
+- 两侧 profile pin 仍 abc0518；安装 lib 无 fitConsolidationInput / OPS_REPLY_ALLOWANCE_TOKENS（grep 0），AD5 未入宿主；按用户裁定 ladder 结束一起抬。
+- 会话上下文 159,295 / 1,048,576（15%），过 157,000 膝点；自动交接只在 turn/end 评估。
+- 两次 archive-basis 拒绝的「另一 pass 写档案」解释已排除：窗口内 memory.jsonl 无新记录无轮转。
+- 新追踪技能 .agents/skills/dsh-memory-oplog-enable-and-ramp/SKILL.md；pnpm check:skill-style 52 技能 0 违规。
 
 ## Open tasks
 
-- 等用户一字：是否落 rung1.5（脚本 /tmp 已备，未落地）。
-- 用户执行重启宿主：加载 AD5 lib、coreChars 48000 生效、随后抬两侧 pin 到当时 HEAD。
-- 重启后确认首个 ops pass 落到更低 coreChars 并观测 ladder 继续降。
-- archive-basis 拒绝后补真实现场读一行，确认新诊断行形状。
-- pointer-gap 裁定：rung3/4 整段降级 Project+Index 后注入指针仍指 MEMORY.md 的缺口（停 32000 或改 pointer spec）。
-- rung1-5 深降名单需再过一次评审（语义风险高于首批）。
-- pin-carry 暂停，等 ladder 结束。
+- 等下一个宿主 pass 自动运行后读 journal 末条与 errors.log，确认是否自行 demote。
+- pointer-gap：停 32,000 还是改 pointer spec，待用户一字。
+- pin-carry：抬两侧 profile pin 到当时 HEAD（装 AD5 与 archive-basis 诊断行），等用户或 ladder 结束。
+- archive-basis 拒绝后再读一行真实诊断行，确认 AD5 新行形状。
+- 若下一个 pass 仍高于 40,800 触发线，后续 rung 需再过一次评审。
 
-<!-- latest-session-title: AD5 输出预算修复落地 c080272；rung1.5 待裁定、重启归用户 -->
+<!-- latest-session-title: AD4 ladder 续行：rung1.5 落地、新技能追踪、等下一个宿主 pass -->
