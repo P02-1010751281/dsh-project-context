@@ -150,6 +150,21 @@ test("the operation-log tool declares promote and demote, and add names its tier
 	]);
 });
 
+test("a section named by its heading case resolves to the section key at the tool boundary", () => {
+	const parsed = draftsFromOpsToolArgs(
+		JSON.parse(opsArgs({
+			add: [{ section: "Pitfalls", text: "new trap", tier: "archive" }],
+		})),
+	);
+	assert.equal(parsed.ok, true);
+	assert.deepEqual(parsed.drafts, [{ op: "add", section: "pitfalls", text: "new trap", tier: "archive" }], "heading case maps to the canonical key");
+	const unknown = draftsFromOpsToolArgs(
+		JSON.parse(opsArgs({ add: [{ section: "Notes", text: "x", tier: "core" }] })),
+	);
+	assert.equal(unknown.ok, true);
+	assert.equal(unknown.drafts[0].section, "Notes", "an unknown name keeps its spelling for the unknown-section refusal");
+});
+
 test("materialization moves entries between the two views and reports what left the core", () => {
 	const baseline = {
 		core: { project: [], invariants: ["core rule（aaa）"], pitfalls: [], index: [] },

@@ -9,6 +9,7 @@
 import type { PluginTool } from "../shared/model-call.js";
 import { CONTEXT_TOOL_SCHEMA } from "./context-schema.js";
 import type { MemoryOpDraft, MemoryTier, SectionKey } from "./oplog.js";
+import { SECTION_KEYS } from "./sections.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -145,9 +146,14 @@ export function draftsFromOpsToolArgs(value: unknown): { ok: true; drafts: Memor
 		if (!isRecord(item) || typeof item.section !== "string" || typeof item.text !== "string") {
 			return { ok: false, message: "each add needs a string section and text" };
 		}
+		// A model may name the section by its heading ("Pitfalls"). Resolve a known name
+		// case-insensitively at this input boundary; an unknown name keeps its spelling so the
+		// batch validator still refuses it with unknown-section and names what was sent.
+		const rawSection = item.section;
+		const section = SECTION_KEYS.find((key) => key === rawSection.toLowerCase()) ?? (rawSection as SectionKey);
 		drafts.push({
 			op: "add",
-			section: item.section as SectionKey,
+			section,
 			text: item.text,
 			...(typeof item.tier === "string" ? { tier: item.tier as MemoryTier } : {}),
 		});

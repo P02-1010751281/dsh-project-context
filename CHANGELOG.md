@@ -10,6 +10,13 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**Batch AD6 补丁：record_memory 的 section 按标题大小写归一（2026-12-22）**
+
+- 修复：`draftsFromOpsToolArgs`（`src/project-memory/ops-tool.ts`）在工具输入边界把已知段落名按大小写无关解析为规范 key（`"Pitfalls"` → `pitfalls`）；未知名字保留原拼写，仍由批校验器以 `unknown-section` 拒绝并点出所发名字。来源：2026-12-22T02:49:16Z 一次 pass 因模型把 section 写成 `"Pitfalls"` 整批失败（`errors.log`）。
+- 用例：`a section named by its heading case resolves to the section key at the tool boundary`。
+- 变异校验（1 个）：把归一改成精确比较（禁用大小写无关匹配）→ 该用例红，经 `pnpm build` 确认标记进入 `lib/project-memory/ops-tool.js`，再从 `/tmp/secfix-backup` 的 `sha256sum -c` 还原。
+- 门禁：typecheck 0、build 0（`lib/client.js` 84766 B）、test 972/972、boundary 134 源文件 0 失败、docs 139 项 0 失败、labels 169/169、skill-style 0。
+
 **Batch AD6：记忆指针块说明已降级条目在档案（2026-12-22）**
 
 - 提示：`MEMORY_INJECTION`（`src/project-memory/injection.ts`）的标题改为「其余小节的核心条目在 `{path}`；已降级条目在档案 `MEMORY.archive.md`：」，read-first 句改为「对应文件（核心或档案）」，英文同步。Project/Index 整段被 demote 后，指针块不再把读者送到只有空标题的 `MEMORY.md`。
