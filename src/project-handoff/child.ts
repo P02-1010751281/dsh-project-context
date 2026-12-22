@@ -58,7 +58,10 @@ async function resolveWorkspaceId(host: HostPorts, cwd: string | undefined): Pro
  * @param cwd - the parent session's cwd, when it has one.
  * @param agentPreset - the parent's agent preset, when dsh composed this session
  *   from one. The preset decides the session's tools and prompt, so dropping it
- *   would resume the work under the deployment default instead.
+ *   would resume the work under the deployment default instead — unless the
+ *   preset is no longer installed (a session's stored header can outlive a
+ *   removed plugin, e.g. `ops-ptc` after ops was uninstalled); then the create is
+ *   retried without the preset and the fallback is logged.
  * @returns the created child session id.
  */
 export async function createChildSession(
@@ -70,12 +73,22 @@ export async function createChildSession(
 	// `agentPreset` is orthogonal to cwd/workspaceId, so it rides along in both branches.
 	const preset = agentPreset === undefined ? {} : { agentPreset };
 	const workspaceId = await resolveWorkspaceId(host, cwd);
-	if (workspaceId !== undefined) {
-		const attached = await controller.create({ workspaceId, ...preset });
-		return String(attached.sessionId);
+	const request = (includePreset: boolean): { cwd?: string; workspaceId?: string; agentPreset?: string } => {
+		const target: { cwd?: string; workspaceId?: string } = workspaceId !== undefined ? { workspaceId } : cwd === undefined ? {} : { cwd };
+		return includePreset ? { ...target, ...preset } : target;
+	};
+	try {
+		const created = await controller.create(request(true));
+		return String(created.sessionId);
+	} catch (error: unknown) {
+		const message = error instanceof Error ? error.message : String(error);
+		// The registry refuses an unknown preset before creating any session. Fail open the same
+		// way the rest of this module does: create the child on the deployment default and say so.
+		if (agentPreset === undefined || !/unknown agent preset/i.test(message)) throw error;
+		host.log.warn("dsh-project-context: handoff preset %s is not installed; creating the continuation without an agent preset", agentPreset);
+		const created = await controller.create(request(false));
+		return String(created.sessionId);
 	}
-	const created = await controller.create(cwd === undefined ? preset : { cwd, ...preset });
-	return String(created.sessionId);
 }
 
 /**

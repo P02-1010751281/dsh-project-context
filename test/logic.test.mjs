@@ -1111,6 +1111,33 @@ test("the handoff child keeps the parent's agent preset", async () => {
 	]);
 });
 
+test("a handoff whose stored agent preset is no longer installed falls back to no preset", async () => {
+	const requests = [];
+	const warnings = [];
+	const controller = {
+		create: async (request) => {
+			requests.push(request);
+			if (request.agentPreset !== undefined) throw new Error("Unknown agent preset: ops-ptc");
+			return { sessionId: "session-child" };
+		},
+	};
+	const host = { get: () => undefined, logger: { warn: (...args) => warnings.push(args) } };
+	const childId = await createChildSession(portsOf(host), controller, "/project", "ops-ptc");
+	assert.equal(childId, "session-child");
+	assert.deepEqual(requests, [{ cwd: "/project", agentPreset: "ops-ptc" }, { cwd: "/project" }], "only an unknown preset is retried without it");
+	assert.equal(warnings.length, 1, "the fallback is reported, not silent");
+
+	let calls = 0;
+	const failing = {
+		create: async () => {
+			calls += 1;
+			throw new Error("workspace gone");
+		},
+	};
+	await assert.rejects(createChildSession(portsOf(host), failing, "/project", "ops-ptc"), /workspace gone/);
+	assert.equal(calls, 1, "an unrelated create failure is not retried without the preset");
+});
+
 test("the handoff seed carries the plugin's own source kind, never the human one", () => {
 	// The seed reaches the child through its Agent inbox (`followup`), not through the prompt RPC:
 	// that RPC hardcodes `source = {kind:"user", rpcId}` and `SessionPromptRequest` has no source

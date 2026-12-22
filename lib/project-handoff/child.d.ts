@@ -29,7 +29,10 @@ import { type SessionControllerLike } from "./runtime.js";
  * @param cwd - the parent session's cwd, when it has one.
  * @param agentPreset - the parent's agent preset, when dsh composed this session
  *   from one. The preset decides the session's tools and prompt, so dropping it
- *   would resume the work under the deployment default instead.
+ *   would resume the work under the deployment default instead — unless the
+ *   preset is no longer installed (a session's stored header can outlive a
+ *   removed plugin, e.g. `ops-ptc` after ops was uninstalled); then the create is
+ *   retried without the preset and the fallback is logged.
  * @returns the created child session id.
  */
 export declare function createChildSession(host: HostPorts, controller: SessionControllerLike, cwd: string | undefined, agentPreset?: string): Promise<string>;

@@ -10,6 +10,13 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**修复：交接子会话在父会话的 agent preset 已被卸载时回退到无 preset（2026-12-22）**
+
+- 修复：`createChildSession`（`src/project-handoff/child.ts`）把父会话 `Session.header.agentPreset` 原样传给 `controller.create`；会话头会保留已卸载插件留下的 preset 名（如 `ops-ptc`），注册表拒绝未知 preset，导致每次自动交接都在 `createChildSession` 失败（`errors.log` 多次 `Unknown agent preset: ops-ptc`）。现仅在创建失败且错误为 `unknown agent preset` 时删除 `agentPreset` 重试一次并写 `warn`，其他创建错误照旧抛出。
+- 用例：`a handoff whose stored agent preset is no longer installed falls back to no preset`。
+- 变异校验（1 个）：把重试条件取反 → 该用例红；从 `/tmp/presetfix-backup` 的 `sha256sum -c` 还原并 `pnpm build` 后转绿。
+- 门禁：typecheck 0、build 0（`lib/client.js` 84766 B）、test 973/973、boundary 134 源文件 0 失败、docs 139 项 0 失败、labels 113/113、skill-style 0。
+
 **Batch AD6 补丁：record_memory 的 section 按标题大小写归一（2026-12-22）**
 
 - 修复：`draftsFromOpsToolArgs`（`src/project-memory/ops-tool.ts`）在工具输入边界把已知段落名按大小写无关解析为规范 key（`"Pitfalls"` → `pitfalls`）；未知名字保留原拼写，仍由批校验器以 `unknown-section` 拒绝并点出所发名字。来源：2026-12-22T02:49:16Z 一次 pass 因模型把 section 写成 `"Pitfalls"` 整批失败（`errors.log`）。
