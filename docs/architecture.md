@@ -125,7 +125,7 @@ docs/                  机制文档、规格与索引（docs/README.md）
    `consolidateProjectState`（`src/project-memory/consolidate.ts:125`，模型 pass）。
 2. 单飞 + 节流：同项目单飞（`activeConsolidation`，`src/project-memory/consolidate.ts:60`）、
    `throttle` 表（`src/project-memory/consolidate.ts:62`）。
-3. 读入：`loadMemory`（`src/project-memory/load.ts:151`）+ 上下文，再经 `fitMemoryInput` 按输出预算裁一次（`src/shared/conversation.ts:41`）。
+3. 读入：`loadMemory`（`src/project-memory/load.ts:151`）+ 上下文，再经 `fitConsolidationInput` 按本次回复形态适配输出预算（`src/project-memory/consolidate.ts:88`）：文本回复按两份文档计费（`fitMemoryInput`，`src/shared/conversation.ts:41`），操作日志回复只计上下文加 `OPS_REPLY_ALLOWANCE_TOKENS`（Batch AD5）。
 4. 模型调用：`requestPluginTextWithMeta`（`src/shared/model-call.ts:192`）；`tools` 被拒时换一次无工具重试。
 5. 解析回复：`resolveReply`（`src/project-memory/reply.ts:129`）优先 `record_memory` 工具调用（开操作日志时是 `add`/`replace`/`merge`/`retire`/`promote`/`demote` 的原子批次，Batch AD4），其次四段 Markdown，最后不透明文本。操作批次在核心视图之外还物化出档案视图（`materializeDraftOps`），写路径把两视图的差异落成 journal 操作：核心文档里的档案 id 是 `promote`、档案视图里的核心 id 是 `demote`、新档案条目是带 `tier: "archive"` 的 `add`；提示里的 `<archive-index>` 用 id/段/标题摘要（上限 100 条 / 6000 字符）让模型能按 id 指定升降级。
 6. 有损闸（tier C）：会丢整条目的回复先定向重试，仍丢则整次拒绝、零写入，状态 `lossy-refused`
