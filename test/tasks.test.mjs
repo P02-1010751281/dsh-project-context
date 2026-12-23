@@ -237,8 +237,10 @@ test("a task document is injected through its own path, and the list carries no 
 	const injected = buildTaskInjection(text, "/p", "release");
 	assert.match(injected, /^# Project Task: release$/m, "the task's own header stays inline");
 	assert.match(injected, /Release prep/);
+	assert.match(injected, /## Key points\n\n- a point/, "a bound task keeps Key points inline");
+	assert.match(injected, /## Open tasks\n\n- a task/, "a bound task keeps Open tasks inline");
+	assert.doesNotMatch(injected, /shipping/, "only the task Summary is reduced to a pointer");
 	assert.match(injected, /the remaining sections are in `\/p\/\.agents\/memory\/tasks\/release\.md`/i);
-	assert.match(injected, /shipping|Release prep/);
 	assert.equal(taskInjectionPath("release"), ".agents/memory/tasks/release.md");
 
 	const list = buildTaskListInjection([{ slug: "other", status: "dormant", title: "Other work" }], "en");

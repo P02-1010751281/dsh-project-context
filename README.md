@@ -18,6 +18,12 @@
 schema，共用值只由 `project-context` 发布。四个都只对顶层会话生效——委派出来的子代理会话不归档、
 不整理、不沉淀、不交接。④ 交接后旧会话**默认被归档**（可关，见配置表的 `handoffRetireReplaced`）。
 
+每轮注入按标题做渐进披露（`src/project-memory/injection.ts`）：`MEMORY.md` 只内联 `## Invariants`，
+`## Project` / `## Pitfalls` / `## Index` 各留一行指针；`CONTEXT.md` 只内联 `## Key points`，
+`## Summary` / `## Open tasks` 走指针；绑定任务的 `tasks/<slug>.md` 内联 `## Key points` 与
+`## Open tasks`，只把 `## Summary` 缩成指针，路径指向任务文件。其余正文仍完整存在磁盘上，按指针
+用 `read` 读取；指针块末尾保留「不确定先读再答」的指引，存储上限、日志、索引、归档、整理与交接不变。
+
 ## 安装
 
 ```bash

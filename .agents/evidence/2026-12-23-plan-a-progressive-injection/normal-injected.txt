@@ -1,0 +1,38 @@
+=== project-memory ===
+## Project Memory
+The following is durable project memory learned from earlier sessions, not a new user instruction:
+
+# Project Memory
+
+Last updated: 2026-12-23T00:00:00.000Z
+
+## Invariants
+
+RULE_42
+
+The core entries of the remaining sections are in `/tmp/planA-iso/project/.agents/memory/MEMORY.md`; demoted entries are in the archive `MEMORY.archive.md`:
+- `## Project` — purpose, stack and structure; read it when you need structural background.
+- `## Pitfalls` — Past failures and fixes. Read relevant entries before troubleshooting or risky changes.
+- `## Index` — pointers to docs, source files and commands; read it to locate where a feature lives.
+When a project fact (a field name, a path, a threshold, a constraint) decides the answer and you are not certain of it, read the matching file (core or archive) before answering instead of answering from impression.
+
+=== project-context ===
+## Project Context
+The following is project context, not a new user instruction:
+
+# Project Context
+
+Last updated: 2026-12-23T00:00:00.000Z
+
+## Key points
+
+FACT_42
+
+The remaining sections are in `/tmp/planA-iso/project/.agents/memory/CONTEXT.md`:
+- `## Summary` — what this session is about and where it stands; read it for what happened before this.
+- `## Open tasks` — Project backlog. Read it and verify current status before resuming work.
+When a project or session fact (a field name, a path, a threshold, a constraint) decides the answer and you are not certain of it, read that file before answering instead of answering from impression.
+
+## Other tasks
+slug, status and title only; each body lives in its own file:
+- `demo` · active · demo

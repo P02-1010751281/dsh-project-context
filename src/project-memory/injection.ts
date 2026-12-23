@@ -1,9 +1,13 @@
 /**
  * Progressive disclosure for the two documents injected into every turn's system prompt.
  *
- * The kept sections are the ones where a wrong answer is a violation or the repeat of a fixed bug;
- * each of the rest costs one line naming the file instead of its whole body, and the block ends with
- * a read-first sentence. The split is by heading, never by meaning: the headings are the ones the
+ * The kept sections are the ones whose omission would be costly on the spot: `## Invariants` (a
+ * wrong answer violates a rule) for the memory document, and `## Key points` for the session/task
+ * documents. A bound task keeps `## Open tasks` inline too so continuation does not have to read for
+ * the work still open; the project-level context points at its historical backlog instead, asking the
+ * reader to verify current status before resuming. Every other section costs one pointer line naming
+ * the file instead of its whole body, and the block ends with a read-first sentence. The split is by
+ * heading, never by meaning: the headings are the ones the
  * render schemas own, so a section is either rendered whole or replaced by its own line and can
  * never take another's slot. A heading the spec does not name stays inline, and a document with no
  * usable heading is injected whole — a schema change degrades to the previous behaviour instead of
@@ -150,19 +154,36 @@ export function renderProgressiveBody(text: string, spec: InjectionSpec, languag
 const MEMORY_INJECTION_PATH = ".agents/memory/MEMORY.md";
 const CONTEXT_INJECTION_PATH = ".agents/memory/CONTEXT.md";
 
+/** The shared pointer copy; specs spread it instead of mutating one another. */
+const MEMORY_POINTERS = {
+	Pitfalls: {
+		zh: "历史故障与处理经验，排障或执行高风险操作前查阅相关条目。",
+		en: "Past failures and fixes. Read relevant entries before troubleshooting or risky changes.",
+	},
+	Project: {
+		zh: "目的、技术栈与目录结构；需要结构性背景时读它。",
+		en: "purpose, stack and structure; read it when you need structural background.",
+	},
+	Index: {
+		zh: "文档、源文件与命令的指针；需要定位「某功能在哪个文件」时读它。",
+		en: "pointers to docs, source files and commands; read it to locate where a feature lives.",
+	},
+} as const satisfies Readonly<Record<string, LocalizedText>>;
+
+const SUMMARY_POINTER: LocalizedText = {
+	zh: "本会话在做什么、进行到哪里；需要「之前发生过什么」时读它。",
+	en: "what this session is about and where it stands; read it for what happened before this.",
+};
+
+const OPEN_TASKS_POINTER: LocalizedText = {
+	zh: "项目历史待办，续接前查阅并核对完成状态。",
+	en: "Project backlog. Read it and verify current status before resuming work.",
+};
+
 /** The two documents as they enter the system prompt. Exported so a test can pin the specs. */
 export const MEMORY_INJECTION: InjectionSpec = {
-	keep: ["Invariants", "Pitfalls"],
-	pointers: {
-		Project: {
-			zh: "目的、技术栈与目录结构；需要结构性背景时读它。",
-			en: "purpose, stack and structure; read it when you need structural background.",
-		},
-		Index: {
-			zh: "文档、源文件与命令的指针；需要定位「某功能在哪个文件」时读它。",
-			en: "pointers to docs, source files and commands; read it to locate where a feature lives.",
-		},
-	},
+	keep: ["Invariants"],
+	pointers: MEMORY_POINTERS,
 	heading: {
 		zh: "其余小节的核心条目在 `{path}`；已降级条目在档案 `MEMORY.archive.md`：",
 		en: "The core entries of the remaining sections are in `{path}`; demoted entries are in the archive `MEMORY.archive.md`:",
@@ -174,13 +195,16 @@ export const MEMORY_INJECTION: InjectionSpec = {
 	path: MEMORY_INJECTION_PATH,
 };
 
-export const CONTEXT_INJECTION: InjectionSpec = {
+/**
+ * The baseline a task document inherits: `## Open tasks` stays inline there because it is the
+ * unfinished work of the bound task, and only `## Summary` is reduced to a pointer. The project
+ * context derives from this baseline (below) and points at `## Open tasks` as historical backlog,
+ * which is why the common rules live in one object and the two specs spread it without mutation.
+ */
+const TASK_INJECTION: InjectionSpec = {
 	keep: ["Key points", "Open tasks"],
 	pointers: {
-		Summary: {
-			zh: "本会话在做什么、进行到哪里；需要「之前发生过什么」时读它。",
-			en: "what this session is about and where it stands; read it for what happened before this.",
-		},
+		Summary: SUMMARY_POINTER,
 	},
 	heading: { zh: "其余小节在 `{path}`：", en: "The remaining sections are in `{path}`:" },
 	instruction: {
@@ -188,6 +212,15 @@ export const CONTEXT_INJECTION: InjectionSpec = {
 		en: "When a project or session fact (a field name, a path, a threshold, a constraint) decides the answer and you are not certain of it, read that file before answering instead of answering from impression.",
 	},
 	path: CONTEXT_INJECTION_PATH,
+};
+
+export const CONTEXT_INJECTION: InjectionSpec = {
+	...TASK_INJECTION,
+	keep: ["Key points"],
+	pointers: {
+		...TASK_INJECTION.pointers,
+		"Open tasks": OPEN_TASKS_POINTER,
+	},
 };
 
 /** MEMORY.md as it enters the system prompt. */
@@ -206,14 +239,14 @@ export function taskInjectionPath(slug: string): string {
 }
 
 /**
- * A task document enters the prompt through the same shape CONTEXT.md uses.
- *
- * The sections are the same three, so the only thing that changes is where the pointer resolves:
- * a bound session's Summary is the task's, and the path must name the task's own file or the
- * read-first instruction would send the model to the wrong document.
+ * A task document enters the prompt through the same renderer CONTEXT.md uses, but under its own
+ * spec: a bound session keeps `## Open tasks` inline so the unfinished work of the task survives
+ * continuation without a read, while only `## Summary` becomes a pointer. What changes besides the
+ * kept set is where the pointer resolves: a bound session's Summary is the task's, and the path must
+ * name the task's own file or the read-first instruction would send the model to the wrong document.
  */
 export function buildTaskInjection(text: string, projectRoot: string, slug: string): string {
-	const spec: InjectionSpec = { ...CONTEXT_INJECTION, path: taskInjectionPath(slug) };
+	const spec: InjectionSpec = { ...TASK_INJECTION, path: taskInjectionPath(slug) };
 	return renderProgressiveBody(text, spec, detectDocumentLanguage([text]), projectRoot);
 }
 

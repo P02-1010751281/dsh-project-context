@@ -1,0 +1,8 @@
+pnpm typecheck: 0
+pnpm build: 0
+pnpm test: 0 (tests 975 / pass 975 / fail 0)
+pnpm boundary:check: 0 (134 source file(s), 0 failure(s))
+pnpm docs:check: 0 (140 item(s), 0 failure(s))
+pnpm check:memory-labels: 0 (total 113 / compliant 113 / violations 0)
+pnpm check:skill-style: 0 (52 skills, violations 0)
+attachment check.mjs: 0

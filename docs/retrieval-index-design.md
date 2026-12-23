@@ -9,11 +9,11 @@
 
 - `projectMemoryInjection`（src/project-memory/start.ts:52）经 `loadMemory`
   （src/project-memory/load.ts:151）把 journal 折叠到 `maxMemoryChars`，再交给
-  `buildMemoryInjection`（src/project-memory/injection.ts:191）。
+  `buildMemoryInjection`（src/project-memory/injection.ts:227）。
 - `projectContextInjection`（src/project-memory/start.ts:82）读本会话的 CONTEXT.md（或绑定的
   任务文档），在适配前先 `.trim().slice(0, MAX_CONTEXT_CHARS)`（同一函数内）。
   `MAX_CONTEXT_CHARS`（src/shared/limits.ts:15）是 32000，写死的常量，不开放配置。
-- 两者都经 `renderProgressiveBody`（src/project-memory/injection.ts:121）成型：该文档规格里
+- 两者都经 `renderProgressiveBody`（src/project-memory/injection.ts:125）成型：该文档规格里
   「保留」的段落内联，其余段落各压成一行指针，并在末尾要求模型不确定时先 `read` 该文件。
 
 所以「检索」目前只有两条：装得下的段落内联；装不下的段落给一行路径指针。没有词表、没有倒排、

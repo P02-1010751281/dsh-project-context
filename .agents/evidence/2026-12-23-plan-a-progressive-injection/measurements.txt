@@ -1,0 +1,3 @@
+MEMORY.md: source=28890 before=29133 after=22862 delta=-6271
+CONTEXT.md: source=2716 before=1738 after=1359 delta=-379
+TOTAL: before=30871 after=24221 delta=-6650 reduction=21.5%

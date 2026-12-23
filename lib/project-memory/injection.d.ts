@@ -1,9 +1,13 @@
 /**
  * Progressive disclosure for the two documents injected into every turn's system prompt.
  *
- * The kept sections are the ones where a wrong answer is a violation or the repeat of a fixed bug;
- * each of the rest costs one line naming the file instead of its whole body, and the block ends with
- * a read-first sentence. The split is by heading, never by meaning: the headings are the ones the
+ * The kept sections are the ones whose omission would be costly on the spot: `## Invariants` (a
+ * wrong answer violates a rule) for the memory document, and `## Key points` for the session/task
+ * documents. A bound task keeps `## Open tasks` inline too so continuation does not have to read for
+ * the work still open; the project-level context points at its historical backlog instead, asking the
+ * reader to verify current status before resuming. Every other section costs one pointer line naming
+ * the file instead of its whole body, and the block ends with a read-first sentence. The split is by
+ * heading, never by meaning: the headings are the ones the
  * render schemas own, so a section is either rendered whole or replaced by its own line and can
  * never take another's slot. A heading the spec does not name stays inline, and a document with no
  * usable heading is injected whole — a schema change degrades to the previous behaviour instead of
@@ -60,11 +64,11 @@ export declare function buildContextInjection(text: string, projectRoot: string)
 /** The project-relative path of one task document, as the pointer block shows it. */
 export declare function taskInjectionPath(slug: string): string;
 /**
- * A task document enters the prompt through the same shape CONTEXT.md uses.
- *
- * The sections are the same three, so the only thing that changes is where the pointer resolves:
- * a bound session's Summary is the task's, and the path must name the task's own file or the
- * read-first instruction would send the model to the wrong document.
+ * A task document enters the prompt through the same renderer CONTEXT.md uses, but under its own
+ * spec: a bound session keeps `## Open tasks` inline so the unfinished work of the task survives
+ * continuation without a read, while only `## Summary` becomes a pointer. What changes besides the
+ * kept set is where the pointer resolves: a bound session's Summary is the task's, and the path must
+ * name the task's own file or the read-first instruction would send the model to the wrong document.
  */
 export declare function buildTaskInjection(text: string, projectRoot: string, slug: string): string;
 /** One task as the "other tasks" block lists it: slug, derived status and label only. */

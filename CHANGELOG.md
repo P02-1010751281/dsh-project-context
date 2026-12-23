@@ -10,6 +10,12 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**方案 A：注入按标题渐进披露（2026-12-23）**
+
+- 渲染：`MEMORY_INJECTION`（`src/project-memory/injection.ts`）只内联 `## Invariants`，`## Pitfalls` 新增中英文指针（`Project` / `Index` 沿用已有指针）；`CONTEXT_INJECTION` 只内联 `## Key points`，`## Open tasks` 新增中英文指针（`## Summary` 沿用已有指针）；新增 `TASK_INJECTION` 作为任务文档基线（内联 `## Key points` + `## Open tasks`），`buildTaskInjection` 改用该基线并把路径指向 `tasks/<slug>.md`。`renderProgressiveBody` 仍按 `pointers` 决定隐藏正文，未知标题原样内联，文档备注、前置内容、绝对路径与 read-first 句保留；存储上限、日志、索引、归档、检索、整理与交接机制不变。
+- 用例：`the memory spec keeps only Invariants and points at Pitfalls`、`the project context points at Summary and Open tasks while a task keeps Open tasks`；`a task document is injected through its own path, and the list carries no bodies` 同步断言任务内联 `Open tasks` 且只隐藏 `Summary`。
+- 验收：`pnpm typecheck`、`pnpm build`、`pnpm test`（975/975）、`pnpm boundary:check`、`pnpm docs:check`、`pnpm check:memory-labels`、`pnpm check:skill-style` 均通过；附件 `check.mjs` 对构建产物 PASS；隔离 headless 宿主的新会话实测见 `.agents/evidence/2026-12-23-plan-a-progressive-injection/`。
+
 **修复：交接子会话在父会话的 agent preset 已被卸载时回退到无 preset（2026-12-22）**
 
 - 修复：`createChildSession`（`src/project-handoff/child.ts`）把父会话 `Session.header.agentPreset` 原样传给 `controller.create`；会话头会保留已卸载插件留下的 preset 名（如 `ops-ptc`），注册表拒绝未知 preset，导致每次自动交接都在 `createChildSession` 失败（`errors.log` 多次 `Unknown agent preset: ops-ptc`）。现仅在创建失败且错误为 `unknown agent preset` 时删除 `agentPreset` 重试一次并写 `warn`，其他创建错误照旧抛出。

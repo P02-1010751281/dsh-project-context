@@ -1,0 +1,5 @@
+normal: session=session-0455abcf-4944-48e1-bf71-4e4b4ee6b242 providers=project-memory,project-context contentLength=2376 {"## Project Memory":1,"## Project Context":1,"## Project Task":0,"## Pitfalls":1,"## Open tasks":1,"RULE_42":1,"FACT_42":1,"FAULT_42":0,"PROJECT_42":0,"INDEX_42":0,"TODO_42":0,"SUMMARY_42":0}
+bound-task: session=session-ed7611fb-0a96-4048-ae6e-42f604aeb640 providers=project-memory,project-context contentLength=2292 {"## Project Memory":1,"## Project Context":0,"## Project Task":1,"## Pitfalls":1,"## Open tasks":1,"RULE_42":1,"FACT_42":1,"FAULT_42":0,"PROJECT_42":0,"INDEX_42":0,"TODO_42":1,"SUMMARY_42":0}
+pointer-read MEMORY.md: FAULT_42=1 PROJECT_42=1 INDEX_42=1
+pointer-read CONTEXT.md: SUMMARY_42=1 TODO_42=1
+pointer-read tasks/demo.md: SUMMARY_42=1

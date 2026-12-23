@@ -112,6 +112,7 @@ docs/                  机制文档、规格与索引（docs/README.md）
 - 归档权威：`session.jsonl`；`INDEX.md` 由 `reconcileSessionIndexOnce`（`src/project-context/session-index.ts:495`）按目录重建，无行数截断。
 - 派生目录：`index.json` 从两份记忆视图重建（`src/project-memory/views.ts` 的 `readMemoryViews`：journal 折叠出的核心与档案条目、别名；比 journal 新的外部手改渲染覆盖核心视图），重建点在整理 pass 落地写之后、`/memory prune --apply`、`agent/created` 的 ensure；目录 mtime 早于 `MEMORY.md` 或 `memory.jsonl`、或目录损坏时视为不存在，注入行消失、`/memory find` 报过期，不阻塞提示组装。`/memory find` 搜核心与档案并在行首标层，`/memory show <id>` 先把 id 经别名表解析再打印任一层条目的正文；两者都是只读。`/memory retire <id>` 也能退役档案条目（写一条 `retire` op，核心渲染不变）。
 - 派生文档：`MEMORY.archive.md` 由档案视图渲染（`src/project-memory/archive-doc.ts` 的 `renderArchiveDocument`/`writeArchiveDocument`，无渲染 cap），v1 写入落地后重建，`agent/created` 的 `ensureArchiveDocument` 补建或删除空档案；提示注入只含核心视图，档案文档存在且不比 `memory.jsonl` 旧时多一行 `Archive:` 指针（`archiveInjectionLineSync`），否则那一行消失。`promote`/`demote` 操作只移动 `tier`，不改条目 id 与正文；整理提示词给出核心/档案分工（`CORE_ARCHIVE_RULE`）与降级作为核心超预算时的出口，回执报告本次落地的提升/降级条数。
+- 注入分层：三个注入文档只按标题决定哪些段落整段内联、其余各缩成一行文件指针（`renderProgressiveBody`，`src/project-memory/injection.ts:125`）。`MEMORY.md` 内联 `## Invariants`，`Project` / `Pitfalls` / `Index` 走指针；`CONTEXT.md` 内联 `## Key points`，`Summary` / `Open tasks` 走指针；绑定任务的 `tasks/<slug>.md` 内联 `## Key points` 与 `## Open tasks`，只把 `Summary` 缩成指针且路径指向任务文件。未知标题原样内联，前置内容与文档备注保留，指针块末尾保留 read-first 句；存储上限（`maxMemoryChars` / `coreChars`）与日志、索引、归档、整理、交接机制不变。
 - 忽略规则在 `src/shared/gitignore.ts:25`。
 
 ## 9 外部服务

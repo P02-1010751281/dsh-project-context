@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildContextInjection, buildMemoryInjection, CONTEXT_INJECTION, documentHeadings, MEMORY_INJECTION, renderProgressiveBody } from "../lib/project-memory/injection.js";
+import { buildContextInjection, buildMemoryInjection, buildTaskInjection, CONTEXT_INJECTION, documentHeadings, MEMORY_INJECTION, renderProgressiveBody } from "../lib/project-memory/injection.js";
 import { detectDocumentLanguage } from "../lib/shared/language.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -113,6 +113,47 @@ test("the pointer text follows the document's language", () => {
 	const out = renderProgressiveBody(zhDoc, spec, "zh", "/root");
 	assert.ok(out.includes("ZH-project"), "the Chinese pointer is chosen for a Chinese document");
 	assert.ok(out.includes("ZH-read-first"), "and the Chinese instruction");
+});
+
+test("the memory spec keeps only Invariants and points at Pitfalls", () => {
+	assert.deepEqual(MEMORY_INJECTION.keep, ["Invariants"], "only Invariants stays inline");
+	const out = buildMemoryInjection(doc, "/root");
+	assert.ok(out.includes("## Invariants\n\n- a rule"), "the kept section is inline");
+	for (const hidden of ["- a fact", "- a trap", "- a pointer"]) {
+		assert.ok(!out.includes(hidden), `the hidden body ${hidden} is replaced by its pointer`);
+	}
+	for (const heading of ["Project", "Pitfalls", "Index"]) {
+		assert.equal(pointerCount(out, heading), 1, `${heading} is pointed at exactly once`);
+	}
+	assert.ok(out.includes("Past failures and fixes. Read relevant entries before troubleshooting or risky changes."), "the English Pitfalls pointer is used");
+	const zh = buildMemoryInjection(["# 标题", "", "## Pitfalls", "- 陷阱", "", "## Invariants", "- 规则", ""].join("\n"), "/root");
+	assert.ok(!zh.includes("- 陷阱"), "the Pitfalls body is hidden");
+	assert.ok(zh.includes("历史故障与处理经验，排障或执行高风险操作前查阅相关条目。"), "the Chinese Pitfalls pointer is used");
+});
+
+test("the project context points at Summary and Open tasks while a task keeps Open tasks", () => {
+	const contextDoc = ["# Project Context", "", "## Summary", "SUMMARY_BODY", "", "## Key points", "- KEY_BODY", "", "## Open tasks", "- TODO_BODY", ""].join("\n");
+	assert.deepEqual(CONTEXT_INJECTION.keep, ["Key points"], "only Key points stays inline in the project context");
+	const project = buildContextInjection(contextDoc, "/root");
+	assert.ok(project.includes("## Key points\n\n- KEY_BODY"), "Key points stays inline");
+	assert.ok(!project.includes("SUMMARY_BODY") && !project.includes("TODO_BODY"), "Summary and Open tasks bodies are hidden");
+	assert.equal(pointerCount(project, "Summary"), 1, "Summary is pointed at");
+	assert.equal(pointerCount(project, "Open tasks"), 1, "Open tasks is pointed at in the project context");
+	assert.ok(project.includes("Project backlog. Read it and verify current status before resuming work."), "the English Open tasks pointer is used");
+	assert.ok(project.includes("`/root/.agents/memory/CONTEXT.md`"), "the project context path is absolute");
+
+	const task = buildTaskInjection(contextDoc, "/root", "demo");
+	assert.ok(task.includes("## Key points\n\n- KEY_BODY"), "Key points stays inline in a task");
+	assert.ok(task.includes("## Open tasks\n\n- TODO_BODY"), "a bound task keeps Open tasks inline");
+	assert.ok(!task.includes("SUMMARY_BODY"), "a task still points at Summary");
+	assert.equal(pointerCount(task, "Summary"), 1, "Summary is pointed at in a task");
+	assert.equal(pointerCount(task, "Open tasks"), 0, "a task never points at its inline Open tasks");
+	assert.ok(task.includes("`/root/.agents/memory/tasks/demo.md`"), "the task pointer resolves to the task file");
+	assert.ok(!buildContextInjection(contextDoc, "/root").includes("TODO_BODY"), "rendering a task does not mutate the shared context spec");
+
+	const zh = buildContextInjection(["# 项目上下文", "", "## Summary", "摘要正文", "", "## Key points", "- 要点", "", "## Open tasks", "- TODO_zh", ""].join("\n"), "/root");
+	assert.ok(!zh.includes("TODO_zh"), "the Chinese Open tasks body is hidden");
+	assert.ok(zh.includes("项目历史待办，续接前查阅并核对完成状态。"), "the Chinese Open tasks pointer is used");
 });
 
 test("the memory pointer block names the archive view for demoted entries", () => {
