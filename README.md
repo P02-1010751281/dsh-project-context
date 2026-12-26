@@ -122,6 +122,7 @@ dsh --profile web --dump-config | grep -A3 project-         # 验证
 | `coreChars` | `16000` | 操作日志 v1 核心视图的渲染、校验与注入上限（4000–200000）；档案视图不设渲染上限 |
 | `provider` / `model` | 空 | 辅助调用路由覆盖，须成对设置 |
 | `handoffEnabled` | `true` | 关掉后不再自动交接；`/handoff` 仍可用 |
+| `handoff-disabled`（项目标记） | 无 | 在 `<项目>/.agents/memory/handoff-disabled` 放一个文件（内容随意）即**只对本项目**停用自动交接与越线提示，其他项目照旧；手动 `/handoff` 不受影响，`/handoff status` 会点名它。适合该项目已有自己的交接机制（如 DS Bot 的 handoff）时使用 |
 | `handoffThreshold` | `auto` | 触发点在哪，三种拼写同一个键：`auto`（护栏取小）、窗口比例（`0.1`–`0.95`，也接受 `40` / `40%`）、绝对 token 数（`400k` / `400000`）。`/handoff threshold` 与设置卡片写的是它；超过窗口容量 `W − 4000` 时截断并在回执里写明 |
 | `handoffBudgetSummaryTokens` | `64000` | 自适应模式下**只用于回执**的目标量（8000–200000） |
 | `handoffBudgetRecentTokens` | `20000` | 逐字带入新会话的最近对话（0 = 不带；0–200000） |

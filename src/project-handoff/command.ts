@@ -18,6 +18,7 @@ import { formatThresholdSpec, parseThresholdSpec, parseTokenCount, thresholdSpec
 import { HANDOFF_SETTINGS_NAMESPACE } from "../shared/settings-namespaces.js";
 import { HANDOFF_BUDGET_RECENT_LABEL } from "../shared/setting-labels.js";
 import { pendingSubagentWork } from "./guard.js";
+import { HANDOFF_OPTOUT_FILE, handoffOptedOut } from "./optout.js";
 import { HandoffDeferred, handoffFailureIsTransient } from "./classify.js";
 import { compactionStatusLine } from "./compaction.js";
 import { readCompactionFeed } from "./compaction-events.js";
@@ -231,6 +232,14 @@ export async function statusText(
 		details.push(language === "zh"
 			? `自 ${at} 起自动跳过 —— 全部对话都在「${HANDOFF_BUDGET_RECENT_LABEL.zh}」（~${config.handoffBudgetRecentTokens} token）之内，没有更早的内容可丢弃`
 			: `auto skipped since ${at} — everything is inside "${HANDOFF_BUDGET_RECENT_LABEL.en}" (~${config.handoffBudgetRecentTokens} tokens), so nothing older is left to drop`);
+	}
+	// The per-project opt-out is invisible everywhere else by design (no pressure line, no attempt,
+	// no log), so this receipt is where "why is nothing happening" gets its answer. Manual handoff
+	// is not gated by the marker, which is why the line says so.
+	if (handoffOptedOut(session)) {
+		details.push(pick(language,
+			`本项目已停用自动交接（存在 .agents/memory/${HANDOFF_OPTOUT_FILE}）；手动 /handoff 仍可用`,
+			`Automatic handoff is opted out for this project (.agents/memory/${HANDOFF_OPTOUT_FILE} exists); manual /handoff still works`));
 	}
 	if (handedOff.has(String(session.id))) details.push(pick(language, "本进程内已经交接", "already handed off in this process"));
 	return [head.join(" · "), ...details].join("\n");

@@ -10,6 +10,13 @@
 
 ## 未发布（`v0.5.0` 之后）
 
+**按项目停用自动交接的标记文件（2026-12-26）**
+
+- 新增：`<项目>/.agents/memory/handoff-disabled` 文件**存在**即只对该项目停用自动交接——`resolveHandoffGate`（`src/project-handoff/gate.ts`）对带标记的项目直接返回 `undefined`，因此 `turn/end` 不触发交接、`step/start` 不记录越线、压力行不注入（`start.ts` 的 prompt provider 也按标记返回空串，已冻结的越线在标记出现后被静音）；手动 `/handoff` 与 `/handoff now` 不走 gate，照旧可用；`/handoff status` 多一行点名该文件。判据在 `src/project-handoff/optout.ts`（`handoffOptedOut` 经 `getProjectRootSync` 按项目根解析，子目录里的会话同样命中）。用途：profile 级 `handoffEnabled` 只能全关，而某个工作区（如 DS Bot 的会话工作区）已有自己的交接机制、其他项目仍要自动交接。
+- 用例：`a project with the opt-out marker starts no automatic handoff; the same project without it does`、`an opted-out project gets no pressure line, while the same project without it does`、`a marker that appears after a crossing silences the pressure line, and removing it restores the line`、`the marker is resolved through the project root, so a subdirectory session obeys the same project`、`/handoff status names the opt-out marker; the same project without it does not`、`manual /handoff now still works in an opted-out project`（`test/handoff-project-optout.test.mjs`）。
+- 变异校验（3 个；每个先 `pnpm build` 确认标记进入 `lib/`，再从 `/home/user/.dsh/bot/workspace/tmp/optout-backup` 的 `sha256sum -c` 还原并重建）：① 去掉 `gate.ts` 的 `handoffOptedOut` 守卫 → 前两条用例红；② 去掉 prompt provider 的守卫 → `a marker that appears after a crossing silences the pressure line…` 红；③ 去掉 status 回执行 → `/handoff status names the opt-out marker…` 红。
+- 门禁：typecheck 0、build 0（`lib/client.js` 84766 B）、test 981/981、boundary 135 源文件 0 失败、docs 140 项 0 失败。
+
 **方案 A：注入按标题渐进披露（2026-12-23）**
 
 - 渲染：`MEMORY_INJECTION`（`src/project-memory/injection.ts`）只内联 `## Invariants`，`## Pitfalls` 新增中英文指针（`Project` / `Index` 沿用已有指针）；`CONTEXT_INJECTION` 只内联 `## Key points`，`## Open tasks` 新增中英文指针（`## Summary` 沿用已有指针）；新增 `TASK_INJECTION` 作为任务文档基线（内联 `## Key points` + `## Open tasks`），`buildTaskInjection` 改用该基线并把路径指向 `tasks/<slug>.md`。`renderProgressiveBody` 仍按 `pointers` 决定隐藏正文，未知标题原样内联，文档备注、前置内容、绝对路径与 read-first 句保留；存储上限、日志、索引、归档、检索、整理与交接机制不变。

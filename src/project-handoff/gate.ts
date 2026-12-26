@@ -12,6 +12,7 @@
 import { type HostPorts } from "../host/contract.js";
 import { type Session } from "../host/contract.js";
 import { type PluginConfig } from "../shared/config.js";
+import { handoffOptedOut } from "./optout.js";
 import { withRouteFailure } from "./route-failure.js";
 import { type MeasuredContext, measuredContext, resolveTarget } from "./runtime.js";
 import { resolveThreshold } from "./threshold.js";
@@ -50,6 +51,10 @@ export async function resolveHandoffGate(
 	config: PluginConfig,
 	signal?: AbortSignal,
 ): Promise<ResolvedHandoffGate | undefined> {
+	// A project that opted out is "not measurable" in the only sense the automatic path cares about:
+	// nothing to decide, no route to resolve, no pressure line to inject. Manual handoff does not go
+	// through this function, so `/handoff now` keeps working in the same project.
+	if (handoffOptedOut(session)) return undefined;
 	const controller = host.services.sessionController();
 	const meter = host.services.tokenMeter();
 	const projections = host.services.projections();

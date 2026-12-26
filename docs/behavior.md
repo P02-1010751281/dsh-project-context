@@ -134,6 +134,7 @@ node scripts/import-archives.mjs --project . --replace --no-md archives/   # 覆
   约束）。正式技能需要至少两个**已验证**的存档会话做证据，只举一个会话的提案进 `skill-candidates/`
   等 `/autolearn approve`；已存在的技能不覆盖，含提示注入话术的 body
   一律拒绝。
+- ④：**按项目停用自动交接**：`<项目>/.agents/memory/handoff-disabled` 存在时，该项目的自动交接整条链都不运行（`resolveHandoffGate` 直接返回 `undefined`，压力行也不注入），但 `/handoff` 与 `/handoff now` 照旧。profile 级 `handoffEnabled` 只能全关，这个标记让「一个工作区已有自己的交接（如 DS Bot），其他项目仍要自动交接」成为可能；判据在 `src/project-handoff/optout.ts`。
 - ④：种子是**机械文本**——文件操作索引、逐字尾料（`handoffBudgetRecentTokens`）、归档指针
   （`session.jsonl` / `INDEX.md`）、未答问题与用户最后一次输入；`MEMORY.md` **不写进种子**，它由子会话自己的
   systemPrompt 注入。**不调用模型**（无摘要、无输出预算、无超时，见 `src/project-handoff/summary.ts` 自述），

@@ -19,6 +19,7 @@ import { pick } from "../shared/language.js";
 import { resolveHandoffLanguage, sessionLanguageMessages } from "./conversation.js";
 import { clearHandoffPressure, handoffPressureIsOver, handoffPressureText, recordHandoffGate } from "./display.js";
 import { resolveHandoffGate } from "./gate.js";
+import { handoffOptedOut } from "./optout.js";
 import { relabelHandoffChild } from "./relabel.js";
 import { maybeAutoHandoff } from "./auto.js";
 import { retireIfPending } from "./child.js";
@@ -141,6 +142,10 @@ export function start(host: HostContext, entry: PluginConfig): void {
 			const session = assembleContext.agent?.session;
 			if (session === undefined || !isTopLevel(session)) return "";
 			if (!currentConfig().handoffEnabled) return "";
+			// A crossing recorded before the marker appeared must not keep speaking for a project that
+			// has since opted out: the line is model-visible context, and the opt-out's whole point is
+			// that this project's handoff belongs to someone else.
+			if (handoffOptedOut(session)) return "";
 			return handoffPressureText(session);
 		},
 	});
